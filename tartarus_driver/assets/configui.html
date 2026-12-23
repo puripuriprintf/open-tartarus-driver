@@ -197,6 +197,29 @@
   }
   .hint { color: var(--muted); font-size: 0.85rem; margin: 0.75rem 0 0; }
   .calib-row { display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0; }
+  /* The Layout / Table switch sits at the panel's top right in both tabs,
+     pinned to the top so a taller row beside it can't move it. */
+  .panel-head:has(> .view-switch) { flex-wrap: nowrap; align-items: flex-start; }
+  .panel-head:has(> .view-switch) > :first-child { flex: 1 1 auto; min-width: 0; }
+  .panel-head > .view-switch { flex: 0 0 auto; margin-left: auto; }
+  .panel-head.sens-head { margin-bottom: 0; }
+  /* Sensitivity layout view: depth fill from the bottom, t_on / t_off lines. */
+  .device.sens-device { width: 408px; height: 280px; }
+  .sens-device .dkey { justify-content: flex-start; padding-top: 6px; }
+  /* The labels sit above the fill and the threshold lines, on their own
+     backdrop so a line through them doesn't make them hard to read. */
+  .sens-device .dkey > .num, .sens-device .dkey > .val { position: relative; z-index: 2; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--bg) 85%, transparent); }
+  .sens-device .dkey .val { white-space: nowrap; padding: 0 2px; font-size: 0.7rem; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sens-device .dkey.override .val { color: var(--accent); }
+  .sens-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: color-mix(in srgb, var(--accent) 35%, transparent); pointer-events: none; }
+  .sens-line { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid var(--accent); pointer-events: none; z-index: 1; }
+  .sens-line.off { border-top: 2px dashed var(--muted); }
+  .sens-device .dkey.pressed { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .sens-device .dkey.selected.pressed { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 0 0 1px var(--accent); }
+  #sens-editor input[type="number"] { width: 6rem; }
+  .check-label { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
+  .check-label input { width: 1.1rem; height: 1.1rem; margin: 0; }
+  .sens-legend { margin-top: 0.4rem; }
   .calib-row button { padding: 0.4rem 1rem; font-size: 0.85rem; }
   td input[type="number"] { width: 4.5rem; }
   td input[type="checkbox"] { width: 1.1rem; height: 1.1rem; }
@@ -272,8 +295,11 @@
     flex: 0 0 auto;
     position: relative;
     z-index: 1;
-    width: min(1180px, calc(100% - 2.5rem));
+    /* --gutter: main's reserved scrollbar width (set from JS), so the tabs
+       stay lined up with the panel below, which is centred in what's left. */
+    width: min(1180px, calc(100% - 2.5rem - var(--gutter, 0px)));
     margin: 0.9rem auto -1px;
+    left: calc(var(--gutter, 0px) / -2);
     padding: 0 0 0 0.75rem;
     box-sizing: border-box;
     overflow-x: auto;
@@ -296,7 +322,11 @@
   }
   .top-actions { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; }
   .top-actions button { padding: 0.45rem 1.3rem; }
-  main { flex: 1 1 auto; min-height: 0; padding: 0 1.25rem 0.9rem; overflow: auto; }
+  main { flex: 1 1 auto; min-height: 0; padding: 0 1.25rem 0.9rem; overflow: auto;
+    /* Room for the scrollbar is kept even when it isn't shown, so the
+       Layout / Table switch doesn't move when one tab scrolls and another
+       doesn't. */
+    scrollbar-gutter: stable; }
   .section { display: none; height: 100%; flex-direction: column; gap: 0.9rem; max-width: 1180px; margin: 0 auto; }
   .section.active { display: flex; }
   .section .panel { margin: 0; max-width: none; padding: 0.9rem 1.2rem; }
@@ -415,7 +445,7 @@
     .topbar .version-tag { display: none; }
     #status { flex-basis: 0; }
     main { padding: 0 0.6rem 0.6rem; }
-    .main-tabs { width: calc(100% - 1.2rem); margin-top: 0.6rem; padding-left: 0.4rem; }
+    .main-tabs { width: calc(100% - 1.2rem - var(--gutter, 0px)); margin-top: 0.6rem; padding-left: 0.4rem; }
   }
 </style>
 </head>
@@ -506,6 +536,7 @@
   <!-- ===== Sensitivity tab ===== -->
   <section class="section" data-section="sensitivity">
     <div class="panel grow">
+      <div class="panel-head sens-head">
       <div class="hs-row sens-row">
         <h2 data-i18n="panelSensitivity">Sensitivity (Actuation Point)</h2>
         <div class="field inline">
@@ -518,6 +549,13 @@
         </div>
         <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintSensitivityHtml"></p></details>
       </div>
+        <!-- Same place as the Keys tab's switch, so it doesn't jump when
+             switching tabs. -->
+        <div class="view-switch" id="sens-view-switch">
+          <button type="button" data-sens-view="layout" data-i18n="viewLayout">Layout</button>
+          <button type="button" data-sens-view="table" data-i18n="viewTable">Table</button>
+        </div>
+      </div>
 
       <div class="calib-row">
         <button id="calib-toggle-btn" type="button" data-i18n="btnCalibStart">Start Calibration</button>
@@ -525,7 +563,38 @@
         <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintCalibrationHtml"></p></details>
       </div>
 
-      <div class="scroll-area">
+      <!-- Layout view: the analog keys as on the device, each showing its
+           thresholds and (while measuring) its live depth. Reads and writes the
+           same inputs as the table below, which stay the source of truth. -->
+      <div id="sens-layout-view" class="layout-grid">
+        <div class="device-wrap"><div class="device sens-device" id="sens-device"></div></div>
+        <div class="editor" id="sens-editor">
+          <h3 id="sens-editor-title"></h3>
+          <div class="editor-row">
+            <span class="row-label" data-i18n="thCurrent">Current</span>
+            <span class="depth-bar-wrap"><span class="depth-bar" id="sens-ed-bar"></span></span>
+            <span class="depth-num" id="sens-ed-num">0</span>
+          </div>
+          <div class="editor-row">
+            <span class="row-label" data-i18n="thObservedMax">Max seen</span>
+            <span class="depth-num" id="sens-ed-max">0</span>
+          </div>
+          <div class="editor-row">
+            <label class="check-label"><input type="checkbox" id="sens-ed-enable"><span data-i18n="labelPerKeyOverride">Use its own thresholds</span></label>
+          </div>
+          <div class="editor-row">
+            <span class="row-label" data-i18n="thTOn">t_on</span>
+            <input type="number" id="sens-ed-ton" min="1" max="255">
+          </div>
+          <div class="editor-row">
+            <span class="row-label" data-i18n="thTOff">t_off</span>
+            <input type="number" id="sens-ed-toff" min="0" max="254">
+          </div>
+          <p class="hint sens-legend" data-i18n-html="hintSensLayoutHtml"></p>
+        </div>
+      </div>
+
+      <div class="scroll-area" id="sens-table-view" style="display:none">
         <table id="perkey-table">
           <colgroup>
             <col style="width:6rem"><col style="width:12rem"><col style="width:8rem">
@@ -667,9 +736,11 @@ const I18N = {
     thCurrent: "Current",
     thObservedMax: "Max seen",
     thOverride: "Per-key",
+    labelPerKeyOverride: "Use its own thresholds for this key",
+    hintSensLayoutHtml: 'Each key shows its <b>t_on / t_off</b> (in color when the key has its own). While measuring, the fill shows how deep it is pressed; the <b>solid line</b> is t_on, the <b>dashed line</b> t_off, and the edge lights up while the key counts as pressed.',
     thTOn: "t_on",
     thTOff: "t_off",
-    hintCalibrationHtml: 'Click "Start Calibration", then press keys on the Tartarus — "Current" updates live, and "Max seen" keeps the deepest value so far (recorded only while this page is open, never saved). Use these to decide each key\'s t_on/t_off. Only keys with "Per-key" checked use their own t_on/t_off instead of the shared values.',
+    hintCalibrationHtml: 'Click "Start Calibration", then press keys on the Tartarus — "Current" updates live, and "Max seen" keeps the deepest value so far (recorded only while this page is open, never saved). While measuring, the Tartarus\'s keys, D-pad, wheel and Hyper button type nothing, so pressing them can\'t set anything off. Use these to decide each key\'s t_on/t_off. Only keys with "Per-key" checked use their own t_on/t_off instead of the shared values.',
     labelLeft: "Left",
     labelUp: "Up",
     labelRight: "Right",
@@ -704,7 +775,7 @@ const I18N = {
     statusSaved: "Saved. Applies automatically within ~1s if tartarus_driver is running.",
     statusErrorPrefix: "Error: ",
     statusNetworkErrorPrefix: "Network error: ",
-    calibPromptPressKeys: "Try pressing keys...",
+    calibPromptPressKeys: "Try pressing keys... (they type nothing while measuring)",
     calibTimeoutMsg: "(auto-stopped due to timeout)",
     unknownKeySuffix: "(unknown key)",
   },
@@ -762,9 +833,11 @@ const I18N = {
     thCurrent: "いまの深さ",
     thObservedMax: "最大値",
     thOverride: "キーごと",
+    labelPerKeyOverride: "このキーだけ個別に設定する",
+    hintSensLayoutHtml: '各キーに <b>t_on / t_off</b> を表示(色付きはそのキーだけ個別に設定しているもの)。測っている間は、塗りが押し込みの深さ、<b>実線</b>が t_on、<b>点線</b>が t_off を表し、押したと判定されている間は枠が光る。',
     thTOn: "t_on",
     thTOff: "t_off",
-    hintCalibrationHtml: '「押し込みの深さを測る」を押してから Tartarus のキーを押し込むと、「いまの深さ」がその場で動き、「最大値」にこれまでで一番深く押した値が残る(このページを開いている間だけ記録し、保存はしない)。これを目安に各キーの t_on/t_off を決める。「キーごと」にチェックを入れたキーだけ、共通の値の代わりにそのキーの t_on/t_off を使う。',
+    hintCalibrationHtml: '「押し込みの深さを測る」を押してから Tartarus のキーを押し込むと、「いまの深さ」がその場で動き、「最大値」にこれまでで一番深く押した値が残る(このページを開いている間だけ記録し、保存はしない)。測っている間は、Tartarus のキー・十字キー・ホイール・Hyper ボタンを押しても何も入力されない。これを目安に各キーの t_on/t_off を決める。「キーごと」にチェックを入れたキーだけ、共通の値の代わりにそのキーの t_on/t_off を使う。',
     labelLeft: "左",
     labelUp: "上",
     labelRight: "右",
@@ -799,7 +872,7 @@ const I18N = {
     statusSaved: "保存しました。tartarus_driverが動いていれば約1秒以内に自動反映されます。",
     statusErrorPrefix: "エラー: ",
     statusNetworkErrorPrefix: "通信エラー: ",
-    calibPromptPressKeys: "Tartarus のキーを押してみてください…",
+    calibPromptPressKeys: "Tartarus のキーを押してみてください(測っている間はキーを押しても何も入力されません)",
     calibTimeoutMsg: "(タイムアウトのため自動停止しました)",
     unknownKeySuffix: "(使えないキー)",
   },
@@ -968,6 +1041,7 @@ async function init() {
   document.getElementById('t-on').value = config.t_on;
   document.getElementById('t-off').value = config.t_off;
   buildPerKeyActuationTable(config);
+  buildSensDevice();
 
   document.getElementById('lighting-effect').value = config.lighting_effect;
   document.getElementById('lighting-color').value = '#' + config.lighting_color;
@@ -980,6 +1054,7 @@ async function init() {
   document.getElementById('layer-indicator-color').value = config.layer_indicator_color;
   selectSlot('a0');
   setView(localStorage.getItem('tartarusConfigView') === 'table' ? 'table' : 'layout');
+  setSensView(localStorage.getItem('tartarusSensView') === 'table' ? 'table' : 'layout');
 }
 
 function buildPerKeyActuationTable(config) {
@@ -1041,7 +1116,10 @@ function buildPerKeyActuationTable(config) {
     enableCheckbox.addEventListener('change', () => {
       tonInput.disabled = !enableCheckbox.checked;
       toffInput.disabled = !enableCheckbox.checked;
+      refreshSensDevice();
     });
+    tonInput.addEventListener('input', refreshSensDevice);
+    toffInput.addEventListener('input', refreshSensDevice);
 
     tr.append(tdLabel, tdDepth, tdMax, tdEnable, tdTon, tdToff);
     rows.push(tr);
@@ -1656,6 +1734,7 @@ async function pollCalibration() {
       document.getElementById('depth-num-' + i).textContent = depth;
       document.getElementById('depth-bar-' + i).style.width = (depth / 255 * 100) + '%';
       document.getElementById('depth-max-' + i).textContent = observedMax[i];
+      updateSensDepth(i, depth);
     }
   } catch (e) {
     // transient network hiccup; the next poll retries on its own
@@ -1671,6 +1750,137 @@ function updateLightingFieldVisibility() {
   setVisible('lighting-brightness-field', effect !== 'none');
   setVisible('lighting-direction-field', effect === 'wave');
   setVisible('lighting-speed-field', effect === 'reactive');
+}
+
+// ===========================================================================
+// Sensitivity tab: layout / table views
+// ===========================================================================
+// The table's inputs (perkey-enable-/perkey-ton-/perkey-toff-N, and the
+// defaults t-on/t-off) stay the only place these values live: save() reads
+// them, and the layout view only shows and edits them.
+let sensSelected = 0;
+const sensDepth = new Array(20).fill(0);
+const sensPressed = new Array(20).fill(false);
+
+function sensThresholds(i) {
+  const own = document.getElementById('perkey-enable-' + i).checked;
+  const pick = (perKeyId, defaultId) => Number(document.getElementById(own ? perKeyId : defaultId).value);
+  return { own, tOn: pick('perkey-ton-' + i, 't-on'), tOff: pick('perkey-toff-' + i, 't-off') };
+}
+
+const clampPct = v => Math.max(0, Math.min(100, v / 255 * 100));
+
+function buildSensDevice() {
+  const nodes = [];
+  for (let i = 0; i < 20; i++) {
+    // key20 sits right after key19 here (not down in the thumb cluster as on
+    // the Keys tab): with only the analog keys shown, that leaves no gap.
+    const p = i === 19 ? { x: 4 * KEY_PITCH, y: 3 * KEY_PITCH } : analogPos(i);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dkey' + (i === 19 ? ' key20' : '');
+    btn.dataset.index = i;
+    btn.style.left = p.x + 'px';
+    btn.style.top = p.y + 'px';
+    const fill = document.createElement('span');
+    fill.className = 'sens-fill';
+    const lineOn = document.createElement('span');
+    lineOn.className = 'sens-line on';
+    const lineOff = document.createElement('span');
+    lineOff.className = 'sens-line off';
+    const num = document.createElement('span');
+    num.className = 'num';
+    num.textContent = String(i + 1).padStart(2, '0');
+    const val = document.createElement('span');
+    val.className = 'val';
+    btn.append(fill, lineOff, lineOn, num, val);
+    btn.addEventListener('click', () => { sensSelected = i; refreshSensDevice(); });
+    nodes.push(btn);
+  }
+  document.getElementById('sens-device').replaceChildren(...nodes);
+  refreshSensDevice();
+}
+
+// Thresholds, selection and the editor; depth is drawn by updateSensDepth.
+function refreshSensDevice() {
+  const device = document.getElementById('sens-device');
+  if (!device || !device.children.length || !document.getElementById('perkey-enable-0')) return;
+  for (const btn of device.children) {
+    const i = Number(btn.dataset.index);
+    const th = sensThresholds(i);
+    btn.classList.toggle('selected', i === sensSelected);
+    btn.classList.toggle('override', th.own);
+    btn.querySelector('.val').textContent = th.tOn + ' / ' + th.tOff;
+    btn.querySelector('.sens-line.on').style.bottom = clampPct(th.tOn) + '%';
+    btn.querySelector('.sens-line.off').style.bottom = clampPct(th.tOff) + '%';
+    btn.title = 'key' + String(i + 1).padStart(2, '0') + '  t_on ' + th.tOn + ' / t_off ' + th.tOff;
+  }
+  renderSensEditor();
+}
+
+function updateSensDepth(i, depth) {
+  sensDepth[i] = depth;
+  const th = sensThresholds(i);
+  // Same hysteresis as the driver: pressed at >= t_on, released below t_off.
+  if (depth >= th.tOn) sensPressed[i] = true;
+  else if (depth < th.tOff) sensPressed[i] = false;
+  const btn = document.querySelector('#sens-device .dkey[data-index="' + i + '"]');
+  if (btn) {
+    btn.querySelector('.sens-fill').style.height = clampPct(depth) + '%';
+    btn.classList.toggle('pressed', sensPressed[i]);
+  }
+  if (i === sensSelected) {
+    document.getElementById('sens-ed-num').textContent = depth;
+    document.getElementById('sens-ed-bar').style.width = clampPct(depth) + '%';
+    document.getElementById('sens-ed-max').textContent = observedMax[i];
+  }
+}
+
+function renderSensEditor() {
+  const i = sensSelected;
+  const th = sensThresholds(i);
+  document.getElementById('sens-editor-title').textContent = 'key' + String(i + 1).padStart(2, '0');
+  document.getElementById('sens-ed-enable').checked = th.own;
+  const ton = document.getElementById('sens-ed-ton');
+  const toff = document.getElementById('sens-ed-toff');
+  // Don't overwrite a field while it is being typed in.
+  if (document.activeElement !== ton) ton.value = th.tOn;
+  if (document.activeElement !== toff) toff.value = th.tOff;
+  ton.disabled = !th.own;
+  toff.disabled = !th.own;
+  document.getElementById('sens-ed-num').textContent = sensDepth[i];
+  document.getElementById('sens-ed-bar').style.width = clampPct(sensDepth[i]) + '%';
+  document.getElementById('sens-ed-max').textContent = observedMax[i];
+}
+
+function wireSensEditor() {
+  document.getElementById('sens-ed-enable').addEventListener('change', (e) => {
+    const box = document.getElementById('perkey-enable-' + sensSelected);
+    box.checked = e.target.checked;
+    box.dispatchEvent(new Event('change'));
+  });
+  for (const [edId, prefix] of [['sens-ed-ton', 'perkey-ton-'], ['sens-ed-toff', 'perkey-toff-']]) {
+    document.getElementById(edId).addEventListener('input', (e) => {
+      document.getElementById(prefix + sensSelected).value = e.target.value;
+      refreshSensDevice();
+    });
+  }
+  for (const id of ['t-on', 't-off']) {
+    document.getElementById(id).addEventListener('input', refreshSensDevice);
+  }
+  document.querySelectorAll('#sens-view-switch button').forEach(b => {
+    b.addEventListener('click', () => setSensView(b.dataset.sensView));
+  });
+}
+
+function setSensView(view) {
+  localStorage.setItem('tartarusSensView', view);
+  document.getElementById('sens-layout-view').style.display = view === 'layout' ? '' : 'none';
+  document.getElementById('sens-table-view').style.display = view === 'table' ? '' : 'none';
+  document.querySelectorAll('#sens-view-switch button').forEach(b => {
+    b.classList.toggle('active', b.dataset.sensView === view);
+  });
+  if (view === 'layout') refreshSensDevice();
 }
 
 function isLayerKey(name) {
@@ -1801,6 +2011,15 @@ document.querySelectorAll('#layer-tabs button').forEach(b => {
 });
 document.getElementById('lighting-effect').addEventListener('change', updateLightingFieldVisibility);
 document.getElementById('calib-toggle-btn').addEventListener('click', toggleCalibration);
+wireSensEditor();
+// main keeps room for its scrollbar (scrollbar-gutter: stable); tell the
+// tabs above it how wide that room is.
+function updateGutter() {
+  const main = document.querySelector('main');
+  document.documentElement.style.setProperty('--gutter', (main.offsetWidth - main.clientWidth) + 'px');
+}
+window.addEventListener('resize', updateGutter);
+updateGutter();
 document.getElementById('language-select').addEventListener('change', (e) => setLanguage(e.target.value));
 window.addEventListener('beforeunload', () => {
   if (calibrationTimer) {

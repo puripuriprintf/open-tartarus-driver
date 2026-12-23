@@ -182,6 +182,59 @@ static CALIBRATION_DEPTHS: Mutex<[u8; NUM_KEYS]> = Mutex::new([0u8; NUM_KEYS]);
 // polling interval.
 static CALIBRATION_PEAKS: Mutex<[u8; NUM_KEYS]> = Mutex::new([0u8; NUM_KEYS]);
 
+// While depths are being measured the keypad's own input is switched off
+// (v1.1.0), so pressing keys to measure them doesn't also type, click or
+// switch layers. The driver may be another process (`configui` started on its
+// own next to a running driver), so the flag is a named mutex that exists
+// for as long as a measurement runs, as well as this process's own atomic.
+const CALIBRATION_MUTEX: windows::core::PCWSTR = windows::core::w!("Local\\TartarusCalibrationActive");
+
+/// Closes the measurement mutex when the calibration thread ends, on every
+/// return path.
+struct CalibrationMarker(windows::Win32::Foundation::HANDLE);
+
+impl CalibrationMarker {
+    fn create() -> Option<Self> {
+        unsafe { windows::Win32::System::Threading::CreateMutexW(None, false, CALIBRATION_MUTEX).ok().map(Self) }
+    }
+}
+
+impl Drop for CalibrationMarker {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = windows::Win32::Foundation::CloseHandle(self.0);
+        }
+    }
+}
+
+/// True while depths are being measured, in this process or another one. The
+/// driver loop asks this about 2000 times a second, so the cross-process check
+/// is only redone every 50 ms.
+pub(crate) fn input_muted() -> bool {
+    static LAST: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
+    if CALIBRATION_ACTIVE.load(Ordering::SeqCst) {
+        return true;
+    }
+    let Ok(mut last) = LAST.lock() else { return false };
+    if let Some((at, muted)) = *last
+        && at.elapsed() < Duration::from_millis(50)
+    {
+        return muted;
+    }
+    let muted = unsafe {
+        use windows::Win32::System::Threading::{OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE};
+        match OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, CALIBRATION_MUTEX) {
+            Ok(h) => {
+                let _ = windows::Win32::Foundation::CloseHandle(h);
+                true
+            }
+            Err(_) => false,
+        }
+    };
+    *last = Some((Instant::now(), muted));
+    muted
+}
+
 // Safety net in case the browser tab is closed without clicking "stop":
 // the thread gives up on its own after this long rather than polling HID
 // forever in the background.
@@ -223,6 +276,7 @@ fn try_open_analog_devices(api: &hidapi::HidApi) -> Vec<(i32, hidapi::HidDevice)
 
 fn run_calibration_thread() {
     let start = Instant::now();
+    let _marker = CalibrationMarker::create();
 
     let api = match hidapi::HidApi::new() {
         Ok(a) => a,
@@ -248,7 +302,10 @@ fn run_calibration_thread() {
         return;
     }
 
-    println!("[calibration] Started — press keys on the Tartarus Pro to see live depth values.");
+    println!(
+        "[calibration] Started — press keys on the Tartarus Pro to see live depth values \
+         (the keypad's own input is off until this stops)."
+    );
     let mut buf = [0u8; 64];
     while CALIBRATION_ACTIVE.load(Ordering::SeqCst) && start.elapsed() < CALIBRATION_MAX_DURATION {
         for (_interface, device) in &devices {
@@ -402,5 +459,22 @@ fn handle_request(request: tiny_http::Request) {
 fn respond_ignore_error(result: std::io::Result<()>) {
     if let Err(e) = result {
         eprintln!("configui: レスポンス送信に失敗しました(クライアント切断など): {e}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn input_is_muted_while_the_measurement_marker_exists() {
+        // Seen through the named mutex, as a driver in another process would.
+        assert!(!input_muted());
+        let marker = CalibrationMarker::create().expect("create the marker");
+        std::thread::sleep(Duration::from_millis(60));
+        assert!(input_muted());
+        drop(marker);
+        std::thread::sleep(Duration::from_millis(60));
+        assert!(!input_muted());
     }
 }

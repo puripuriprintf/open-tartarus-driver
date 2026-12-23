@@ -285,6 +285,9 @@ fn handle_mouse_report(state: &mut MouseState, report: &[u8]) {
             MouseEdge::Button(2, pressed) => button_edge(Button::Middle, pressed),
             // Windows no longer sees this interface as a mouse, so pass any
             // other button on as itself.
+            // While key depths are being measured nothing is pressed (a
+            // release still goes out, for a button held since before).
+            MouseEdge::Button(_, true) if crate::configui::input_muted() => {}
             MouseEdge::Button(bit, pressed) => {
                 let vk = match bit {
                     0 => VK_LBUTTON,
@@ -294,6 +297,7 @@ fn handle_mouse_report(state: &mut MouseState, report: &[u8]) {
                 };
                 send_key(vk, !pressed);
             }
+            MouseEdge::Wheel(_) if crate::configui::input_muted() => {}
             MouseEdge::Wheel(notches) => {
                 let mapped = if notches > 0 { dpad.wheel_up } else { dpad.wheel_down };
                 // One key tap (down + up) per wheel notch.
@@ -435,7 +439,20 @@ fn button_name(b: Button) -> String {
 }
 
 fn emit(b: Button, pressed: bool, sent: &mut HashMap<Button, VIRTUAL_KEY>) {
+    // v1.1.0: while configui measures key depths, presses do nothing. A
+    // release still lifts whatever its press sent before the measuring began.
+    if pressed && crate::configui::input_muted() {
+        println!("{} [winusb] {} ignored (key depths are being measured)", crate::log_time(), button_name(b));
+        return;
+    }
     if b == Button::Hyper {
+        // Remembered like the other buttons, so a release whose press was
+        // ignored is ignored too.
+        if pressed {
+            sent.insert(b, cfg().hypershift.key);
+        } else if sent.remove(&b).is_none() {
+            return;
+        }
         hypershift::on_trigger_edge(pressed);
         return;
     }

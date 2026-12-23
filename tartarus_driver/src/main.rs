@@ -1025,6 +1025,7 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
     // pressed with, even if the layer changed in between.
     let mut pressed_vk: [Option<KeyBinding>; NUM_KEYS] = [None; NUM_KEYS];
     let mut layer_prev: usize = 0;
+    let mut muted_prev = false;
     // Same clock as log_time(), so analog-key and D-pad/Hyper log lines line up.
     let start = *PROCESS_START.get_or_init(Instant::now);
     let deadline = Duration::from_secs(duration_secs);
@@ -1110,11 +1111,22 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
         }
         layer_prev = layer;
 
+        // v1.1.0: while configui measures key depths the keys do nothing.
+        // Anything held when it starts is let go first.
+        let muted = configui::input_muted();
+        if muted && !muted_prev {
+            force_keyup_on_layer_change(&mut pressed_vk, start, true);
+            println!("{} key input paused while key depths are being measured", log_time());
+        } else if !muted && muted_prev {
+            println!("{} key input back on (measuring stopped)", log_time());
+        }
+        muted_prev = muted;
+
         let mut any_alive = false;
         for (_interface, device) in &devices {
             if let Ok(len) = device.read(&mut buf) {
                 any_alive = true;
-                if len < 1 + NUM_KEYS || buf[0] != ANALOG_REPORT_ID {
+                if muted || len < 1 + NUM_KEYS || buf[0] != ANALOG_REPORT_ID {
                     continue;
                 }
                 let depths: [u8; NUM_KEYS] = buf[1..1 + NUM_KEYS].try_into().unwrap();
