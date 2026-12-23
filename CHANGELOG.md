@@ -9,6 +9,7 @@
 
 ### v1.1.0
 
+- **Changed**: two exes are now built. `tartarus_driver.exe` opens no console window — double-click it and it runs from the system tray (started with no argument it goes to the tray). `tartarus_driver_console.exe` is the previous behavior: it runs in a console window and shows the input log there (`emulate` and the numbered test runs are for this one). `run-tray.bat` is no longer needed and was removed.
 - **Added**: an analog key — and the wheel's up / down / click — can now send a modifier combination, e.g. `key05 = "LCTRL+C"`, `"LCTRL+LSHIFT+ESCAPE"` or `[wheel] up = "LCTRL+UP"` (modifiers: `LCTRL` `RCTRL` `LSHIFT` `RSHIFT` `LALT` `RALT` `LWIN` `RWIN`). Modifiers are pressed first and released last; two keys sharing a modifier keep it held until both are released. Existing single-key configs work unchanged. `LWIN`/`RWIN` are also new assignable keys.
 - **Added**: mouse actions are assignable like keys — `MOUSE_LEFT` / `MOUSE_RIGHT` / `MOUSE_MIDDLE` / `MOUSE_BACK` / `MOUSE_FORWARD` (held while the key is held) and `WHEEL_UP` / `WHEEL_DOWN` / `WHEEL_LEFT` / `WHEEL_RIGHT` (one notch per press), as a new "Mouse" category in `configui`. They combine with modifiers too (e.g. `LCTRL+WHEEL_UP`).
 - **Added**: `"NONE"` (No Assignment) makes a key do nothing. In `configui` it is the first item of the key category list. It takes no modifiers.
@@ -75,6 +76,7 @@ Initial public release.
 
 ### v1.1.0
 
+- **変更**: exe を2つ作るようにした。`tartarus_driver.exe` はコンソール窓を出さず、ダブルクリックするとそのままタスクトレイで動く(引数なしで起動するとトレイに常駐する)。`tartarus_driver_console.exe` は今までどおり、コンソール窓で動いて入力ログを表示する(`emulate` や秒数を指定するテスト実行はこちらで行う)。`run-tray.bat` は不要になったので削除した。
 - **追加**: アナログキーとホイール(上・下・クリック)に修飾キーとの組み合わせを割り当てられるようにした(例: `key05 = "LCTRL+C"`、`"LCTRL+LSHIFT+ESCAPE"`、`[wheel]` の `up = "LCTRL+UP"`。修飾キーは `LCTRL` `RCTRL` `LSHIFT` `RSHIFT` `LALT` `RALT` `LWIN` `RWIN`)。修飾キーを先に押し、最後に離す。同じ修飾キーを使う2つのキーを押したときは、両方離すまで修飾キーを押したままにする。今までの単独キーの設定はそのまま使える。`LWIN`/`RWIN` を単独のキーとしても割り当てられるようにした。
 - **追加**: マウスの操作をキーと同じように割り当てられるようにした。`MOUSE_LEFT` / `MOUSE_RIGHT` / `MOUSE_MIDDLE` / `MOUSE_BACK` / `MOUSE_FORWARD`(キーを押している間ボタンも押したまま)と `WHEEL_UP` / `WHEEL_DOWN` / `WHEEL_LEFT` / `WHEEL_RIGHT`(1回押すと1目盛り)。`configui` では新しい「マウス」のカテゴリから選べる。修飾キーとも組み合わせられる(例: `LCTRL+WHEEL_UP`)。
 - **追加**: `"NONE"`(割り当てなし)を割り当てると、そのキーを押しても何も起きない。`configui` ではキーのカテゴリの一覧の一番上から選べる。修飾キーは付けられない。

@@ -1,4 +1,20 @@
-// No build-time setup needed. (Before v1.1.0 this delay-loaded
-// interception.dll; the Interception kernel filter is no longer used — see
-// src/winusb.rs.)
-fn main() {}
+// v1.1.0: tartarus_driver.exe (the tray build) is linked as a Windows GUI
+// application, so starting it opens no console window; it goes straight to
+// the tray. tartarus_driver_console.exe is built from the same code as a
+// console application and keeps showing the input log in a terminal.
+//
+// The per-binary linker arguments do what `#![windows_subsystem = "windows"]`
+// would, but for one of the two binaries only (both share src/main.rs).
+fn main() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        return;
+    }
+    match std::env::var("CARGO_CFG_TARGET_ENV").as_deref() {
+        Ok("msvc") => {
+            println!("cargo:rustc-link-arg-bin=tartarus_driver=/SUBSYSTEM:WINDOWS");
+            println!("cargo:rustc-link-arg-bin=tartarus_driver=/ENTRY:mainCRTStartup");
+        }
+        Ok("gnu") => println!("cargo:rustc-link-arg-bin=tartarus_driver=-mwindows"),
+        _ => {}
+    }
+}

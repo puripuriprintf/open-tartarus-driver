@@ -34,8 +34,9 @@ jobs:
           $version = "${{ github.ref_name }}"
           $stageDir = "tartarus_driver-$version-windows-x64"
           New-Item -ItemType Directory -Path $stageDir | Out-Null
-          Copy-Item tartarus_driver/target/release/tartarus_driver.exe $stageDir/
-          Copy-Item README.md, USAGE.md, CHANGELOG.md, LICENSE, config.example.toml, run-tray.bat $stageDir/ -ErrorAction SilentlyContinue
+          Copy-Item tartarus_driver/target/release/tartarus_driver.exe, tartarus_driver/target/release/tartarus_driver_console.exe $stageDir/
+          Copy-Item README.md, USAGE.md, CHANGELOG.md, LICENSE, config.example.toml $stageDir/ -ErrorAction SilentlyContinue
+          Copy-Item winusb $stageDir/winusb -Recurse
           Compress-Archive -Path $stageDir/* -DestinationPath "$stageDir.zip"
           echo "asset=$stageDir.zip" >> $env:GITHUB_OUTPUT
 

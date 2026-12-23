@@ -23,7 +23,7 @@
 - **Key auto-repeat** — held keys repeat at your Windows keyboard repeat delay/rate, like a real keyboard
 - **Layer switching**: any key — an analog key, the D-pad, the wheel or the "Hyper Response" thumb button — can switch layers (while held, toggle on each press, or cycle through all 3). The Hyper button does "Layer1 while held" by default and can also be assigned a normal key, with no side effects on a real keyboard's Alt+Tab
 - **LED lighting control** — static color, breathing, spectrum, wave, and reactive effects
-- **Runs in the background indefinitely**, optionally from a system tray icon (`tray` mode) with no console window
+- **Runs in the background indefinitely**, from a system tray icon with no console window (`tartarus_driver.exe`); `tartarus_driver_console.exe` shows the input log in a console instead
 
 ### Screenshots
 
@@ -108,7 +108,7 @@ Licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**.
 - **キーリピート** — 押したままのキーが、Windows のキーボード設定の「表示までの待ち時間」「表示の間隔」どおりに繰り返し入力される(普通のキーボードと同じ)
 - **レイヤー切り替え** — アナログキー・十字キー・ホイール・「Hyper Response」サムボタンのどれでもレイヤーを切り替えられる(押している間だけ、押すたびに切替、3レイヤーを順送り)。Hyper ボタンの既定は「押している間 Layer1」で、普通のキーも割り当てられる。実キーボードのAlt+Tabに副作用なし
 - **LEDライティング制御** — 単色・呼吸・スペクトラム・ウェーブ・リアクティブの各エフェクト
-- **無期限のバックグラウンド実行**、コンソール窓を出さないタスクトレイモード(`tray`)にも対応
+- **無期限のバックグラウンド実行**、`tartarus_driver.exe` はコンソール窓を出さずタスクトレイで動く。入力ログを見たいときは `tartarus_driver_console.exe`
 
 ### スクリーンショット
 

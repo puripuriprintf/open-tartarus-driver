@@ -5,6 +5,28 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 authors = ["ultramonaka"]
 description = "Standalone Rust driver for the Razer Tartarus Pro, no Synapse required"
+# `cargo run` は今までどおりターミナルに出すほうを動かす。
+default-run = "tartarus_driver_console"
+
+# v1.1.0: 同じソースから exe を 2 つ作る。
+# - tartarus_driver.exe: ターミナルを開かない(build.rs でウィンドウアプリとして
+#   リンクする)。引数なしで起動するとタスクトレイに常駐する。
+# - tartarus_driver_console.exe: 今までどおりターミナルを開き、入力ログを表示する。
+# 本体はライブラリ(src/lib.rs)にあり、2 つの exe はそれを呼ぶだけ。
+# (ライブラリの名前を exe と分けるのは、Windows で同名だと .pdb がぶつかるため)
+[lib]
+name = "tartarus_core"
+path = "src/lib.rs"
+
+[[bin]]
+name = "tartarus_driver"
+path = "src/main.rs"
+test = false
+
+[[bin]]
+name = "tartarus_driver_console"
+path = "src/console_main.rs"
+test = false
 
 [dependencies]
 # HIDデバイスと生パケット通信をするため

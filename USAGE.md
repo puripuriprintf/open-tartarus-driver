@@ -18,8 +18,8 @@ Everything is resolved relative to wherever `tartarus_driver.exe` itself is — 
 
 ```
 your-folder\
-├── tartarus_driver.exe    ← the driver
-├── run-tray.bat           ← double-click for tray mode
+├── tartarus_driver.exe          ← the driver: double-click to run it from the system tray (no console window)
+├── tartarus_driver_console.exe  ← the same driver in a console window, showing the input log
 ├── winusb\                ← setup-winusb.bat / remove-winusb.bat (one-time WinUSB setup, see README.md)
 ├── config.toml            ← optional; created by configui, or copy config.example.toml and edit it
 ├── config.example.toml
@@ -31,36 +31,40 @@ your-folder\
 
 ### 2. Running the driver
 
-If you downloaded the pre-built exe from Releases, run it directly:
+Since v1.1.0 there are two exes, built from the same code:
+
+- **`tartarus_driver.exe`** — for everyday use. Double-click it: no console window opens, and it runs from a system tray icon (see "System tray mode" below).
+- **`tartarus_driver_console.exe`** — opens a console window and shows every key press there, for checking how it behaves.
 
 ```powershell
-.\tartarus_driver.exe          # no args: runs indefinitely until Ctrl+C (normal usage)
-.\tartarus_driver.exe 30       # a number: runs that many seconds then exits (for testing)
-.\tartarus_driver.exe tray     # no console window, runs from a system tray icon instead
+.\tartarus_driver.exe                  # system tray, no console window (same as double-clicking)
+.\tartarus_driver_console.exe          # no args: runs in the console until Ctrl+C
+.\tartarus_driver_console.exe 30       # a number: runs that many seconds then exits (for testing)
 ```
 
-Building from source instead, run the equivalent via cargo:
+Building from source instead, `cargo run` runs the console one:
 
 ```powershell
 cd tartarus_driver
-cargo run --release
+cargo run --release                          # tartarus_driver_console.exe
 cargo run --release -- 30
-cargo run --release -- tray
+cargo run --release --bin tartarus_driver    # the tray one
 ```
 
 - The first line printed (and logged) at startup is always `tartarus_driver vX.Y.Z`, so you can confirm which version you're running (e.g. against the Releases page) without checking the exe's properties.
 - On startup, it automatically sends the init command needed to stream analog data without Synapse.
-- While running, pressing keys logs to stdout (and only to `logs/run.log` in `tray` mode). The actual disk write happens on its own background thread — logging never adds latency to key presses, D-pad/wheel remapping, or Hypershift, no matter how fast you press. `run.log` is also capped at ~5 MiB (it truncates and keeps going rather than growing forever), since `tray` mode is meant to be left running for days.
-- With no arguments, it runs until Ctrl+C or the console window is closed. Unless force-killed (e.g. via Task Manager), any held key is automatically released on shutdown.
-- **Double-clicking the exe from Explorer runs normal mode (no args)**, so a console window stays open — this is expected. To get `tray` mode instead, either run `tartarus_driver.exe tray` from a terminal, or double-click **`run-tray.bat`** (included in the release zip), which does the same thing.
+- While running, pressing keys logs to the console of `tartarus_driver_console.exe` and to `logs/run.log` (only to `logs/run.log` for `tartarus_driver.exe`). The actual disk write happens on its own background thread — logging never adds latency to key presses, D-pad/wheel remapping, or Hypershift, no matter how fast you press. `run.log` is also capped at ~5 MiB (it truncates and keeps going rather than growing forever), since `tray` mode is meant to be left running for days.
+- `tartarus_driver_console.exe` runs until Ctrl+C or the console window is closed. Unless force-killed (e.g. via Task Manager), any held key is automatically released on shutdown.
+- Don't run both exes at once: each would send every key, so keys would come out twice. (Starting `tartarus_driver.exe` a second time is harmless: the second copy exits.)
 
 #### System tray mode (`tray`)
 
 ```powershell
-.\tartarus_driver.exe tray
+.\tartarus_driver.exe                # or double-click it
+.\tartarus_driver_console.exe tray   # also works, and drops its console window
 ```
 
-- Detaches the console window at startup (when possible), so it can run in the background.
+- Opens no console window, so it runs in the background.
 - Also starts configui's web server automatically (no need to launch `configui` separately).
 - Right-click the tray icon for a menu: "Open settings (configui)", a grayed-out "Version: vX.Y.Z" line, "Check for updates (GitHub)", and "Quit". "Open settings" opens the browser where you can edit and save key assignments (applied automatically within about a second, same as normal mode — no restart needed). "Check for updates" just opens the public repo's Releases page in your browser — there's no automatic update check (no background network calls by design). "Quit" performs the same safe shutdown as Ctrl+C (releasing any held key, etc.) before exiting.
 - No console output — check `logs/run.log` instead.
@@ -68,7 +72,7 @@ cargo run --release -- tray
 #### Debug emulator (`emulate`), no hardware required
 
 ```powershell
-.\tartarus_driver.exe emulate
+.\tartarus_driver_console.exe emulate
 ```
 
 Loads `config.toml` exactly like normal mode, but never touches HID, WinUSB, or the Razer control device — no Tartarus Pro needed at all. Useful for trying out a keymap/actuation change, or just poking at the hysteresis/Hypershift logic, when the device isn't at hand.
@@ -212,8 +216,8 @@ Some games ignore this driver's input entirely, or refuse to launch while it's r
 
 ```
 好きなフォルダ\
-├── tartarus_driver.exe    ← 本体
-├── run-tray.bat           ← ダブルクリックでtrayモード起動
+├── tartarus_driver.exe          ← 本体。ダブルクリックするとコンソール窓を出さずにタスクトレイで動く
+├── tartarus_driver_console.exe  ← 同じ本体を、入力ログを表示するコンソール窓つきで動かす版
 ├── winusb\                ← setup-winusb.bat / remove-winusb.bat(初回だけの WinUSB セットアップ。README.md参照)
 ├── config.toml            ← 任意。configuiで作成するか、config.example.tomlをコピーして編集
 ├── config.example.toml
@@ -225,36 +229,40 @@ Some games ignore this driver's input entirely, or refuse to launch while it's r
 
 ### 2. ドライバを起動する
 
-Releasesからビルド済みexeをダウンロードした場合は、直接実行する:
+v1.1.0 から、同じ中身の exe が2つある:
+
+- **`tartarus_driver.exe`** — ふだん使う版。ダブルクリックすると、コンソール窓を出さずにタスクトレイで動く(下の「タスクトレイモード」を参照)。
+- **`tartarus_driver_console.exe`** — コンソール窓を開き、キーを押すたびのログをそこに表示する版。動作の確認用。
 
 ```powershell
-.\tartarus_driver.exe          # 引数なし: Ctrl+Cを押すまで無期限に動く(通常の使い方)
-.\tartarus_driver.exe 30       # 数字を渡すとその秒数だけ動いて自動終了(テスト用)
-.\tartarus_driver.exe tray     # コンソール窓を出さず、タスクトレイアイコンで動かす
+.\tartarus_driver.exe                  # タスクトレイで動く(ダブルクリックと同じ)
+.\tartarus_driver_console.exe          # 引数なし: Ctrl+Cを押すまでコンソールで動く
+.\tartarus_driver_console.exe 30       # 数字を渡すとその秒数だけ動いて自動終了(テスト用)
 ```
 
-ソースからビルドする場合は、cargo経由で同等のコマンドを実行する:
+ソースからビルドする場合、`cargo run` はコンソール版を動かす:
 
 ```powershell
 cd tartarus_driver
-cargo run --release
+cargo run --release                          # tartarus_driver_console.exe
 cargo run --release -- 30
-cargo run --release -- tray
+cargo run --release --bin tartarus_driver    # タスクトレイ版
 ```
 
 - 起動時に最初に表示・記録される行は必ず`tartarus_driver vX.Y.Z`なので、exeのプロパティを確認しなくても、今動いているバージョンをReleasesページと照合できる。
 - 起動直後に、Synapseなしでアナログデータを流すための初期化コマンドを自動送信する。
-- 実行中はキーを押すとログが標準出力(`tray`モードでは`logs/run.log`のみ)に出る。実際のディスク書き込みは専用のバックグラウンドスレッドで行われるため、どれだけ速くキーを押しても、キー入力・十字キー/ホイールのリマップ・Hypershiftの反応速度にログ処理が影響することはない。`run.log`自体も約5MiBで頭出しして書き続ける仕組み(無限に肥大化しない)なので、`tray`モードで何日も動かし続けても問題ない。
-- 引数なしの場合はCtrl+Cを押すか、コンソール窓を閉じるまで動き続ける。強制終了(タスクマネージャーでの「タスクの終了」など)でない限り、終了時に押しっぱなしのキーがあれば自動的に離す処理が入る。
-- **エクスプローラーからexeをダブルクリックすると、引数なしの通常モードで起動する**ため、コンソール窓が出たままになるのは正常な動作。`tray`モードにしたい場合は、ターミナルから`tartarus_driver.exe tray`を実行するか、リリースzipに同梱されている**`run-tray.bat`**をダブルクリックする(同じ動作をする)。
+- 実行中はキーを押すと、`tartarus_driver_console.exe` ではコンソールと`logs/run.log`に、`tartarus_driver.exe` では`logs/run.log`だけにログが出る。実際のディスク書き込みは専用のバックグラウンドスレッドで行われるため、どれだけ速くキーを押しても、キー入力・十字キー/ホイールのリマップ・Hypershiftの反応速度にログ処理が影響することはない。`run.log`自体も約5MiBで頭出しして書き続ける仕組み(無限に肥大化しない)なので、`tray`モードで何日も動かし続けても問題ない。
+- `tartarus_driver_console.exe` はCtrl+Cを押すか、コンソール窓を閉じるまで動き続ける。強制終了(タスクマネージャーでの「タスクの終了」など)でない限り、終了時に押しっぱなしのキーがあれば自動的に離す処理が入る。
+- 2つの exe を同時に動かさないこと。両方がキーを送るので、キーが2回ずつ入る(`tartarus_driver.exe` を2回起動するのは問題ない。2つ目はすぐ終了する)。
 
 #### タスクトレイモード (`tray`)
 
 ```powershell
-.\tartarus_driver.exe tray
+.\tartarus_driver.exe                # ダブルクリックでもよい
+.\tartarus_driver_console.exe tray   # これでも動く(コンソール窓は切り離す)
 ```
 
-- 起動時にコンソール窓を自動的に切り離す(可能な場合)ので、バックグラウンドで動かせる。
+- コンソール窓を出さないので、バックグラウンドで動かせる。
 - 同時に`configui`のWebサーバーも自動で起動している(別途`configui`を起動する必要はない)。
 - タスクトレイのアイコンを右クリックすると「設定を開く (configui)」「バージョン: vX.Y.Z」(グレー表示、クリック不可)「アップデートを確認 (GitHub)」「終了」のメニューが出る。「設定を開く」でブラウザが開き、そのままキー割り当てを編集・保存できる(通常起動時と同様、約1秒以内に自動反映される。再起動不要)。「アップデートを確認」は公開リポジトリのReleasesページをブラウザで開くだけで、自動での更新チェックは行わない(バックグラウンドでの通信は一切しない設計)。「終了」を選ぶと、Ctrl+Cと同じ安全な終了処理(押しっぱなしキーの解放など)を行ってから終了する。
 - ログはコンソールに出ないため`logs/run.log`を確認する。
@@ -262,7 +270,7 @@ cargo run --release -- tray
 #### デバッグ用エミュレータ (`emulate`)、実機不要
 
 ```powershell
-.\tartarus_driver.exe emulate
+.\tartarus_driver_console.exe emulate
 ```
 
 通常モードと同じく`config.toml`を読み込むが、HID・WinUSB・Razerコントロールデバイスには一切触れない — Tartarus Proが手元になくても動く。キーマップ/感度設定を変えて試したいときや、ヒステリシス・Hypershiftのロジックだけ触って確認したいときに使う。
