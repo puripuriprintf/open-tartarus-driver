@@ -1061,6 +1061,7 @@ async function init() {
   selectSlot('a0');
   setView(localStorage.getItem('tartarusConfigView') === 'table' ? 'table' : 'layout');
   setSensView(localStorage.getItem('tartarusSensView') === 'table' ? 'table' : 'layout');
+  markSaved();
 }
 
 function buildPerKeyActuationTable(config) {
@@ -1959,14 +1960,9 @@ function perKeyValues(inputIdPrefix) {
   return values;
 }
 
-async function save() {
-  const status = document.getElementById('status');
-  const btn = document.getElementById('save-btn');
-  btn.disabled = true;
-  status.textContent = I18N[currentLang].statusSaving;
-  status.className = '';
-
-  const payload = {
+// Everything the Save button sends, read from the page as it is now.
+function collectPayload() {
+  return {
     keys_default: state.analog[0],
     keys_layer1: state.analog[1],
     keys_layer2: state.analog[2],
@@ -1991,6 +1987,32 @@ async function save() {
     layer_indicator_color: document.getElementById('layer-indicator-color').value,
     language: currentLang,
   };
+}
+
+// ---- Unsaved changes ----
+// What was last loaded or saved, to tell whether the page has changes the
+// Save button hasn't written yet. The language is left out: switching it
+// is saved on its own right away.
+let savedSnapshot = null;
+function snapshotOf(payload) {
+  const { language, ...rest } = payload;
+  return JSON.stringify(rest);
+}
+function markSaved(payload) {
+  savedSnapshot = snapshotOf(payload || collectPayload());
+}
+function hasUnsavedChanges() {
+  return savedSnapshot !== null && snapshotOf(collectPayload()) !== savedSnapshot;
+}
+
+async function save() {
+  const status = document.getElementById('status');
+  const btn = document.getElementById('save-btn');
+  btn.disabled = true;
+  status.textContent = I18N[currentLang].statusSaving;
+  status.className = '';
+
+  const payload = collectPayload();
 
   try {
     const res = await fetch('/api/config', {
@@ -2000,6 +2022,7 @@ async function save() {
     });
     const body = await res.json();
     if (res.ok && body.ok) {
+      markSaved(payload);
       status.textContent = I18N[currentLang].statusSaved;
       status.className = 'ok';
     } else {
@@ -2054,7 +2077,17 @@ function updateGutter() {
 window.addEventListener('resize', updateGutter);
 updateGutter();
 document.getElementById('language-select').addEventListener('change', (e) => setLanguage(e.target.value));
-window.addEventListener('beforeunload', () => {
+// Closing the tab or the browser (or reloading) with unsaved changes: ask
+// first. Browsers show their own fixed wording for this dialog.
+window.addEventListener('beforeunload', (e) => {
+  if (hasUnsavedChanges()) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
+// Only once the page is really going away (not when the leave dialog above
+// is answered with "stay"), stop a measurement left running.
+window.addEventListener('pagehide', () => {
   if (calibrationTimer) {
     navigator.sendBeacon('/api/calibration/stop');
   }
