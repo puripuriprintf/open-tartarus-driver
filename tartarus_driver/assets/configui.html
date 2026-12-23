@@ -175,6 +175,14 @@
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: 1rem;
   }
+  /* Lighting tab: LED and the layer indicator in one panel, fields packed left. */
+  .light-group + .light-group { border-top: 1px solid var(--border); margin-top: 1.1rem; padding-top: 1rem; }
+  .light-group h2 { margin-bottom: 0.7rem; }
+  .light-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1.25rem; }
+  .light-row .field { width: 11rem; }
+  .light-row .field select, .light-row .field input:not([type="checkbox"]) { width: 100%; }
+  .light-row .field.check label { display: flex; align-items: center; height: 2.1rem; margin: 0; color: var(--text); font-size: 0.9rem; }
+  .light-row details.help { margin-bottom: 0.35rem; }
   .field label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.3rem; }
   input[type="number"] {
     width: 100%;
@@ -254,26 +262,39 @@
   }
   .topbar h1 { font-size: 1.15rem; margin: 0; }
   .topbar .title-group { align-items: center; }
+  /* Folder-style tabs sitting on top of the settings panel, lined up with
+     its left edge (same width rule as .section inside main's padding). */
   .main-tabs {
     display: flex;
     gap: 0.25rem;
     flex: 0 0 auto;
-    padding: 0.35rem 1.25rem 0;
-    border-bottom: 1px solid var(--border);
-    background: var(--panel);
+    position: relative;
+    z-index: 1;
+    width: min(1180px, calc(100% - 2.5rem));
+    margin: 0.9rem auto -1px;
+    padding: 0 0 0 0.75rem;
+    box-sizing: border-box;
     overflow-x: auto;
   }
   .main-tabs button {
     flex: 0 0 auto;
     background: transparent;
     color: var(--muted);
-    border-radius: 6px 6px 0 0;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
     padding: 0.4rem 1rem;
   }
-  .main-tabs button.active { background: var(--bg); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+  .main-tabs button:hover { color: var(--text); }
+  .main-tabs button.active {
+    background: var(--panel);
+    color: var(--text);
+    border-color: var(--border);
+    box-shadow: inset 0 2px 0 var(--accent);
+  }
   .top-actions { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; }
   .top-actions button { padding: 0.45rem 1.3rem; }
-  main { flex: 1 1 auto; min-height: 0; padding: 0.9rem 1.25rem; overflow: auto; }
+  main { flex: 1 1 auto; min-height: 0; padding: 0 1.25rem 0.9rem; overflow: auto; }
   .section { display: none; height: 100%; flex-direction: column; gap: 0.9rem; max-width: 1180px; margin: 0 auto; }
   .section.active { display: flex; }
   .section .panel { margin: 0; max-width: none; padding: 0.9rem 1.2rem; }
@@ -391,7 +412,8 @@
   @media (max-width: 640px) {
     .topbar .version-tag { display: none; }
     #status { flex-basis: 0; }
-    main { padding: 0.6rem; }
+    main { padding: 0 0.6rem 0.6rem; }
+    .main-tabs { width: calc(100% - 1.2rem); margin-top: 0.6rem; padding-left: 0.4rem; }
   }
 </style>
 </head>
@@ -525,10 +547,10 @@
 
   <!-- ===== Lighting tab ===== -->
   <section class="section" data-section="lighting">
-    <div class="two-col">
-      <div class="panel">
+    <div class="panel light-panel">
+      <div class="light-group">
         <h2 data-i18n="panelLighting">Lighting (LED)</h2>
-        <div class="grid4">
+        <div class="light-row">
           <div class="field">
             <label data-i18n="labelEffect">Effect</label>
             <select id="lighting-effect">
@@ -560,14 +582,13 @@
             <label data-i18n="labelSpeed">Speed (1-4)</label>
             <input type="number" id="lighting-speed" min="1" max="4">
           </div>
+          <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintLightingHtml"></p></details>
         </div>
-        <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintLightingHtml"></p></details>
       </div>
-
-      <div class="panel">
+      <div class="light-group">
         <h2 data-i18n="panelLayerIndicator">Layer Indicator</h2>
-        <div class="grid4">
-          <div class="field">
+        <div class="light-row">
+          <div class="field check">
             <label>
               <input type="checkbox" id="layer-indicator-enabled" style="width:auto;margin-right:0.4rem;">
               <span data-i18n="labelLayerIndicatorEnable">Enable</span>
@@ -581,8 +602,8 @@
               <option value="blue" data-i18n="optColorBlue">Blue</option>
             </select>
           </div>
+          <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintLayerIndicatorHtml"></p></details>
         </div>
-        <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintLayerIndicatorHtml"></p></details>
       </div>
     </div>
   </section>
