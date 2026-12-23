@@ -30,8 +30,9 @@ pub use load::{load, try_reload};
 pub use payload::ConfigPayload;
 
 use crate::lighting::{self, Color, Effect, LayerIndicatorConfig, LightingConfig, WaveDirection};
+use crate::vkname::KeyBinding;
 use crate::{MAX_LAYERS, NUM_KEYS};
-use windows::Win32::UI::Input::KeyboardAndMouse::{VIRTUAL_KEY, VK_LMENU};
+use windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY;
 
 // config.toml's path is resolved at runtime relative to the running binary
 // — see main.rs's `app_root()`/`config_path()` for why this isn't a
@@ -45,77 +46,28 @@ const DEFAULT_ANALOG: [VIRTUAL_KEY; NUM_KEYS] = crate::TEST_KEYMAP;
 const DEFAULT_LAYER1: [VIRTUAL_KEY; NUM_KEYS] = crate::LAYER1_TEST_KEYMAP;
 const DEFAULT_LAYER2: [VIRTUAL_KEY; NUM_KEYS] = crate::LAYER2_TEST_KEYMAP;
 
-// index 0 = Default, 1 = Layer1, 2 = Layer2 (main.rs::MAX_LAYERS). [keys.layer2]
-// is always parsed/stored regardless of [hypershift] mode/switch_style/
-// layer_count — only reachable at runtime when switch_style="toggle" and
-// layer_count=3 (see hypershift.rs), but harmless to keep configured
-// otherwise, same fail-open philosophy as everything else in this module.
+// v1.1.0: analog keys hold a KeyBinding (modifiers + key); the built-in
+// defaults above are used as-is, as plain keys with no modifiers.
+fn plain_layer(keys: [VIRTUAL_KEY; NUM_KEYS]) -> [KeyBinding; NUM_KEYS] {
+    keys.map(KeyBinding::plain)
+}
+
+// index 0 = Default, 1 = Layer1, 2 = Layer2 (main.rs::MAX_LAYERS). Every
+// layer is always parsed/stored, whether or not any key is assigned a
+// layer switch that reaches it — harmless to keep configured either way,
+// same fail-open philosophy as everything else in this module.
 pub struct AnalogKeymap {
-    pub layers: [[VIRTUAL_KEY; NUM_KEYS]; MAX_LAYERS],
+    pub layers: [[KeyBinding; NUM_KEYS]; MAX_LAYERS],
 }
 
-// v1.0.5: what the physical "Hyper Response" thumb button does. LayerSwitch
-// is the only behavior this project had before v1.0.5 (with SwitchStyle
-// always effectively Momentary) — kept as the default so an existing
-// config.toml with no [hypershift] section sees zero behavior change.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum HypershiftMode {
-    LayerSwitch,
-    ModifierKey,
-}
-
-impl HypershiftMode {
-    fn as_str(&self) -> &'static str {
-        match self {
-            HypershiftMode::LayerSwitch => "layer_switch",
-            HypershiftMode::ModifierKey => "modifier_key",
-        }
-    }
-
-    fn from_str(s: &str) -> Option<Self> {
-        match s {
-            "layer_switch" => Some(HypershiftMode::LayerSwitch),
-            "modifier_key" => Some(HypershiftMode::ModifierKey),
-            _ => None,
-        }
-    }
-}
-
-// Only meaningful when mode == LayerSwitch. Momentary always behaves as
-// exactly 2 layers (held -> Layer1, released -> Default) regardless of
-// layer_count; Toggle cycles through layer_count layers, advancing only on
-// button press (see hypershift::on_trigger_edge).
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum SwitchStyle {
-    Momentary,
-    Toggle,
-}
-
-impl SwitchStyle {
-    fn as_str(&self) -> &'static str {
-        match self {
-            SwitchStyle::Momentary => "momentary",
-            SwitchStyle::Toggle => "toggle",
-        }
-    }
-
-    fn from_str(s: &str) -> Option<Self> {
-        match s {
-            "momentary" => Some(SwitchStyle::Momentary),
-            "toggle" => Some(SwitchStyle::Toggle),
-            _ => None,
-        }
-    }
-}
-
+// What the physical "Hyper Response" thumb button sends. Since v1.1.0 it is
+// assigned like any other key: a layer-switch key (the default,
+// LAYER1_HOLD, is the only behavior this project had before v1.0.5), a
+// normal key, a media key or a mouse action. The pre-v1.1.0 form
+// (mode/switch_style/layer_count/modifier_key) is still read and converted
+// to the matching key — see load.rs's legacy_hypershift_key.
 pub struct HypershiftConfig {
-    pub mode: HypershiftMode,
-    pub switch_style: SwitchStyle,
-    // Only meaningful for (LayerSwitch, Toggle); always validated to 2 or 3.
-    pub layer_count: u8,
-    // Only meaningful for ModifierKey mode: the key sent on press/release in
-    // place of the button's own (suppressed) physical Alt keycode.
-    pub modifier_key: VIRTUAL_KEY,
+    pub key: VIRTUAL_KEY,
 }
 
 pub struct DpadKeymap {
@@ -163,8 +115,8 @@ pub struct DriverConfig {
     pub lighting: Option<LightingConfig>,
     // None (the default) means "don't touch the profile indicator LEDs" —
     // same opt-in philosophy as `lighting` above. Some(cfg) means the main
-    // analog loop turns cfg.color's indicator LED on while Hypershift/Layer1
-    // is active and off otherwise (see run_driver in main.rs).
+    // analog loop turns cfg.color's indicator LED on while a layer other
+    // than Default is active and off otherwise (see run_driver in main.rs).
     pub layer_indicator: Option<LayerIndicatorConfig>,
     // `configui`'s own display language ("en" | "ja"), not read by the driver
     // itself at all — persisted here purely so the browser page remembers
@@ -186,14 +138,9 @@ impl DriverConfig {
     pub fn defaults() -> Self {
         DriverConfig {
             analog: AnalogKeymap {
-                layers: [DEFAULT_ANALOG, DEFAULT_LAYER1, DEFAULT_LAYER2],
+                layers: [plain_layer(DEFAULT_ANALOG), plain_layer(DEFAULT_LAYER1), plain_layer(DEFAULT_LAYER2)],
             },
-            hypershift: HypershiftConfig {
-                mode: HypershiftMode::LayerSwitch,
-                switch_style: SwitchStyle::Momentary,
-                layer_count: 2,
-                modifier_key: VK_LMENU,
-            },
+            hypershift: HypershiftConfig { key: crate::vkname::VK_LAYER1_HOLD },
             dpad: DpadKeymap {
                 left: crate::dpad::DPAD_ARROW_TEST_KEYMAP_LEFT,
                 up: crate::dpad::DPAD_ARROW_TEST_KEYMAP_UP,
@@ -255,9 +202,9 @@ mod tests {
     #[test]
     fn defaults_match_pre_phase4_placeholder_keymaps() {
         let cfg = DriverConfig::defaults();
-        assert_eq!(cfg.analog.layers[0], crate::TEST_KEYMAP);
-        assert_eq!(cfg.analog.layers[1], crate::LAYER1_TEST_KEYMAP);
-        assert_eq!(cfg.analog.layers[2], crate::LAYER2_TEST_KEYMAP);
+        assert_eq!(cfg.analog.layers[0], plain_layer(crate::TEST_KEYMAP));
+        assert_eq!(cfg.analog.layers[1], plain_layer(crate::LAYER1_TEST_KEYMAP));
+        assert_eq!(cfg.analog.layers[2], plain_layer(crate::LAYER2_TEST_KEYMAP));
         assert_eq!(cfg.dpad.left, crate::dpad::DPAD_ARROW_TEST_KEYMAP_LEFT);
     }
 }

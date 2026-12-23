@@ -11,21 +11,36 @@
 # single letters "A".."Z", "F1".."F24", the arrow keys "LEFT"/"UP"/"RIGHT"/
 # "DOWN", these named keys: "SPACE", "ENTER", "TAB", "ESCAPE", "BACKSPACE",
 # "LSHIFT", "RSHIFT", "LCTRL", "RCTRL", "LALT", "RALT", "HOME", "END",
-# "PAGEUP", "PAGEDOWN", "INSERT", "DELETE", and these media/volume keys (new
+# "PAGEUP", "PAGEDOWN", "INSERT", "DELETE", "LWIN", "RWIN", and these media/volume keys (new
 # in v1.0.5): "MEDIA_PLAY_PAUSE", "MEDIA_STOP", "MEDIA_NEXT", "MEDIA_PREV",
-# "VOLUME_MUTE", "VOLUME_DOWN", "VOLUME_UP". An unrecognized name (typo,
-# wrong case handled automatically but an unknown word is not) falls back to
+# "VOLUME_MUTE", "VOLUME_DOWN", "VOLUME_UP", and (new in v1.1.0) the mouse:
+# "MOUSE_LEFT", "MOUSE_RIGHT", "MOUSE_MIDDLE", "MOUSE_BACK", "MOUSE_FORWARD",
+# "WHEEL_UP", "WHEEL_DOWN", "WHEEL_LEFT", "WHEEL_RIGHT" (one notch per press),
+# and (new in v1.1.0) layer switching, assignable to any key — the analog
+# keys, the D-pad, the wheel, middle click and [hypershift] below:
+#   "LAYER1_HOLD" / "LAYER2_HOLD"     - that layer while held
+#   "LAYER1_TOGGLE" / "LAYER2_TOGGLE" - each press switches to that layer, or
+#                                       back to Default if already on it
+#   "LAYER_NEXT"                      - each press: Default -> Layer1 ->
+#                                       Layer2 -> Default ...
+# and (new in v1.1.0) "NONE": the key sends nothing (no modifiers either).
+# An unrecognized name (typo, wrong case handled automatically but an
+# unknown word is not) falls back to
 # the built-in default for that one entry and prints a warning to
 # logs/run.log — it never crashes the driver or breaks other entries.
 #
 # [keys.default] / [keys.layer1] / [keys.layer2]: the 20 analog keys, numbered
 # key01..key20 matching the number printed on each physical keycap.
 # [keys.default] is the normal (Default) layer. [keys.layer1]/[keys.layer2]
-# are only reachable depending on [hypershift] below: with the default
-# mode/switch_style (layer_switch/momentary), only layer1 is ever used, while
-# the "Hyper Response" thumb button is held — layer2 is stored but inert.
-# Switching switch_style to "toggle" with layer_count = 3 makes the button
-# cycle Default -> Layer1 -> Layer2 -> Default on every press instead.
+# are used while a key assigned one of the LAYER* names above has switched
+# to them. By default only the "Hyper Response" thumb button does that
+# (LAYER1_HOLD: Layer1 while held), so layer2 is stored but inert until some
+# key is given LAYER2_HOLD / LAYER2_TOGGLE / LAYER_NEXT.
+#
+# v1.1.0: an analog key may also send a modifier combination, joined with
+# "+": e.g. key05 = "LCTRL+C" or key06 = "LCTRL+LSHIFT+ESCAPE". Modifiers are
+# LCTRL RCTRL LSHIFT RSHIFT LALT RALT LWIN RWIN (each at most once). Only
+# the [keys.*] sections accept combinations, and a LAYER* name takes none.
 
 [keys.default]
 key01 = "1"
@@ -71,8 +86,8 @@ key18 = "F18"
 key19 = "F19"
 key20 = "F20"
 
-# Only reachable in [hypershift] switch_style = "toggle", layer_count = 3
-# (see below); harmless to leave at its built-in default otherwise.
+# Only reachable once some key is assigned LAYER2_HOLD / LAYER2_TOGGLE /
+# LAYER_NEXT; harmless to leave at its built-in default otherwise.
 [keys.layer2]
 key01 = "LEFT"
 key02 = "UP"
@@ -95,24 +110,16 @@ key18 = "PAGEUP"
 key19 = "PAGEDOWN"
 key20 = "INSERT"
 
-# What the physical "Hyper Response" thumb button does (new in v1.0.5).
-#   mode: "layer_switch" (default) - the button drives [keys.layer1]/
-#     [keys.layer2] above; "modifier_key" - layer switching is disabled
-#     entirely and the button just sends modifier_key on press/release, like
-#     any other key.
-#   switch_style: only used when mode = "layer_switch". "momentary" (default,
-#     original v1.0.0-v1.0.4 behavior) - held selects Layer1, released
-#     returns to Default (always exactly 2 layers, layer_count is ignored).
-#     "toggle" - every press advances one layer (Default -> Layer1 ->
-#     (Layer2 ->) Default ...); release does nothing.
-#   layer_count: only used when switch_style = "toggle". 2 or 3.
-#   modifier_key: only used when mode = "modifier_key". Any key name from the
-#     vocabulary above.
+# What the physical "Hyper Response" thumb button sends (v1.1.0): any single
+# key name from the vocabulary above, like the D-pad. The default,
+# "LAYER1_HOLD", is the original behavior (Layer1 while held). Before
+# v1.1.0 this section had mode/switch_style/layer_count/modifier_key; a
+# config.toml that still has those is read as the matching key (momentary ->
+# LAYER1_HOLD, toggle with 2 layers -> LAYER1_TOGGLE, toggle with 3 layers ->
+# LAYER_NEXT, modifier_key mode -> that key), and saving from configui
+# rewrites it in this form.
 [hypershift]
-mode = "layer_switch"
-switch_style = "momentary"
-layer_count = 2
-modifier_key = "LALT"
+key = "LAYER1_HOLD"
 
 # The 8-way D-pad's four directions.
 [dpad]

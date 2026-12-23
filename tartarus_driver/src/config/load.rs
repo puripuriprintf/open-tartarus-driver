@@ -4,13 +4,13 @@
 // module doc comment in config/mod.rs for how this differs from payload.rs's
 // stricter, interactive-save semantics.
 
-use super::{build_effect, Actuation, ConfiguiSettings, DriverConfig, HypershiftConfig, HypershiftMode, SwitchStyle};
+use super::{build_effect, Actuation, ConfiguiSettings, DriverConfig, HypershiftConfig};
 use crate::lighting::{LayerIndicatorConfig, LightingConfig, ProfileLedColor};
-use crate::vkname::vk_from_name;
+use crate::vkname::{binding_from_name, vk_from_name, vk_to_name, KeyBinding, VK_LAYER1_HOLD, VK_LAYER1_TOGGLE, VK_LAYER_NEXT};
 use crate::{eprintln, println, NUM_KEYS};
 use serde::Deserialize;
 use std::collections::HashMap;
-use windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY;
+use windows::Win32::UI::Input::KeyboardAndMouse::{VIRTUAL_KEY, VK_LMENU};
 
 #[derive(Deserialize, Default)]
 struct RawKeys {
@@ -21,6 +21,10 @@ struct RawKeys {
 
 #[derive(Deserialize, Default)]
 struct RawHypershift {
+    // v1.1.0 form: what the Hyper button sends, like any other key.
+    key: Option<String>,
+    // Pre-v1.1.0 form, still read so an existing config.toml keeps working
+    // (see legacy_hypershift_key). configui only ever writes `key`.
     mode: Option<String>,
     switch_style: Option<String>,
     layer_count: Option<u8>,
@@ -92,17 +96,18 @@ struct RawConfig {
     configui: Option<RawConfigui>,
 }
 
-fn apply_analog_map(target: &mut [VIRTUAL_KEY; NUM_KEYS], provided: &HashMap<String, String>, section: &str) {
-    for (i, vk_slot) in target.iter_mut().enumerate() {
+fn apply_analog_map(target: &mut [KeyBinding; NUM_KEYS], provided: &HashMap<String, String>, section: &str) {
+    for (i, slot) in target.iter_mut().enumerate() {
         let key_name = format!("key{:02}", i + 1);
         let Some(name) = provided.get(&key_name) else {
             continue;
         };
-        match vk_from_name(name) {
-            Some(vk) => *vk_slot = vk,
+        match binding_from_name(name) {
+            Some(b) => *slot = b,
             None => eprintln!(
                 "WARNING: config.toml [{section}] {key_name} = \"{name}\" is not a recognized \
-                 key name; keeping the built-in default for this key."
+                 key name or modifier combination (e.g. \"LCTRL+C\"); keeping the built-in \
+                 default for this key."
             ),
         }
     }
@@ -119,51 +124,47 @@ fn apply_single(target: &mut VIRTUAL_KEY, provided: &Option<String>, field: &str
     }
 }
 
-// Applies [hypershift], if present. Each field is validated and falls back
-// independently to its own built-in default with a warning on a bad value —
-// unlike apply_actuation/apply_lighting, these four fields don't interact
-// with each other (mode/switch_style/layer_count/modifier_key are each
-// independently meaningful), so there's no cross-field pair to protect the
-// way t_on/t_off or a lighting effect+params are.
+// Applies [hypershift], if present: `key` (v1.1.0), or else the pre-v1.1.0
+// mode/switch_style/layer_count/modifier_key, converted to the key that
+// behaves the same way. A bad `key` keeps the default with a warning.
 fn apply_hypershift(target: &mut HypershiftConfig, provided: &Option<RawHypershift>) {
     let Some(raw) = provided else { return };
-    if let Some(mode) = &raw.mode {
-        match HypershiftMode::from_str(mode) {
-            Some(m) => target.mode = m,
-            None => eprintln!(
-                "WARNING: config.toml [hypershift] mode = \"{mode}\" is not \"layer_switch\" or \
-                 \"modifier_key\"; keeping the default (\"layer_switch\")."
-            ),
-        }
-    }
-    if let Some(style) = &raw.switch_style {
-        match SwitchStyle::from_str(style) {
-            Some(s) => target.switch_style = s,
-            None => eprintln!(
-                "WARNING: config.toml [hypershift] switch_style = \"{style}\" is not \"momentary\" \
-                 or \"toggle\"; keeping the default (\"momentary\")."
-            ),
-        }
-    }
-    if let Some(n) = raw.layer_count {
-        if n == 2 || n == 3 {
-            target.layer_count = n;
-        } else {
-            eprintln!(
-                "WARNING: config.toml [hypershift] layer_count = {n} must be 2 or 3; keeping the \
-                 default (2)."
-            );
-        }
-    }
-    if let Some(name) = &raw.modifier_key {
+    if let Some(name) = &raw.key {
         match vk_from_name(name) {
-            Some(vk) => target.modifier_key = vk,
+            Some(vk) => target.key = vk,
             None => eprintln!(
-                "WARNING: config.toml [hypershift] modifier_key = \"{name}\" is not a recognized \
-                 key name; keeping the default (\"LALT\")."
+                "WARNING: config.toml [hypershift] key = \"{name}\" is not a recognized key name; \
+                 keeping the default (\"LAYER1_HOLD\")."
             ),
         }
+        return;
     }
+    if let Some(vk) = legacy_hypershift_key(raw) {
+        target.key = vk;
+        println!(
+            "config.toml [hypershift] uses the pre-v1.1.0 settings (mode/switch_style/...); \
+             treating them as key = \"{}\". Saving from configui writes the new form.",
+            vk_to_name(vk)
+        );
+    }
+}
+
+// The key a pre-v1.1.0 [hypershift] section behaves as, or None if it has
+// none of those fields. Unrecognized values fall back the same way they
+// did before v1.1.0 (mode -> layer_switch, switch_style -> momentary,
+// layer_count -> 2, modifier_key -> LALT).
+fn legacy_hypershift_key(raw: &RawHypershift) -> Option<VIRTUAL_KEY> {
+    if raw.mode.is_none() && raw.switch_style.is_none() && raw.layer_count.is_none() && raw.modifier_key.is_none() {
+        return None;
+    }
+    Some(match raw.mode.as_deref() {
+        Some("modifier_key") => raw.modifier_key.as_deref().and_then(vk_from_name).unwrap_or(VK_LMENU),
+        _ => match raw.switch_style.as_deref() {
+            Some("toggle") if raw.layer_count == Some(3) => VK_LAYER_NEXT,
+            Some("toggle") => VK_LAYER1_TOGGLE,
+            _ => VK_LAYER1_HOLD,
+        },
+    })
 }
 
 // Applies [actuation], if present, as a pair (not per-field) because t_off
@@ -370,7 +371,6 @@ fn try_reload_from(path: &std::path::Path) -> Option<DriverConfig> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::UI::Input::KeyboardAndMouse::VK_LMENU;
 
     // try_reload_from() (not try_reload()/load(), which always resolve
     // crate::config_path() — the real, user-editable config.toml) is what
@@ -400,41 +400,60 @@ mod tests {
         // existing per-field behavior), NOT return None for the whole file.
         std::fs::write(&path, "[keys.default]\nkey01 = \"NOT_A_REAL_KEY\"\n").unwrap();
         let cfg = try_reload_from(&path).expect("parseable TOML should still produce Some");
-        assert_eq!(cfg.analog.layers[0][0], crate::TEST_KEYMAP[0]); // fell back to default for key01
+        assert_eq!(cfg.analog.layers[0][0], KeyBinding::plain(crate::TEST_KEYMAP[0])); // fell back to default for key01
         let _ = std::fs::remove_file(&path);
     }
 
     #[test]
-    fn apply_hypershift_rejects_bad_values_and_applies_good_ones() {
-        let mut hs = HypershiftConfig {
-            mode: HypershiftMode::LayerSwitch,
-            switch_style: SwitchStyle::Momentary,
-            layer_count: 2,
-            modifier_key: VK_LMENU,
-        };
-        let bad = Some(RawHypershift {
-            mode: Some("not_a_mode".to_string()),
-            switch_style: Some("not_a_style".to_string()),
-            layer_count: Some(5),
-            modifier_key: Some("NOT_A_KEY".to_string()),
-        });
-        apply_hypershift(&mut hs, &bad);
-        assert!(matches!(hs.mode, HypershiftMode::LayerSwitch));
-        assert!(matches!(hs.switch_style, SwitchStyle::Momentary));
-        assert_eq!(hs.layer_count, 2);
-        assert_eq!(hs.modifier_key, VK_LMENU);
+    fn try_reload_from_reads_modifier_combinations() {
+        let path = std::env::temp_dir().join("tartarus_test_try_reload_combo.toml");
+        std::fs::write(
+            &path,
+            "[keys.default]\nkey05 = \"LCTRL+C\"\nkey06 = \"LCTRL+LCTRL+C\"\n[keys.layer1]\nkey01 = \"lshift+f1\"\n",
+        )
+        .unwrap();
+        let cfg = try_reload_from(&path).unwrap();
+        assert_eq!(cfg.analog.layers[0][4], binding_from_name("LCTRL+C").unwrap());
+        assert_eq!(cfg.analog.layers[0][5], KeyBinding::plain(crate::TEST_KEYMAP[5])); // invalid -> default
+        assert_eq!(cfg.analog.layers[1][0], binding_from_name("LSHIFT+F1").unwrap());
+        let _ = std::fs::remove_file(&path);
+    }
 
-        let good = Some(RawHypershift {
+    #[test]
+    fn apply_hypershift_reads_key_and_rejects_bad_names() {
+        let mut hs = HypershiftConfig { key: VK_LAYER1_HOLD };
+        apply_hypershift(&mut hs, &Some(RawHypershift { key: Some("NOT_A_KEY".to_string()), ..Default::default() }));
+        assert_eq!(hs.key, VK_LAYER1_HOLD);
+        apply_hypershift(&mut hs, &Some(RawHypershift { key: Some("layer2_toggle".to_string()), ..Default::default() }));
+        assert_eq!(hs.key, vk_from_name("LAYER2_TOGGLE").unwrap());
+        // `key` wins over the old fields when both are present.
+        let both = RawHypershift {
+            key: Some("F13".to_string()),
             mode: Some("modifier_key".to_string()),
-            switch_style: Some("toggle".to_string()),
-            layer_count: Some(3),
-            modifier_key: Some("LCTRL".to_string()),
-        });
-        apply_hypershift(&mut hs, &good);
-        assert!(matches!(hs.mode, HypershiftMode::ModifierKey));
-        assert!(matches!(hs.switch_style, SwitchStyle::Toggle));
-        assert_eq!(hs.layer_count, 3);
-        assert_eq!(hs.modifier_key, vk_from_name("LCTRL").unwrap());
+            ..Default::default()
+        };
+        apply_hypershift(&mut hs, &Some(both));
+        assert_eq!(hs.key, vk_from_name("F13").unwrap());
+    }
+
+    #[test]
+    fn pre_v1_1_hypershift_settings_convert_to_the_matching_key() {
+        let raw = |mode: Option<&str>, style: Option<&str>, count: Option<u8>, modifier: Option<&str>| RawHypershift {
+            key: None,
+            mode: mode.map(str::to_string),
+            switch_style: style.map(str::to_string),
+            layer_count: count,
+            modifier_key: modifier.map(str::to_string),
+        };
+        assert_eq!(legacy_hypershift_key(&raw(None, None, None, None)), None);
+        assert_eq!(legacy_hypershift_key(&raw(Some("layer_switch"), Some("momentary"), Some(3), None)), Some(VK_LAYER1_HOLD));
+        assert_eq!(legacy_hypershift_key(&raw(Some("layer_switch"), Some("toggle"), Some(2), None)), Some(VK_LAYER1_TOGGLE));
+        assert_eq!(legacy_hypershift_key(&raw(None, Some("toggle"), None, None)), Some(VK_LAYER1_TOGGLE));
+        assert_eq!(legacy_hypershift_key(&raw(Some("layer_switch"), Some("toggle"), Some(3), None)), Some(VK_LAYER_NEXT));
+        assert_eq!(legacy_hypershift_key(&raw(Some("bogus"), Some("bogus"), Some(9), None)), Some(VK_LAYER1_HOLD));
+        assert_eq!(legacy_hypershift_key(&raw(Some("modifier_key"), None, None, Some("LCTRL"))), vk_from_name("LCTRL"));
+        assert_eq!(legacy_hypershift_key(&raw(Some("modifier_key"), None, None, Some("NOPE"))), Some(VK_LMENU));
+        assert_eq!(legacy_hypershift_key(&raw(Some("modifier_key"), None, None, None)), Some(VK_LMENU));
     }
 
     #[test]

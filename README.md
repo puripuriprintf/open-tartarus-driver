@@ -3,7 +3,7 @@
 **[English](#english)** | **[日本語](#japanese)**
 
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.0.7-informational.svg)
+![Version](https://img.shields.io/badge/version-1.1.0-informational.svg)
 ![Author](https://img.shields.io/badge/author-ultramonaka-lightgrey.svg)
 
 ---
@@ -20,13 +20,13 @@
 - **Full analog key support** — reads the raw 0-255 depth of all 20 keys directly over HID and converts it to keystrokes with hysteresis-based actuation (no chattering)
 - **Fully remappable, no recompiling** — every key, the D-pad, the wheel, and middle-click can be reassigned from a browser-based config page (`configui`), including a **live sensitivity calibration view**, **per-key actuation thresholds**, and **media/volume keys** as a separate picker category
 - **D-pad / wheel / middle-click remap** at the kernel level (via [Interception](https://github.com/oblitum/Interception)) — a real keyboard/mouse plugged in at the same time is never affected
-- **Hyper Shift**: the "Hyper Response" thumb button, fully configurable — either a layer-switch trigger (momentary hold, or toggle cycling through 2-3 layers) or a plain modifier key passthrough (default Alt), with no side effects on a real keyboard's Alt+Tab
+- **Layer switching**: any key — an analog key, the D-pad, the wheel or the "Hyper Response" thumb button — can switch layers (while held, toggle on each press, or cycle through all 3). The Hyper button does "Layer1 while held" by default and can also be assigned a normal key, with no side effects on a real keyboard's Alt+Tab
 - **LED lighting control** — static color, breathing, spectrum, wave, and reactive effects
 - **Runs in the background indefinitely**, optionally from a system tray icon (`tray` mode) with no console window
 
 ### Screenshots
 
-`configui`, the browser-based config page — remap every analog key across up to 3 layers (Default/Layer1/Layer2), configure Hyper Shift's mode, and pick media/volume keys from their own category:
+`configui`, the browser-based config page — remap every analog key across up to 3 layers (Default/Layer1/Layer2), assign layer switching to any key, and pick media/volume keys from their own category:
 
 ![configui: key remap settings](img/configgui_1.png)
 
@@ -107,13 +107,13 @@ Licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**.
 - **アナログキー20個をフルサポート** — HID経由で各キーの押し込み深度(0-255)を直接読み取り、ヒステリシス判定でチャタリングなくキー入力に変換
 - **再コンパイル不要のフルリマップ** — 全キー、十字キー、ホイール、中クリックをブラウザの設定画面(`configui`)から再割り当て可能。**リアルタイム感度キャリブレーション**、**キー個別の感度設定**、**メディア/音量キー**(専用カテゴリから選択)にも対応
 - **十字キー・ホイール・中クリックのカーネルレベルリマップ**([Interception](https://github.com/oblitum/Interception)経由) — 同時に接続している実キーボード・実マウスには一切影響しない
-- **ハイパーシフト** — 「Hyper Response」サムボタンの動作を設定可能。レイアウト切替(モーメンタリ=押している間、またはトグル=押すたびに2〜3レイヤーを巡回)か、普通の修飾キー(既定Alt)としてそのまま送信するかを選べる。実キーボードのAlt+Tabに副作用なし
+- **レイヤー切り替え** — アナログキー・十字キー・ホイール・「Hyper Response」サムボタンのどれでもレイヤーを切り替えられる(押している間だけ、押すたびに切替、3レイヤーを順送り)。Hyper ボタンの既定は「押している間 Layer1」で、普通のキーも割り当てられる。実キーボードのAlt+Tabに副作用なし
 - **LEDライティング制御** — 単色・呼吸・スペクトラム・ウェーブ・リアクティブの各エフェクト
 - **無期限のバックグラウンド実行**、コンソール窓を出さないタスクトレイモード(`tray`)にも対応
 
 ### スクリーンショット
 
-`configui`(ブラウザの設定画面)— 全アナログキーを最大3レイヤー(通常/Layer1/Layer2)分リマップし、ハイパーシフトのモードやメディア/音量キーもカテゴリから選択できる:
+`configui`(ブラウザの設定画面)— 全アナログキーを最大3レイヤー(通常/Layer1/Layer2)分リマップし、どのキーにもレイヤー切り替えを割り当てられ、メディア/音量キーもカテゴリから選択できる:
 
 ![configui: キー割り当て設定](img/configgui_1.png)
 

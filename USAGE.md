@@ -100,7 +100,15 @@ cd tartarus_driver
 cargo run --release -- configui
 ```
 
-Open the URL shown in the console (`http://127.0.0.1:7878/`) in your browser. You'll see pickers for the 20 analog keys (Default/Layer1/Layer2 each), a "Hyper Shift" panel (mode/switch style/layer count/modifier key), the D-pad, the wheel, and middle-click — pick the keys you want and click "Save". Each key picker has a small category dropdown next to it ("Basic" or "Media Control") to narrow the list before picking the actual key.
+Open the URL shown in the console (`http://127.0.0.1:7878/`) in your browser. The page fits on one screen: the top bar has the language switch and the "Save" button (which saves every tab at once), and the row below it has three tabs — "Keys", "Sensitivity" and "Lighting". In a narrow window the editor moves below the picture and the page scrolls; the language switch and "Save" always stay visible. Longer explanations are behind the small "?" buttons. On the "Keys" tab, the "Key Layout" panel shows the 20 analog keys, the D-pad, the wheel, middle-click and the "Hyper" thumb button as a picture laid out roughly like the device, with Default/Layer1/Layer2 tabs above it (the D-pad, wheel and Hyper are shared by every layer). Click a key on the picture and set it in the editor on the right:
+
+- **Modifiers** (analog keys only): tick Ctrl/Shift/Alt/Win (each with its own Left/Right) to send a combination such as Ctrl+C.
+- **Key**: a category dropdown ("Basic", "Media Control", "Mouse" or "Layer Switch") next to the key list. "Mouse" has the buttons (left/right/middle/back/forward) and the wheel (up/down/left/right — one notch per press). "Layer Switch" makes the key switch layers (see section 6); it takes no modifiers.
+- **Press to set**: click it, then press the key — with modifiers, if you want them — on your **regular keyboard**, or click / scroll the **mouse** (a Tartarus key would type its remapped key while the driver runs). Keys Windows takes first (Alt+Tab, Win-key combos, Ctrl+Alt+Del) can't be captured; pick those from the lists.
+
+"Hyper" is set the same way (by default it is "Layer1 while held"). Click "Save" when done.
+
+Prefer the old table? The "Layout / Table" switch at the top right of the panel brings back the pre-v1.1.0 table (the 20 keys of the layer chosen with the tabs, each with its modifiers, then the D-pad, the wheel and Hyper). Both views edit the same settings, and the browser remembers which one you used last.
 
 The page itself has a language switcher (top right, English/日本語). Switching it re-translates the page immediately and is saved right away (independent of the "Save" button below) — it's remembered the next time you open `configui`, in `config.toml`'s `[configui]` section. Defaults to English.
 
@@ -117,7 +125,13 @@ Copy `config.example.toml` to `config.toml` and edit the values. Valid key names
 - Single letters: `"A"`–`"Z"`
 - Function keys: `"F1"`–`"F24"`
 - D-pad directions: `"LEFT"` / `"UP"` / `"RIGHT"` / `"DOWN"`
-- Others: `"SPACE"` `"ENTER"` `"TAB"` `"ESCAPE"` `"BACKSPACE"` `"LSHIFT"` `"RSHIFT"` `"LCTRL"` `"RCTRL"` `"LALT"` `"RALT"` `"HOME"` `"END"` `"PAGEUP"` `"PAGEDOWN"` `"INSERT"` `"DELETE"`
+- Others: `"SPACE"` `"ENTER"` `"TAB"` `"ESCAPE"` `"BACKSPACE"` `"LSHIFT"` `"RSHIFT"` `"LCTRL"` `"RCTRL"` `"LALT"` `"RALT"` `"LWIN"` `"RWIN"` `"HOME"` `"END"` `"PAGEUP"` `"PAGEDOWN"` `"INSERT"` `"DELETE"`
+- Media: `"MEDIA_PLAY_PAUSE"` `"MEDIA_STOP"` `"MEDIA_NEXT"` `"MEDIA_PREV"` `"VOLUME_MUTE"` `"VOLUME_DOWN"` `"VOLUME_UP"`
+- Mouse (new in v1.1.0): `"MOUSE_LEFT"` `"MOUSE_RIGHT"` `"MOUSE_MIDDLE"` `"MOUSE_BACK"` `"MOUSE_FORWARD"` (held while the key is held), `"WHEEL_UP"` `"WHEEL_DOWN"` `"WHEEL_LEFT"` `"WHEEL_RIGHT"` (one notch per press)
+- Layer switch (new in v1.1.0): `"LAYER1_HOLD"` `"LAYER2_HOLD"` `"LAYER1_TOGGLE"` `"LAYER2_TOGGLE"` `"LAYER_NEXT"` — see section 6
+- No assignment (new in v1.1.0): `"NONE"` — the key does nothing (cannot take modifiers)
+
+**Modifier combinations (analog keys only, new in v1.1.0)**: join modifiers and a key with `+`, e.g. `key05 = "LCTRL+C"` or `key06 = "LCTRL+LSHIFT+ESCAPE"`. Modifiers are `LCTRL` `RCTRL` `LSHIFT` `RSHIFT` `LALT` `RALT` `LWIN` `RWIN`, each at most once. The modifiers go down first and come up last.
 
 An unrecognized key name falls back to the built-in default for that one key, with a warning in `logs/run.log` (the driver never crashes over this).
 
@@ -142,27 +156,30 @@ With `effect = "none"` (the default, same as omitting the section), the driver n
 
 **Hardware verification status (2026-07-21)**: `off`/`static`/`spectrum` visually confirmed. `breathing`/`wave`/`reactive` use the same command shape so likely work, but aren't individually confirmed yet. If it doesn't light up as expected, check for a `Lighting: ...` line in `logs/run.log`, and whether `WARNING: failed to send lighting ...` appears. Per-key individual color control is not implemented.
 
-### 6. Hyper Shift (the "Hyper Response" thumb button)
+### 6. Layer switching and the "Hyper Response" thumb button
 
-**New in v1.0.5**: what the "Hyper Response" thumb button (next to the D-pad, labeled "D" in Razer's manual) does is now configurable via `config.toml`'s `[hypershift]` section (or `configui`'s "Hyper Shift" panel):
+**Changed in v1.1.0**: switching between `[keys.default]` / `[keys.layer1]` / `[keys.layer2]` is no longer tied to the "Hyper Response" thumb button (next to the D-pad, labeled "D" in Razer's manual). Any key — an analog key, a D-pad direction, the wheel, middle click or the Hyper button — can be assigned one of these (configui's "Layer Switch" category):
 
-| `mode` | Effect |
-|---|---|
-| `"layer_switch"` (default) | The button switches which of `[keys.default]`/`[keys.layer1]`/`[keys.layer2]` is active — see `switch_style` below for exactly how |
-| `"modifier_key"` | Layer switching is disabled entirely; the button just sends `modifier_key` (default `LALT`) on press/release, like any other key |
+| Name | configui | Effect |
+|---|---|---|
+| `"LAYER1_HOLD"` / `"LAYER2_HOLD"` | Layer1 / Layer2 while held | That layer while the key is held; released, back to the layer before |
+| `"LAYER1_TOGGLE"` / `"LAYER2_TOGGLE"` | Toggle Layer1 / Layer2 on each press | Each press switches to that layer, or back to Default if already on it. Release does nothing |
+| `"LAYER_NEXT"` | Next layer on each press | Each press: Default → Layer1 → Layer2 → Default → …. Release does nothing |
 
-When `mode = "layer_switch"`, `switch_style` controls the trigger behavior:
+The Hyper button itself is set like any other key, in `config.toml`'s `[hypershift]` section:
 
-| `switch_style` | Effect |
-|---|---|
-| `"momentary"` (default, original v1.0.0-v1.0.4 behavior) | Held selects Layer1, released returns to Default. Always exactly 2 layers — `layer_count` is ignored |
-| `"toggle"` | Every press advances one layer, wrapping around (`layer_count = 2`: Default ↔ Layer1; `layer_count = 3`: Default → Layer1 → Layer2 → Default → …). Release does nothing |
+```toml
+[hypershift]
+key = "LAYER1_HOLD"   # the default: Layer1 while held (the original behavior)
+```
 
-While a non-Default layer is active, Alt itself is never sent to the OS (the button physically sends an Alt keycode, which the driver deliberately intercepts to detect the press/release — regardless of `mode`/`switch_style`).
+It can also be a normal key, a media key or a mouse action (e.g. `key = "LALT"`, which is what the old "modifier key" mode did). A `config.toml` from before v1.1.0 (`mode` / `switch_style` / `layer_count` / `modifier_key`) keeps working: it is read as the matching key — momentary → `LAYER1_HOLD`, toggle with 2 layers → `LAYER1_TOGGLE`, toggle with 3 layers → `LAYER_NEXT`, `modifier_key` mode → that key — and saving from `configui` rewrites it in the new form.
+
+The button physically sends an Alt keycode; the driver intercepts it to detect the press/release, so that Alt itself never reaches the OS (whatever the button is assigned).
 
 **Fixed 2026-07-21**: this Alt detection used to be implemented with a `WH_KEYBOARD_LL` hook that couldn't tell which keyboard an Alt press came from, so a real keyboard's Alt (Alt+Tab, Alt+F4, etc.) also stopped reaching the OS while the driver ran. It's now unified with the same Interception-based device-aware handling used for the D-pad — **only the Tartarus's own Alt (Hyper Response) is affected; a real keyboard's Alt+Tab etc. is untouched** (confirmed on real hardware).
 
-**Known limitation (only when Interception isn't installed)**: if the Interception driver isn't available, the driver automatically falls back to the old `WH_KEYBOARD_LL` hook. In that case device discrimination isn't possible, so the "real keyboard's Alt gets blocked too" limitation returns (look for `falling back to the hook-based Hypershift detection` in the startup log). If there's no reason not to, installing Interception (see `README.md`) is recommended.
+**When Interception isn't installed (updated in v1.1.0)**: the driver falls back to a `WH_KEYBOARD_LL` hook (look for `falling back to the hook-based Hypershift detection` in the startup log). Before v1.1.0 this blocked a real keyboard's Alt too. Now the hook holds each Alt for a moment and uses Raw Input to see which keyboard sent it: the Tartarus's Alt is treated as the Hyper button, and any other keyboard's Alt is passed on, a few milliseconds late at most. Installing Interception (see `README.md`) is still recommended, since it's also needed for the D-pad/wheel/middle-click remap.
 
 ### 7. Anti-cheat-protected games
 
@@ -279,7 +296,15 @@ cd tartarus_driver
 cargo run --release -- configui
 ```
 
-コンソールに表示されるURL(`http://127.0.0.1:7878/`)をブラウザで開く。20個のアナログキー(通常レイヤー・Layer1・Layer2それぞれ)、「ハイパーシフト」パネル(モード・切替方式・レイヤー数・修飾キー)、十字キー、ホイール、ホイールクリックのピッカーが並んでいるので、割り当てたいキーを選んで「保存」を押す。各キーピッカーには「基本」「メディア操作」のカテゴリ選択が付いており、先にカテゴリを絞ってから実際のキーを選べる。
+コンソールに表示されるURL(`http://127.0.0.1:7878/`)をブラウザで開く。画面は一画面に収まる作りで、上の帯に言語の切り替えと「保存」ボタン(全タブの内容をまとめて保存)、その下の行に「キー割り当て」「感度」「ライティング」の3つのタブがある。ウィンドウを細くすると、設定欄は図の下に移り、ページ全体がスクロールする(言語の切り替えと「保存」は常に見える)。長い説明は小さな「?」を押したときだけ出る。「キー割り当て」タブの「キー配置」に、20個のアナログキー・十字キー・ホイール・中クリック・親指の「Hyper」ボタンが実機におおよそ似せた配置で並び、上のタブで通常/Layer1/Layer2を切り替える(十字キー・ホイール・Hyper はどのレイヤーでも共通)。図のキーをクリックすると、右の設定欄で変えられる:
+
+- **修飾キー**(アナログキーのみ): Ctrl/Shift/Alt/Win にチェックを入れる(それぞれ左右を選べる)と、Ctrl+C のような組み合わせを送る。
+- **キー**: 「基本」「メディア操作」「マウス」「レイヤー切り替え」のカテゴリ選択の横にキーの一覧がある。「マウス」にはボタン(左・右・中・戻る・進む)とホイール(上・下・左・右。1回押すと1目盛り)がある。「レイヤー切り替え」を選ぶと、そのキーでレイヤーを切り替える(6. を参照)。修飾キーは付けられない。
+- **押して設定**: 押してから、**普通のキーボード**で割り当てたいキーを押すか、**マウス**をクリック/ホイール操作する(修飾キーと一緒でも可)。ドライバ動作中に Tartarus のキーを押すと置き換え後のキーが入るので注意。Alt+Tab、Win キーとの組み合わせ、Ctrl+Alt+Del など Windows が先に受け取るキーは押して設定できないので、一覧から選ぶ。
+
+「Hyper」も同じように設定する(既定は「押している間 Layer1」)。終わったら「保存」を押す。
+
+前の表のほうが使いやすければ、パネル右上の「レイアウト / テーブル」で v1.1.0 より前の表(上のタブで選んだレイヤーの20キーと、それぞれの修飾キー。その下に十字キー・ホイール・Hyper)に切り替えられる。どちらで変えても同じ設定になり、最後に使った表示はブラウザーが覚えている。
 
 ページ右上に言語切り替え(English/日本語)がある。切り替えるとその場でページ全体が翻訳され、即座に保存される(下の「保存」ボタンとは独立)。次回`configui`を開いたときも覚えている(`config.toml`の`[configui]`セクションに記録)。既定は英語。
 
@@ -296,7 +321,13 @@ cargo run --release -- configui
 - アルファベット1文字: `"A"`〜`"Z"`
 - ファンクションキー: `"F1"`〜`"F24"`
 - 十字キー用: `"LEFT"` / `"UP"` / `"RIGHT"` / `"DOWN"`
-- その他: `"SPACE"` `"ENTER"` `"TAB"` `"ESCAPE"` `"BACKSPACE"` `"LSHIFT"` `"RSHIFT"` `"LCTRL"` `"RCTRL"` `"LALT"` `"RALT"` `"HOME"` `"END"` `"PAGEUP"` `"PAGEDOWN"` `"INSERT"` `"DELETE"`
+- その他: `"SPACE"` `"ENTER"` `"TAB"` `"ESCAPE"` `"BACKSPACE"` `"LSHIFT"` `"RSHIFT"` `"LCTRL"` `"RCTRL"` `"LALT"` `"RALT"` `"LWIN"` `"RWIN"` `"HOME"` `"END"` `"PAGEUP"` `"PAGEDOWN"` `"INSERT"` `"DELETE"`
+- メディア: `"MEDIA_PLAY_PAUSE"` `"MEDIA_STOP"` `"MEDIA_NEXT"` `"MEDIA_PREV"` `"VOLUME_MUTE"` `"VOLUME_DOWN"` `"VOLUME_UP"`
+- マウス(v1.1.0で追加): `"MOUSE_LEFT"` `"MOUSE_RIGHT"` `"MOUSE_MIDDLE"` `"MOUSE_BACK"` `"MOUSE_FORWARD"`(キーを押している間ボタンも押したまま)、`"WHEEL_UP"` `"WHEEL_DOWN"` `"WHEEL_LEFT"` `"WHEEL_RIGHT"`(1回押すと1目盛り)
+- レイヤー切り替え(v1.1.0で追加): `"LAYER1_HOLD"` `"LAYER2_HOLD"` `"LAYER1_TOGGLE"` `"LAYER2_TOGGLE"` `"LAYER_NEXT"` — 6. を参照
+- 割り当てなし(v1.1.0で追加): `"NONE"` — 押しても何も起きない(修飾キーは付けられない)
+
+**修飾キーとの組み合わせ(アナログキーのみ、v1.1.0で追加)**: 修飾キーとキーを`+`でつなぐ。例: `key05 = "LCTRL+C"`、`key06 = "LCTRL+LSHIFT+ESCAPE"`。修飾キーは`LCTRL` `RCTRL` `LSHIFT` `RSHIFT` `LALT` `RALT` `LWIN` `RWIN`で、それぞれ1回まで。修飾キーを先に押し、最後に離す。
 
 存在しないキー名を書いた場合、そのキーだけビルトインの既定値にフォールバックし、`logs/run.log`に警告が出る(ドライバが落ちることはない)。
 
@@ -321,27 +352,30 @@ reactive_speed = 2       # 1-4、reactiveで使用
 
 **実機検証状況(2026-07-21)**: `off`/`static`/`spectrum`は目視確認済み。`breathing`/`wave`/`reactive`は同じコマンド形状のため動作する可能性が高いが未個別確認。期待通りに光らない場合は`logs/run.log`の`Lighting: ...`行、および`WARNING: failed to send lighting ...`が出ていないか確認。per-key単位で1キーずつ違う色を指定する機能は未実装。
 
-### 6. ハイパーシフト(「Hyper Response」ボタン)
+### 6. レイヤーの切り替えと「Hyper Response」ボタン
 
-**v1.0.5で新規**: 本体左上の「Hyper Response」ボタン(D-padの隣、Razer公式の名称は"D")の動作は、`config.toml`の`[hypershift]`セクション(または`configui`の「ハイパーシフト」パネル)で設定できるようになった:
+**v1.1.0で変更**: `[keys.default]` / `[keys.layer1]` / `[keys.layer2]` の切り替えは、本体左上の「Hyper Response」ボタン(D-padの隣、Razer公式の名称は"D")専用ではなくなった。アナログキー・十字キー・ホイール・中クリック・Hyper ボタンのどれにでも、次のどれかを割り当てられる(`configui`では「レイヤー切り替え」のカテゴリ):
 
-| `mode` | 動作 |
-|---|---|
-| `"layer_switch"`(既定) | このボタンで`[keys.default]`/`[keys.layer1]`/`[keys.layer2]`のどれが有効かを切り替える — 詳細は下の`switch_style`を参照 |
-| `"modifier_key"` | レイアウト切替は一切行わず、ボタンの押下/解放時に`modifier_key`(既定`LALT`)をそのまま送信する、通常のキーと同じ動作になる |
+| 名前 | `configui`での表示 | 動作 |
+|---|---|---|
+| `"LAYER1_HOLD"` / `"LAYER2_HOLD"` | 押している間 Layer1 / Layer2 | 押している間そのレイヤー。離すと前のレイヤーに戻る |
+| `"LAYER1_TOGGLE"` / `"LAYER2_TOGGLE"` | 押すたびに Layer1 / Layer2 に切替 | 押すたびにそのレイヤーへ。すでにそのレイヤーなら通常レイヤーに戻る。離しても何も起きない |
+| `"LAYER_NEXT"` | 押すたびに次のレイヤー | 押すたびに 通常→Layer1→Layer2→通常→…。離しても何も起きない |
 
-`mode = "layer_switch"`のとき、`switch_style`で切替方式を選べる:
+Hyper ボタン自体も、ほかのキーと同じように`config.toml`の`[hypershift]`セクションで設定する:
 
-| `switch_style` | 動作 |
-|---|---|
-| `"momentary"`(既定・v1.0.0〜v1.0.4までと同じ挙動) | 押している間はLayer1、離すと通常レイヤーに戻る。常に2レイアウトのみ — `layer_count`は無視される |
-| `"toggle"` | 押すたびに1レイヤーずつ進み、末尾で先頭に戻る(`layer_count = 2`: 通常⇔Layer1、`layer_count = 3`: 通常→Layer1→Layer2→通常→…)。離す動作は何もしない |
+```toml
+[hypershift]
+key = "LAYER1_HOLD"   # 既定: 押している間 Layer1(もとからの動き)
+```
 
-通常レイヤー以外が有効な間、Alt自体はOSに送られない(元のボタンがAltキーコードを送る仕様のため、押下/解放の検知には使うが`mode`/`switch_style`によらず意図的にブロックしている)。
+普通のキー・メディアキー・マウス操作も割り当てられる(例: `key = "LALT"`。前の「キーを送る」モードと同じ)。v1.1.0より前の`config.toml`(`mode` / `switch_style` / `layer_count` / `modifier_key`)もそのまま使える。対応するキーとして読み込み(押している間だけ → `LAYER1_HOLD`、2レイヤーの押すたびに切替 → `LAYER1_TOGGLE`、3レイヤーの押すたびに切替 → `LAYER_NEXT`、キーを送るモード → そのキー)、`configui`で保存すると新しい書き方に置き換わる。
+
+ボタンは実際には Alt のキーコードを送るので、押す/離すの検知に使い、その Alt 自体は(何を割り当てていても)OSには送らない。
 
 **2026-07-21修正**: 以前はこのAlt検知がソースデバイスを判別しない`WH_KEYBOARD_LL`フックで実装されていたため、`tartarus_driver`が動いている間は実キーボードのAlt(Alt+Tab、Alt+F4等)も一緒にOSに届かなくなる問題があった。現在はD-pad同様Interception経由のデバイス判別処理に統一されており、**Tartarus本体のAlt(Hyper Response)だけが対象になる。実キーボードのAlt+Tab等は影響を受けない**(実機確認済み)。
 
-**既知の制約(Interception未インストール時のみ)**: Interceptionドライバが利用できない場合に限り、旧`WH_KEYBOARD_LL`フックへ自動的にフォールバックする。この場合はデバイス判別ができないため、上記の「実キーボードのAltも道連れでブロックされる」制約が復活する(起動時ログに`falling back to the hook-based Hypershift detection`と出ていれば該当)。Interceptionを未インストールのままにする理由がなければ、`README.md`の手順でインストールしておくことを推奨。
+**Interception未インストール時(v1.1.0で改善)**: `WH_KEYBOARD_LL`フックに自動的に切り替わる(起動時ログに`falling back to the hook-based Hypershift detection`と出ていれば該当)。v1.1.0より前は、このとき実キーボードのAltも一緒に止まっていた。現在はフックがAltを一瞬だけ預かり、Raw Inputでどのキーボードから来たかを調べる: TartarusのAltは Hyper ボタンとして扱い、ほかのキーボードのAltはそのまま送る(遅れても数ミリ秒)。十字キー/ホイール/中クリックのリマップにも必要なので、Interceptionのインストールは引き続き推奨。
 
 ### 7. アンチチート導入済みのゲームについて
 

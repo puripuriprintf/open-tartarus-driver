@@ -1,7 +1,7 @@
 use hidapi::HidApi;
 use std::env;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
 mod config;
@@ -12,11 +12,15 @@ mod hypershift;
 mod lighting;
 mod tray;
 mod vkname;
+use vkname::KeyBinding;
 use windows::Win32::Foundation::BOOL;
 use windows::Win32::System::Console::{FreeConsole, SetConsoleCtrlHandler};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY,
-    KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, VIRTUAL_KEY, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_RCONTROL,
+    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS,
+    KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, MOUSEEVENTF_HWHEEL,
+    MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP,
+    MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN,
+    MOUSEEVENTF_XUP, MOUSEINPUT, MOUSE_EVENT_FLAGS, VIRTUAL_KEY, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_RCONTROL,
     VK_RMENU, VK_RSHIFT,
 };
 
@@ -202,9 +206,8 @@ const NUM_KEYS: usize = 20;
 
 // Phase v1.0.5 (Hyper Shift redesign): the analog keymap now holds up to 3
 // layers (index 0 = Default, 1 = Layer1, 2 = Layer2) instead of two fixed
-// fields. Toggle-style Hypershift can cycle through 2 or 3 of them
-// (config.toml's [hypershift] layer_count); momentary style always uses
-// exactly layers 0/1 regardless of layer_count (see hypershift.rs).
+// fields. Since v1.1.0 any key assigned a LAYER* name switches between them
+// (see hypershift::layer_key).
 pub const MAX_LAYERS: usize = 3;
 
 // Hysteresis thresholds per docs/DESIGN.md §6.1 (recommended values). Phase 4:
@@ -271,9 +274,9 @@ const LAYER1_TEST_KEYMAP: [VIRTUAL_KEY; NUM_KEYS] = [
     VIRTUAL_KEY(0x83), // key20 -> F20
 ];
 
-// TEST/PLACEHOLDER Layer2 (Hypershift toggle, 3rd layer) keymap — same
-// throwaway style as TEST_KEYMAP/LAYER1_TEST_KEYMAP, only reachable when
-// config.toml sets [hypershift] switch_style="toggle", layer_count=3. Reuses
+// TEST/PLACEHOLDER Layer2 (3rd layer) keymap — same throwaway style as
+// TEST_KEYMAP/LAYER1_TEST_KEYMAP, only reachable when some key is assigned
+// LAYER2_HOLD / LAYER2_TOGGLE / LAYER_NEXT. Reuses
 // vkname.rs's 20 named specials (LEFT..INSERT) so it's trivially
 // distinguishable from both other layers during testing without needing any
 // new vkname vocabulary.
@@ -345,7 +348,57 @@ fn explicit_scan_code(vk: VIRTUAL_KEY) -> Option<(u16, bool)> {
     }
 }
 
+// v1.1.0: mouse buttons/wheel assigned like keys (vkname::MOUSE_KEY_TABLE).
+// Returns the (flags, mouseData) to send, or None when nothing is sent (a
+// wheel notch fires on key-down only).
+fn mouse_input_for(action: vkname::MouseAction, key_up: bool) -> Option<(MOUSE_EVENT_FLAGS, u32)> {
+    use vkname::MouseAction;
+    const WHEEL_DELTA: i32 = 120;
+    Some(match (action, key_up) {
+        (MouseAction::Button(1), false) => (MOUSEEVENTF_LEFTDOWN, 0),
+        (MouseAction::Button(1), true) => (MOUSEEVENTF_LEFTUP, 0),
+        (MouseAction::Button(2), false) => (MOUSEEVENTF_RIGHTDOWN, 0),
+        (MouseAction::Button(2), true) => (MOUSEEVENTF_RIGHTUP, 0),
+        (MouseAction::Button(3), false) => (MOUSEEVENTF_MIDDLEDOWN, 0),
+        (MouseAction::Button(3), true) => (MOUSEEVENTF_MIDDLEUP, 0),
+        // XBUTTON1 = 1, XBUTTON2 = 2 in mouseData.
+        (MouseAction::Button(b @ (4 | 5)), up) => {
+            (if up { MOUSEEVENTF_XUP } else { MOUSEEVENTF_XDOWN }, (b - 3) as u32)
+        }
+        (MouseAction::Button(_), _) => return None,
+        (MouseAction::Wheel { .. }, true) => return None,
+        (MouseAction::Wheel { horizontal, positive }, false) => {
+            let delta = if positive { WHEEL_DELTA } else { -WHEEL_DELTA };
+            (if horizontal { MOUSEEVENTF_HWHEEL } else { MOUSEEVENTF_WHEEL }, delta as u32)
+        }
+    })
+}
+
+fn send_mouse(action: vkname::MouseAction, key_up: bool) {
+    let Some((flags, data)) = mouse_input_for(action, key_up) else { return };
+    let input = INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 {
+            mi: MOUSEINPUT { dx: 0, dy: 0, mouseData: data, dwFlags: flags, time: 0, dwExtraInfo: 0 },
+        },
+    };
+    unsafe {
+        SendInput(&[input], std::mem::size_of::<INPUT>() as i32);
+    }
+}
+
 fn send_key(vk: VIRTUAL_KEY, key_up: bool) {
+    if vk == vkname::VK_NONE {
+        return; // "no assignment": the key does nothing
+    }
+    if let Some(action) = vkname::layer_action(vk) {
+        hypershift::layer_key(action, key_up);
+        return;
+    }
+    if let Some(action) = vkname::mouse_action(vk) {
+        send_mouse(action, key_up);
+        return;
+    }
     let key_up_flag = if key_up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) };
     let ki = match explicit_scan_code(vk) {
         // Scan-code-based send: wVk is ignored by SendInput once
@@ -382,6 +435,76 @@ fn send_key(vk: VIRTUAL_KEY, key_up: bool) {
     }
 }
 
+// v1.1.0: an analog key may hold modifiers around its key ("LCTRL+C"). Two
+// keys can share a modifier (key05 = "LCTRL+C", key06 = "LCTRL+V"), so each
+// modifier is counted: it goes down when the first binding using it is
+// pressed and up only when the last one is released. A binding whose own
+// key is a modifier (plain "LCTRL") counts towards it the same way.
+#[derive(Default)]
+pub(crate) struct ModifierHolds {
+    counts: [u8; vkname::MODIFIERS.len()],
+}
+
+impl ModifierHolds {
+    // Bits of MODIFIERS this binding holds, its own key included.
+    fn mod_bits(b: KeyBinding) -> u8 {
+        b.mods | vkname::modifier_index(b.key).map_or(0, |i| 1 << i)
+    }
+
+    /// Key events (vk, key_up) to send for pressing `b`: modifiers first.
+    pub(crate) fn press(&mut self, b: KeyBinding) -> Vec<(VIRTUAL_KEY, bool)> {
+        let bits = Self::mod_bits(b);
+        let mut events = Vec::new();
+        for (i, (_, vk)) in vkname::MODIFIERS.iter().enumerate() {
+            if bits & (1 << i) != 0 {
+                if self.counts[i] == 0 {
+                    events.push((*vk, false));
+                }
+                self.counts[i] = self.counts[i].saturating_add(1);
+            }
+        }
+        if vkname::modifier_index(b.key).is_none() {
+            events.push((b.key, false));
+        }
+        events
+    }
+
+    /// Key events to send for releasing `b`: its key first, then modifiers
+    /// (in reverse order) that no other held binding still needs.
+    pub(crate) fn release(&mut self, b: KeyBinding) -> Vec<(VIRTUAL_KEY, bool)> {
+        let bits = Self::mod_bits(b);
+        let mut events = Vec::new();
+        if vkname::modifier_index(b.key).is_none() {
+            events.push((b.key, true));
+        }
+        for (i, (_, vk)) in vkname::MODIFIERS.iter().enumerate().rev() {
+            if bits & (1 << i) != 0 && self.counts[i] > 0 {
+                self.counts[i] -= 1;
+                if self.counts[i] == 0 {
+                    events.push((*vk, true));
+                }
+            }
+        }
+        events
+    }
+}
+
+static MODIFIER_HOLDS: Mutex<ModifierHolds> = Mutex::new(ModifierHolds { counts: [0; vkname::MODIFIERS.len()] });
+
+pub(crate) fn press_binding(b: KeyBinding) {
+    let events = MODIFIER_HOLDS.lock().map(|mut h| h.press(b)).unwrap_or_else(|_| vec![(b.key, false)]);
+    for (vk, up) in events {
+        send_key(vk, up);
+    }
+}
+
+pub(crate) fn release_binding(b: KeyBinding) {
+    let events = MODIFIER_HOLDS.lock().map(|mut h| h.release(b)).unwrap_or_else(|_| vec![(b.key, true)]);
+    for (vk, up) in events {
+        send_key(vk, up);
+    }
+}
+
 // docs/DESIGN.md §6② step 3: on the transition BACK TO Default (from any other
 // layer — not on every transition, and specifically not on the Default ->
 // Layer1/Layer2 press edge), force-send KeyUp for every key still logically
@@ -397,13 +520,24 @@ fn send_key(vk: VIRTUAL_KEY, key_up: bool) {
 // layer's key back-to-back instead of a clean switch. Shared by the real
 // driver loop and `emulate` mode (see emulate.rs) so both exercise this edge
 // exactly the same way.
+//
+// v1.1.0: a key that is itself a layer switch (LAYER*) is left alone unless
+// `include_layer_keys`: releasing it here would re-press it on the next
+// report while it is still held — for a toggle key that is the very press
+// that just returned to Default, which would switch straight back. Its own
+// physical release still goes through normally. A config reload passes true
+// to release everything.
 pub(crate) fn force_keyup_on_layer_change(
-    pressed_vk: &mut [Option<VIRTUAL_KEY>; NUM_KEYS],
+    pressed_vk: &mut [Option<KeyBinding>; NUM_KEYS],
     start: Instant,
+    include_layer_keys: bool,
 ) {
     for (i, slot) in pressed_vk.iter_mut().enumerate() {
-        if let Some(vk) = slot.take() {
-            send_key(vk, true);
+        if !include_layer_keys && slot.is_some_and(|b| vkname::layer_action(b.key).is_some()) {
+            continue;
+        }
+        if let Some(b) = slot.take() {
+            release_binding(b);
             println!(
                 "[t={:>8.3}s] key{:02} UP   (forced: Hyper Shift layer changed)",
                 start.elapsed().as_secs_f64(),
@@ -431,27 +565,28 @@ fn layer_name(layer: usize) -> String {
 pub(crate) fn process_key_depths(
     depths: &[u8; NUM_KEYS],
     layer: usize,
-    pressed_vk: &mut [Option<VIRTUAL_KEY>; NUM_KEYS],
+    pressed_vk: &mut [Option<KeyBinding>; NUM_KEYS],
     start: Instant,
 ) {
     for i in 0..NUM_KEYS {
         let depth = depths[i];
         let (t_on, t_off) = cfg().actuation.for_key(i);
         if pressed_vk[i].is_none() && depth > t_on {
-            let vk = cfg().analog.layers[layer][i];
-            pressed_vk[i] = Some(vk);
-            send_key(vk, false);
+            let b = cfg().analog.layers[layer][i];
+            pressed_vk[i] = Some(b);
+            press_binding(b);
             println!(
-                "[t={:>8.3}s] key{:02} DOWN (depth={:#04x}, layer={})",
+                "[t={:>8.3}s] key{:02} DOWN (depth={:#04x}, layer={}, sends {})",
                 start.elapsed().as_secs_f64(),
                 i + 1,
                 depth,
-                layer_name(layer)
+                layer_name(layer),
+                vkname::binding_to_name(b)
             );
         } else if depth < t_off
-            && let Some(vk) = pressed_vk[i].take()
+            && let Some(b) = pressed_vk[i].take()
         {
-            send_key(vk, true);
+            release_binding(b);
             println!(
                 "[t={:>8.3}s] key{:02} UP   (depth={:#04x})",
                 start.elapsed().as_secs_f64(),
@@ -708,7 +843,7 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
     // was actually sent at press time, so KeyUp (normal, forced-by-layer-exit,
     // or forced-at-shutdown) always releases under the keymap the key was
     // pressed with, even if the layer changed in between.
-    let mut pressed_vk: [Option<VIRTUAL_KEY>; NUM_KEYS] = [None; NUM_KEYS];
+    let mut pressed_vk: [Option<KeyBinding>; NUM_KEYS] = [None; NUM_KEYS];
     let mut layer_prev: usize = 0;
     let start = Instant::now();
     let deadline = Duration::from_secs(duration_secs);
@@ -736,8 +871,8 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
                         // key had may no longer be valid under the new
                         // config: force a clean reset, same spirit as the
                         // "returned to Default" edge below.
-                        force_keyup_on_layer_change(&mut pressed_vk, start);
-                        hypershift::CURRENT_LAYER.store(0, Ordering::SeqCst);
+                        force_keyup_on_layer_change(&mut pressed_vk, start, true);
+                        hypershift::reset_layers();
                         if let Some(ctrl) = &ctrl {
                             if let Some(lighting_cfg) = &cfg().lighting {
                                 lighting::apply(ctrl, lighting_cfg);
@@ -782,7 +917,7 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
         // succession (e.g. "1" then "6") instead of a clean switch —
         // reverted back to this narrower, originally-verified condition.
         if layer_prev != 0 && layer == 0 {
-            force_keyup_on_layer_change(&mut pressed_vk, start);
+            force_keyup_on_layer_change(&mut pressed_vk, start, false);
         }
         layer_prev = layer;
 
@@ -801,11 +936,61 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
     // Safety: force-release any key still held when the loop ends so we
     // never leave a stuck key pressed on the OS.
     for slot in pressed_vk.iter_mut() {
-        if let Some(vk) = slot.take() {
-            send_key(vk, true);
+        if let Some(b) = slot.take() {
+            release_binding(b);
         }
     }
     dpad::release_held_dpad_test_keys();
 
     println!("Done.");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vkname::binding_from_name;
+    use windows::Win32::UI::Input::KeyboardAndMouse::VK_LCONTROL;
+
+    fn vk(name: &str) -> VIRTUAL_KEY {
+        vkname::vk_from_name(name).unwrap()
+    }
+
+    #[test]
+    fn mouse_actions_become_the_right_mouse_input() {
+        use vkname::MouseAction;
+        assert_eq!(mouse_input_for(MouseAction::Button(1), false), Some((MOUSEEVENTF_LEFTDOWN, 0)));
+        assert_eq!(mouse_input_for(MouseAction::Button(1), true), Some((MOUSEEVENTF_LEFTUP, 0)));
+        assert_eq!(mouse_input_for(MouseAction::Button(5), false), Some((MOUSEEVENTF_XDOWN, 2)));
+        let up = MouseAction::Wheel { horizontal: false, positive: true };
+        assert_eq!(mouse_input_for(up, false), Some((MOUSEEVENTF_WHEEL, 120)));
+        assert_eq!(mouse_input_for(up, true), None); // one notch per press
+        let left = MouseAction::Wheel { horizontal: true, positive: false };
+        assert_eq!(mouse_input_for(left, false), Some((MOUSEEVENTF_HWHEEL, (-120i32) as u32)));
+    }
+
+    #[test]
+    fn combination_presses_modifiers_first_and_releases_them_last() {
+        let mut h = ModifierHolds::default();
+        let b = binding_from_name("LCTRL+LSHIFT+C").unwrap();
+        assert_eq!(h.press(b), vec![(vk("LCTRL"), false), (vk("LSHIFT"), false), (vk("C"), false)]);
+        assert_eq!(h.release(b), vec![(vk("C"), true), (vk("LSHIFT"), true), (vk("LCTRL"), true)]);
+    }
+
+    #[test]
+    fn shared_modifier_stays_down_until_the_last_binding_is_released() {
+        let mut h = ModifierHolds::default();
+        let copy = binding_from_name("LCTRL+C").unwrap();
+        let paste = binding_from_name("LCTRL+V").unwrap();
+        let plain_ctrl = binding_from_name("LCTRL").unwrap();
+        assert_eq!(h.press(copy), vec![(VK_LCONTROL, false), (vk("C"), false)]);
+        assert_eq!(h.press(paste), vec![(vk("V"), false)]);
+        assert_eq!(h.press(plain_ctrl), vec![]);
+        assert_eq!(h.release(copy), vec![(vk("C"), true)]);
+        assert_eq!(h.release(plain_ctrl), vec![]);
+        assert_eq!(h.release(paste), vec![(vk("V"), true), (VK_LCONTROL, true)]);
+        // A plain key passes straight through.
+        let a = KeyBinding::plain(vk("A"));
+        assert_eq!(h.press(a), vec![(vk("A"), false)]);
+        assert_eq!(h.release(a), vec![(vk("A"), true)]);
+    }
 }

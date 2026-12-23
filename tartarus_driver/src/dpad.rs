@@ -168,7 +168,7 @@ const TARTARUS_HWID_MARKERS: [&str; 2] = ["VID_1532", "PID_0244"];
 
 // Pure string-matching logic factored out of interception_device_is_tartarus
 // so it is unit-testable without a live Interception context/driver.
-fn hwid_string_is_tartarus(hardware_id: &str) -> bool {
+pub(crate) fn hwid_string_is_tartarus(hardware_id: &str) -> bool {
     let upper = hardware_id.to_ascii_uppercase();
     TARTARUS_HWID_MARKERS.iter().all(|m| upper.contains(m))
 }
@@ -420,15 +420,16 @@ fn handle_interception_mouse(
 // All three ways Interception can be unavailable (DLL missing, driver
 // service not installed/running, or an unexpected panic from the FFI call)
 // end the same way: warn with the specific cause, then fall back to the
-// device-blind WH_KEYBOARD_LL hook so Hypershift still works (just without
-// per-device discrimination — see hypershift.rs). USAGE.md's troubleshooting
+// WH_KEYBOARD_LL hook + Raw Input pair so Hypershift still works (Raw Input
+// tells keyboards apart there; a real keyboard's Alt is passed on — see
+// hypershift.rs). USAGE.md's troubleshooting
 // section tells users to grep the log for this exact trailing phrase, so it
 // must stay byte-for-byte stable across all three causes.
 fn fall_back_to_hook_based_hypershift(cause: &str) {
     eprintln!(
         "WARNING: {cause} (see README.md \"既知の制約\" for install steps). D-pad/wheel/\
          middle-click remap disabled; falling back to the hook-based Hypershift detection \
-         (blocks Alt on ALL keyboards while running, see hypershift.rs for why)."
+         (other keyboards' Alt still works, passed on a few milliseconds late — see hypershift.rs)."
     );
     crate::hypershift::spawn_hypershift_hook_thread();
 }

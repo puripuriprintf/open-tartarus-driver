@@ -29,8 +29,11 @@ const ASSET_HTML: &str = include_str!("../assets/configui.html");
 // vocabulary can never drift from what the driver actually accepts.
 #[derive(Serialize)]
 struct KeyOptions {
+    none: Vec<String>,
     basic: Vec<String>,
     media: Vec<String>,
+    mouse: Vec<String>,
+    layer: Vec<String>,
 }
 
 // The real payload is at most a few hundred bytes (30ish short key names as
@@ -299,9 +302,9 @@ fn handle_request(request: tiny_http::Request) {
                 .with_header(header("Content-Type", "text/html; charset=utf-8")),
         ),
         (Method::Get, "/api/key-options") => {
-            let (basic, media) = key_names_grouped();
-            let json = serde_json::to_string(&KeyOptions { basic, media })
-                .unwrap_or_else(|_| "{\"basic\":[],\"media\":[]}".to_string());
+            let g = key_names_grouped();
+            let json = serde_json::to_string(&KeyOptions { none: g.none, basic: g.basic, media: g.media, mouse: g.mouse, layer: g.layer })
+                .unwrap_or_else(|_| "{\"none\":[],\"basic\":[],\"media\":[],\"mouse\":[],\"layer\":[]}".to_string());
             request.respond(json_response(json, 200))
         }
         (Method::Post, "/api/calibration/start") => {

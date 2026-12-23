@@ -9,9 +9,10 @@
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     VIRTUAL_KEY, VK_BACK, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_F1, VK_HOME, VK_INSERT,
-    VK_LCONTROL, VK_LEFT, VK_LMENU, VK_LSHIFT, VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE,
+    VK_LBUTTON, VK_MBUTTON, VK_RBUTTON, VK_XBUTTON1, VK_XBUTTON2, VK_LCONTROL, VK_LEFT, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE,
     VK_MEDIA_PREV_TRACK, VK_MEDIA_STOP, VK_NEXT, VK_PRIOR, VK_RCONTROL, VK_RETURN, VK_RIGHT,
-    VK_RMENU, VK_RSHIFT, VK_SPACE, VK_TAB, VK_UP, VK_VOLUME_DOWN, VK_VOLUME_MUTE, VK_VOLUME_UP,
+    VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SPACE, VK_TAB, VK_UP, VK_VOLUME_DOWN, VK_VOLUME_MUTE,
+    VK_VOLUME_UP,
 };
 
 // Named keys beyond plain digits/letters/F-keys. (name, VIRTUAL_KEY) pairs so
@@ -32,6 +33,8 @@ const KEY_TABLE: &[(&str, VIRTUAL_KEY)] = &[
     ("RCTRL", VK_RCONTROL),
     ("LALT", VK_LMENU),
     ("RALT", VK_RMENU),
+    ("LWIN", VK_LWIN),
+    ("RWIN", VK_RWIN),
     ("HOME", VK_HOME),
     ("END", VK_END),
     ("PAGEUP", VK_PRIOR),
@@ -53,6 +56,105 @@ const MEDIA_KEY_TABLE: &[(&str, VIRTUAL_KEY)] = &[
     ("VOLUME_DOWN", VK_VOLUME_DOWN),
     ("VOLUME_UP", VK_VOLUME_UP),
 ];
+
+// v1.1.0: mouse buttons and wheel, offered as their own "Mouse" category.
+// The buttons use their real VK codes; the wheel has no VK code, so it uses
+// four codes Windows reserves/leaves unassigned (0x0A, 0x0B, 0x0E, 0x0F),
+// which no real key ever sends. main.rs's send_key turns all of these into
+// mouse input instead of keyboard input (see mouse_action below).
+pub const VK_WHEEL_UP: VIRTUAL_KEY = VIRTUAL_KEY(0x0A);
+pub const VK_WHEEL_DOWN: VIRTUAL_KEY = VIRTUAL_KEY(0x0B);
+pub const VK_WHEEL_LEFT: VIRTUAL_KEY = VIRTUAL_KEY(0x0E);
+pub const VK_WHEEL_RIGHT: VIRTUAL_KEY = VIRTUAL_KEY(0x0F);
+
+const MOUSE_KEY_TABLE: &[(&str, VIRTUAL_KEY)] = &[
+    ("MOUSE_LEFT", VK_LBUTTON),
+    ("MOUSE_RIGHT", VK_RBUTTON),
+    ("MOUSE_MIDDLE", VK_MBUTTON),
+    ("MOUSE_BACK", VK_XBUTTON1),
+    ("MOUSE_FORWARD", VK_XBUTTON2),
+    ("WHEEL_UP", VK_WHEEL_UP),
+    ("WHEEL_DOWN", VK_WHEEL_DOWN),
+    ("WHEEL_LEFT", VK_WHEEL_LEFT),
+    ("WHEEL_RIGHT", VK_WHEEL_RIGHT),
+];
+
+/// What a mouse "key" does when sent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MouseAction {
+    /// A button: pressed on key-down, released on key-up. 1 = left,
+    /// 2 = right, 3 = middle, 4 = back (X1), 5 = forward (X2).
+    Button(u8),
+    /// One wheel notch on key-down (nothing on key-up). `horizontal` is the
+    /// tilt wheel; `positive` = up / right.
+    Wheel { horizontal: bool, positive: bool },
+}
+
+/// Some(..) if `vk` is one of the MOUSE_KEY_TABLE entries.
+pub fn mouse_action(vk: VIRTUAL_KEY) -> Option<MouseAction> {
+    Some(match vk {
+        VK_LBUTTON => MouseAction::Button(1),
+        VK_RBUTTON => MouseAction::Button(2),
+        VK_MBUTTON => MouseAction::Button(3),
+        VK_XBUTTON1 => MouseAction::Button(4),
+        VK_XBUTTON2 => MouseAction::Button(5),
+        VK_WHEEL_UP => MouseAction::Wheel { horizontal: false, positive: true },
+        VK_WHEEL_DOWN => MouseAction::Wheel { horizontal: false, positive: false },
+        VK_WHEEL_LEFT => MouseAction::Wheel { horizontal: true, positive: false },
+        VK_WHEEL_RIGHT => MouseAction::Wheel { horizontal: true, positive: true },
+        _ => return None,
+    })
+}
+
+// v1.1.0: layer switching, offered as its own "Layer Switch" category and
+// assignable to any key (analog keys, D-pad, wheel, middle click, Hyper).
+// Like the wheel these have no VK code: they use codes Windows leaves
+// unassigned (0x97-0x9B), which no real key ever sends. main.rs's send_key
+// hands them to hypershift::layer_key instead of sending any input.
+pub const VK_LAYER1_HOLD: VIRTUAL_KEY = VIRTUAL_KEY(0x97);
+pub const VK_LAYER2_HOLD: VIRTUAL_KEY = VIRTUAL_KEY(0x98);
+pub const VK_LAYER1_TOGGLE: VIRTUAL_KEY = VIRTUAL_KEY(0x99);
+pub const VK_LAYER2_TOGGLE: VIRTUAL_KEY = VIRTUAL_KEY(0x9A);
+pub const VK_LAYER_NEXT: VIRTUAL_KEY = VIRTUAL_KEY(0x9B);
+
+const LAYER_KEY_TABLE: &[(&str, VIRTUAL_KEY)] = &[
+    ("LAYER1_HOLD", VK_LAYER1_HOLD),
+    ("LAYER2_HOLD", VK_LAYER2_HOLD),
+    ("LAYER1_TOGGLE", VK_LAYER1_TOGGLE),
+    ("LAYER2_TOGGLE", VK_LAYER2_TOGGLE),
+    ("LAYER_NEXT", VK_LAYER_NEXT),
+];
+
+/// What a layer-switch "key" does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LayerAction {
+    /// That layer while the key is held; back to the previous one on release.
+    Hold(u8),
+    /// Each press switches to that layer, or back to Default if already on it.
+    Toggle(u8),
+    /// Each press moves to the next layer: Default -> Layer1 -> Layer2 -> Default.
+    Next,
+}
+
+/// Some(..) if `vk` is one of the LAYER_KEY_TABLE entries.
+pub fn layer_action(vk: VIRTUAL_KEY) -> Option<LayerAction> {
+    Some(match vk {
+        VK_LAYER1_HOLD => LayerAction::Hold(1),
+        VK_LAYER2_HOLD => LayerAction::Hold(2),
+        VK_LAYER1_TOGGLE => LayerAction::Toggle(1),
+        VK_LAYER2_TOGGLE => LayerAction::Toggle(2),
+        VK_LAYER_NEXT => LayerAction::Next,
+        _ => return None,
+    })
+}
+
+// v1.1.0: "no assignment" — the key does nothing at all (its own input is
+// still swallowed, like any remapped key). Offered first in configui's
+// picker. Uses 0x07, a code Windows reserves and no real key ever sends;
+// main.rs's send_key ignores it.
+pub const VK_NONE: VIRTUAL_KEY = VIRTUAL_KEY(0x07);
+
+const NONE_KEY_TABLE: &[(&str, VIRTUAL_KEY)] = &[("NONE", VK_NONE)];
 
 const NUM_F_KEYS: u16 = 24;
 
@@ -79,6 +181,9 @@ pub fn vk_from_name(name: &str) -> Option<VIRTUAL_KEY> {
     KEY_TABLE
         .iter()
         .chain(MEDIA_KEY_TABLE)
+        .chain(MOUSE_KEY_TABLE)
+        .chain(LAYER_KEY_TABLE)
+        .chain(NONE_KEY_TABLE)
         .find(|(n, _)| *n == upper)
         .map(|(_, vk)| *vk)
 }
@@ -100,6 +205,9 @@ pub fn vk_to_name(vk: VIRTUAL_KEY) -> String {
     KEY_TABLE
         .iter()
         .chain(MEDIA_KEY_TABLE)
+        .chain(MOUSE_KEY_TABLE)
+        .chain(LAYER_KEY_TABLE)
+        .chain(NONE_KEY_TABLE)
         .find(|(_, k)| k.0 == code)
         .map(|(n, _)| n.to_string())
         .unwrap_or_else(|| format!("0x{code:02X}"))
@@ -116,16 +224,121 @@ pub fn all_key_names() -> Vec<String> {
     names
 }
 
-/// (basic names, media names) — the same vocabulary as all_key_names(), just
-/// split into the two categories configui.html's key picker offers. Used by
-/// configui.rs's GET /api/key-options.
-pub fn key_names_grouped() -> (Vec<String>, Vec<String>) {
-    (all_key_names(), MEDIA_KEY_TABLE.iter().map(|(n, _)| n.to_string()).collect())
+/// Every name vk_from_name accepts, split into the categories configui.html's
+/// key picker offers. Used by configui.rs's GET /api/key-options.
+pub struct KeyNameGroups {
+    pub none: Vec<String>,
+    pub basic: Vec<String>,
+    pub media: Vec<String>,
+    pub mouse: Vec<String>,
+    pub layer: Vec<String>,
+}
+
+pub fn key_names_grouped() -> KeyNameGroups {
+    let names = |t: &[(&str, VIRTUAL_KEY)]| t.iter().map(|(n, _)| n.to_string()).collect();
+    KeyNameGroups {
+        none: names(NONE_KEY_TABLE),
+        basic: all_key_names(),
+        media: names(MEDIA_KEY_TABLE),
+        mouse: names(MOUSE_KEY_TABLE),
+        layer: names(LAYER_KEY_TABLE),
+    }
+}
+
+// v1.1.0: modifier + key combinations ("LCTRL+C") for the analog keys.
+// The modifiers a binding may hold, in the fixed order they're pressed and
+// written back out. Bit i of KeyBinding::mods = MODIFIERS[i].
+pub const MODIFIERS: [(&str, VIRTUAL_KEY); 8] = [
+    ("LCTRL", VK_LCONTROL),
+    ("RCTRL", VK_RCONTROL),
+    ("LSHIFT", VK_LSHIFT),
+    ("RSHIFT", VK_RSHIFT),
+    ("LALT", VK_LMENU),
+    ("RALT", VK_RMENU),
+    ("LWIN", VK_LWIN),
+    ("RWIN", VK_RWIN),
+];
+
+/// The index into MODIFIERS of `vk`, if it is one of the eight modifiers.
+pub fn modifier_index(vk: VIRTUAL_KEY) -> Option<usize> {
+    MODIFIERS.iter().position(|(_, m)| *m == vk)
+}
+
+/// One analog key's assignment: zero or more modifiers held around one key.
+/// A plain key (the only form before v1.1.0) is just `mods == 0`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct KeyBinding {
+    pub mods: u8,
+    pub key: VIRTUAL_KEY,
+}
+
+impl KeyBinding {
+    pub const fn plain(key: VIRTUAL_KEY) -> Self {
+        KeyBinding { mods: 0, key }
+    }
+}
+
+/// Parses "KEY" or "MOD+...+KEY" (case-insensitive, spaces around '+'
+/// allowed). Every part before the last must be one of MODIFIERS, each at
+/// most once, and none may repeat the final key. A layer-switch key and NONE
+/// take no modifiers. Returns None otherwise.
+pub fn binding_from_name(name: &str) -> Option<KeyBinding> {
+    let parts: Vec<&str> = name.split('+').map(str::trim).collect();
+    let (key_name, mod_names) = parts.split_last()?;
+    let key = vk_from_name(key_name)?;
+    if !mod_names.is_empty() && (layer_action(key).is_some() || key == VK_NONE) {
+        return None;
+    }
+    let mut mods = 0u8;
+    for m in mod_names {
+        let upper = m.to_ascii_uppercase();
+        let i = MODIFIERS.iter().position(|(n, _)| *n == upper)?;
+        if mods & (1 << i) != 0 || MODIFIERS[i].1 == key {
+            return None;
+        }
+        mods |= 1 << i;
+    }
+    Some(KeyBinding { mods, key })
+}
+
+/// Inverse of binding_from_name: modifiers in MODIFIERS order, then the key.
+pub fn binding_to_name(b: KeyBinding) -> String {
+    let mut s = String::new();
+    for (i, (n, _)) in MODIFIERS.iter().enumerate() {
+        if b.mods & (1 << i) != 0 {
+            s.push_str(n);
+            s.push('+');
+        }
+    }
+    s.push_str(&vk_to_name(b.key));
+    s
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bindings_round_trip_and_reject_bad_forms() {
+        for name in ["C", "LCTRL+C", "LCTRL+LSHIFT+ESCAPE", "RALT+F24", "LWIN+D", "LCTRL+LSHIFT"] {
+            let b = binding_from_name(name).unwrap_or_else(|| panic!("{name} should parse"));
+            assert_eq!(binding_to_name(b), name);
+        }
+        // Order and case don't matter on input; output is canonical.
+        assert_eq!(binding_to_name(binding_from_name("lshift + lctrl + c").unwrap()), "LCTRL+LSHIFT+C");
+        assert_eq!(binding_from_name("C").unwrap(), KeyBinding::plain(vk_from_name("C").unwrap()));
+        for bad in ["", "LCTRL+", "+C", "LCTRL+LCTRL+C", "FOO+C", "A+C", "LCTRL+LCTRL", "LCTRL+NOPE"] {
+            assert_eq!(binding_from_name(bad), None, "{bad:?} should be rejected");
+        }
+    }
+
+    #[test]
+    fn modifier_keys_follow_the_fixed_order() {
+        let b = binding_from_name("LSHIFT+LCTRL+C").unwrap();
+        assert_eq!(b.mods, 0b101); // LCTRL (bit 0) + LSHIFT (bit 2)
+        assert_eq!(modifier_index(VK_LMENU), Some(4));
+        assert_eq!(modifier_index(VK_SPACE), None);
+    }
 
     #[test]
     fn digits_and_letters_round_trip() {
@@ -159,6 +372,45 @@ mod tests {
     }
 
     #[test]
+    fn mouse_names_round_trip_and_map_to_mouse_actions() {
+        for (name, vk) in MOUSE_KEY_TABLE {
+            assert_eq!(vk_from_name(name), Some(*vk));
+            assert_eq!(vk_to_name(*vk), *name);
+            assert!(mouse_action(*vk).is_some(), "{name}");
+        }
+        assert_eq!(mouse_action(VK_LBUTTON), Some(MouseAction::Button(1)));
+        assert_eq!(mouse_action(VK_WHEEL_DOWN), Some(MouseAction::Wheel { horizontal: false, positive: false }));
+        assert_eq!(mouse_action(VK_SPACE), None);
+        // Mouse actions combine with modifiers like any key (Ctrl+wheel = zoom).
+        assert!(binding_from_name("LCTRL+WHEEL_UP").is_some());
+    }
+
+    #[test]
+    fn layer_names_round_trip_and_take_no_modifiers() {
+        for (name, vk) in LAYER_KEY_TABLE {
+            assert_eq!(vk_from_name(name), Some(*vk));
+            assert_eq!(vk_to_name(*vk), *name);
+            assert!(layer_action(*vk).is_some(), "{name}");
+            assert!(mouse_action(*vk).is_none(), "{name}");
+            assert_eq!(binding_from_name(name), Some(KeyBinding::plain(*vk)));
+        }
+        assert_eq!(layer_action(VK_LAYER2_HOLD), Some(LayerAction::Hold(2)));
+        assert_eq!(layer_action(VK_LAYER1_TOGGLE), Some(LayerAction::Toggle(1)));
+        assert_eq!(layer_action(VK_LAYER_NEXT), Some(LayerAction::Next));
+        assert_eq!(layer_action(VK_SPACE), None);
+        assert_eq!(binding_from_name("LCTRL+LAYER1_HOLD"), None);
+    }
+
+    #[test]
+    fn none_round_trips_and_takes_no_modifiers() {
+        assert_eq!(vk_from_name("none"), Some(VK_NONE));
+        assert_eq!(vk_to_name(VK_NONE), "NONE");
+        assert_eq!(binding_from_name("NONE"), Some(KeyBinding::plain(VK_NONE)));
+        assert_eq!(binding_from_name("LCTRL+NONE"), None);
+        assert!(mouse_action(VK_NONE).is_none() && layer_action(VK_NONE).is_none());
+    }
+
+    #[test]
     fn media_keys_round_trip() {
         for (name, _) in MEDIA_KEY_TABLE {
             let vk = vk_from_name(name).unwrap();
@@ -168,7 +420,10 @@ mod tests {
 
     #[test]
     fn key_names_grouped_matches_all_key_names_plus_media() {
-        let (basic, media) = key_names_grouped();
+        let KeyNameGroups { none, basic, media, mouse, layer } = key_names_grouped();
+        assert_eq!(none, vec!["NONE".to_string()]);
+        assert_eq!(mouse.len(), MOUSE_KEY_TABLE.len());
+        assert_eq!(layer.len(), LAYER_KEY_TABLE.len());
         assert_eq!(basic, all_key_names());
         assert_eq!(media.len(), MEDIA_KEY_TABLE.len());
         for (name, _) in MEDIA_KEY_TABLE {

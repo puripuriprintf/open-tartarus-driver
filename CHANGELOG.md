@@ -7,6 +7,15 @@
 <a name="english"></a>
 ## English
 
+### v1.1.0
+
+- **Added**: an analog key can now send a modifier combination, e.g. `key05 = "LCTRL+C"` or `"LCTRL+LSHIFT+ESCAPE"` (modifiers: `LCTRL` `RCTRL` `LSHIFT` `RSHIFT` `LALT` `RALT` `LWIN` `RWIN`). Modifiers are pressed first and released last; two keys sharing a modifier keep it held until both are released. Existing single-key configs work unchanged. `LWIN`/`RWIN` are also new assignable keys.
+- **Added**: mouse actions are assignable like keys — `MOUSE_LEFT` / `MOUSE_RIGHT` / `MOUSE_MIDDLE` / `MOUSE_BACK` / `MOUSE_FORWARD` (held while the key is held) and `WHEEL_UP` / `WHEEL_DOWN` / `WHEEL_LEFT` / `WHEEL_RIGHT` (one notch per press), as a new "Mouse" category in `configui`. They combine with modifiers too (e.g. `LCTRL+WHEEL_UP`).
+- **Added**: `"NONE"` (No Assignment) makes a key do nothing. In `configui` it is the first item of the key category list. It takes no modifiers.
+- **Changed**: layer switching is no longer a setting of the Hyper Response button. A new "Layer Switch" category can be assigned to any key — analog keys, D-pad, wheel, middle click and Hyper: `LAYER1_HOLD` / `LAYER2_HOLD` (that layer while held), `LAYER1_TOGGLE` / `LAYER2_TOGGLE` (each press switches to it, or back to Default) and `LAYER_NEXT` (each press: Default → Layer1 → Layer2 → Default). The Hyper button is now assigned like any other key (`[hypershift] key = "LAYER1_HOLD"`, the default, behaves as before), so `configui`'s Hyper Shift row (mode / switch style / layer count / modifier key) is gone. An existing `config.toml` with the old `[hypershift]` settings is read as the matching key automatically; saving from `configui` rewrites it in the new form.
+- **Changed**: `configui` now shows the analog keys, D-pad, wheel and middle-click as one picture laid out like the device, with Default/Layer1/Layer2 tabs. Click a key to edit it below — including modifier checkboxes for analog keys — or use the new "Press to set" button and press the key (with modifiers) on your regular keyboard, or click / scroll the mouse. Button and column sizes no longer change with the display language, the live depth numbers in the Sensitivity table no longer shift its columns, and several Japanese labels were reworded to read naturally. Key names are shown with friendly, per-language labels (e.g. `MEDIA_PLAY_PAUSE` → "Play / Pause" / 「再生 / 一時停止」; the config file format is unchanged), and long assignments shrink or wrap to stay inside the keys of the picture. In the picture, the D-pad (except "∧" on up), the wheel and the Hyper button (now round) carry no caption; the wheel area is titled "Wheel" with ▲ / ● / ▼ beside its up, click and down keys. The previous table view is still available via the "Layout / Table" switch; it now also uses the layer tabs, and modifiers can be set on each row the same way as in the layout view. The whole page now fits on one screen: the language switch and the Save button in a top bar, "Keys" / "Sensitivity" / "Lighting" tabs in the row below it, and longer explanations behind "?" buttons. In a narrow window the editor moves below the picture and the page scrolls, while the language switch and Save stay visible.
+- **Fixed**: without the Interception driver, a regular keyboard's Alt (Alt+Tab, Alt+F4, …) stopped working while the driver ran, and so did any Alt the driver itself sent (Hyper set to send Alt, keys mapped to `LALT`). The fallback now tells keyboards apart with Raw Input: only the Tartarus's Hyper Response Alt is used as the trigger; other keyboards' Alt is passed on (a few milliseconds late at most). Not yet confirmed on real hardware.
+
 ### v1.0.7
 
 - **Fixed**: mapping a key to `LSHIFT`/`RSHIFT`/`LCTRL`/`RCTRL`/`LALT`/`RALT` could be misread by games that read raw scan codes instead of virtual-key codes — confirmed on real hardware: `LSHIFT` arrived in Valorant as `RSHIFT`, and `RSHIFT` didn't register at all. These six keys now send the correct hardware scan code explicitly instead of relying on Windows' own (unreliable, for this specific left/right pair) translation. Every other key is unaffected.
@@ -59,6 +68,15 @@ Initial public release.
 
 <a name="japanese"></a>
 ## 日本語
+
+### v1.1.0
+
+- **追加**: アナログキーに修飾キーとの組み合わせを割り当てられるようにした(例: `key05 = "LCTRL+C"`、`"LCTRL+LSHIFT+ESCAPE"`。修飾キーは `LCTRL` `RCTRL` `LSHIFT` `RSHIFT` `LALT` `RALT` `LWIN` `RWIN`)。修飾キーを先に押し、最後に離す。同じ修飾キーを使う2つのキーを押したときは、両方離すまで修飾キーを押したままにする。今までの単独キーの設定はそのまま使える。`LWIN`/`RWIN` を単独のキーとしても割り当てられるようにした。
+- **追加**: マウスの操作をキーと同じように割り当てられるようにした。`MOUSE_LEFT` / `MOUSE_RIGHT` / `MOUSE_MIDDLE` / `MOUSE_BACK` / `MOUSE_FORWARD`(キーを押している間ボタンも押したまま)と `WHEEL_UP` / `WHEEL_DOWN` / `WHEEL_LEFT` / `WHEEL_RIGHT`(1回押すと1目盛り)。`configui` では新しい「マウス」のカテゴリから選べる。修飾キーとも組み合わせられる(例: `LCTRL+WHEEL_UP`)。
+- **追加**: `"NONE"`(割り当てなし)を割り当てると、そのキーを押しても何も起きない。`configui` ではキーのカテゴリの一覧の一番上から選べる。修飾キーは付けられない。
+- **変更**: レイヤーの切り替えを Hyper Response ボタン専用の設定ではなくした。新しい「レイヤー切り替え」のカテゴリを、アナログキー・十字キー・ホイール・中クリック・Hyper のどれにでも割り当てられる: `LAYER1_HOLD` / `LAYER2_HOLD`(押している間そのレイヤー)、`LAYER1_TOGGLE` / `LAYER2_TOGGLE`(押すたびにそのレイヤーへ。すでにそのレイヤーなら通常に戻る)、`LAYER_NEXT`(押すたびに 通常→Layer1→Layer2→通常)。Hyper ボタンもほかのキーと同じように割り当てる形になり(`[hypershift] key = "LAYER1_HOLD"` が既定で、これまでと同じ動き)、`configui` のハイパーシフトの行(モード・切替方式・レイヤー数・送るキー)はなくなった。前の `[hypershift]` の設定が入った `config.toml` は、対応するキーとして自動で読み込む。`configui` で保存すると新しい書き方に置き換わる。
+- **変更**: `configui` のアナログキー・十字キー・ホイール・中クリックを、実機の配置に似せた1枚の図にまとめ、通常/Layer1/Layer2 のタブで切り替えるようにした。図のキーをクリックすると下で設定を変えられる(アナログキーは修飾キーのチェックも可)。「押して設定」ボタンを押してから普通のキーボードでキー(修飾キー込み)を押すか、マウスをクリック/ホイール操作すると、そのまま割り当てられる。言語を切り替えてもボタンや欄の大きさが変わらないようにし、感度の表はキャリブレーション中に数値が変わっても列がずれないようにした。日本語の表記も直訳調のものを自然な言い方に直した。キーの名前は言語に合わせた表示名で出す(例: `MEDIA_PLAY_PAUSE` → 「再生 / 一時停止」、`WHEEL_UP` → 「ホイール上」。config.toml の書き方は変わらない)。長い割り当て名も図のキーからはみ出さないよう、文字を縮めたり折り返したりして収める。図の十字キー(上の「∧」を除く)・ホイール・Hyper(丸い形にした)にはキーの名前を出さず、ホイールの部分には「ホイール」の見出しと、上・クリック・下のキーの横に ▲ / ● / ▼ を付けた。前の表の表示も「レイアウト / テーブル」の切り替えで使える(テーブルでもレイヤーはタブで切り替え、修飾キーもレイアウトと同じように行ごとに設定できる)。画面全体を一画面に収め、上の帯に言語の切り替えと保存ボタン、その下の行に「キー割り当て」「感度」「ライティング」のタブを置き、長い説明は「?」を押したときだけ出すようにした。ウィンドウを細くしても、設定欄が図の下に移ってページ全体がスクロールし、言語の切り替えと保存ボタンは常に見える。
+- **修正**: Interception ドライバが無い環境で、ドライバ動作中に普通のキーボードの Alt(Alt+Tab、Alt+F4 など)や、ドライバ自身が送る Alt(Hyper に Alt を割り当てたとき、`LALT` を割り当てたキー)が効かなくなる問題を修正。Raw Input でキーボードを見分け、Tartarus の Hyper Response の Alt だけを切替に使い、ほかのキーボードの Alt はそのまま(遅れても数ミリ秒)送るようにした。実機での確認はまだ。
 
 ### v1.0.7
 

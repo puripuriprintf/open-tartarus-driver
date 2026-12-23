@@ -5,7 +5,7 @@
 
 use super::{build_effect, DriverConfig};
 use crate::lighting::{Effect, LightingConfig, ProfileLedColor, WaveDirection};
-use crate::vkname::{vk_from_name, vk_to_name};
+use crate::vkname::{binding_from_name, binding_to_name, vk_from_name, vk_to_name};
 use crate::NUM_KEYS;
 use serde::{Deserialize, Serialize};
 
@@ -14,10 +14,7 @@ pub struct ConfigPayload {
     pub keys_default: Vec<String>, // exactly NUM_KEYS entries, key01..key20 in order
     pub keys_layer1: Vec<String>,  // exactly NUM_KEYS entries, key01..key20 in order
     pub keys_layer2: Vec<String>,  // exactly NUM_KEYS entries, key01..key20 in order
-    pub hypershift_mode: String,          // "layer_switch" | "modifier_key"
-    pub hypershift_switch_style: String,  // "momentary" | "toggle"
-    pub hypershift_layer_count: u8,       // 2 | 3
-    pub hypershift_modifier_key: String,
+    pub hypershift_key: String, // what the Hyper button sends (any single key, incl. LAYER*)
     pub dpad_left: String,
     pub dpad_up: String,
     pub dpad_right: String,
@@ -73,13 +70,10 @@ impl ConfigPayload {
         let (lighting_effect, lighting_color, lighting_brightness, lighting_wave_direction, lighting_reactive_speed) =
             lighting_to_payload_fields(&cfg.lighting);
         ConfigPayload {
-            keys_default: cfg.analog.layers[0].iter().map(|vk| vk_to_name(*vk)).collect(),
-            keys_layer1: cfg.analog.layers[1].iter().map(|vk| vk_to_name(*vk)).collect(),
-            keys_layer2: cfg.analog.layers[2].iter().map(|vk| vk_to_name(*vk)).collect(),
-            hypershift_mode: cfg.hypershift.mode.as_str().to_string(),
-            hypershift_switch_style: cfg.hypershift.switch_style.as_str().to_string(),
-            hypershift_layer_count: cfg.hypershift.layer_count,
-            hypershift_modifier_key: vk_to_name(cfg.hypershift.modifier_key),
+            keys_default: cfg.analog.layers[0].iter().map(|b| binding_to_name(*b)).collect(),
+            keys_layer1: cfg.analog.layers[1].iter().map(|b| binding_to_name(*b)).collect(),
+            keys_layer2: cfg.analog.layers[2].iter().map(|b| binding_to_name(*b)).collect(),
+            hypershift_key: vk_to_name(cfg.hypershift.key),
             dpad_left: vk_to_name(cfg.dpad.left),
             dpad_up: vk_to_name(cfg.dpad.up),
             dpad_right: vk_to_name(cfg.dpad.right),
@@ -129,34 +123,22 @@ impl ConfigPayload {
                 Err(format!("{label}: \"{name}\" は認識できないキー名です"))
             }
         };
-        for (i, name) in self.keys_default.iter().enumerate() {
-            check(format!("keys.default.key{:02}", i + 1), name)?;
+        // Analog keys may also be a modifier combination ("LCTRL+C").
+        for (section, keys) in [
+            ("default", &self.keys_default),
+            ("layer1", &self.keys_layer1),
+            ("layer2", &self.keys_layer2),
+        ] {
+            for (i, name) in keys.iter().enumerate() {
+                if binding_from_name(name).is_none() {
+                    return Err(format!(
+                        "keys.{section}.key{:02}: \"{name}\" は認識できないキー名・組み合わせです",
+                        i + 1
+                    ));
+                }
+            }
         }
-        for (i, name) in self.keys_layer1.iter().enumerate() {
-            check(format!("keys.layer1.key{:02}", i + 1), name)?;
-        }
-        for (i, name) in self.keys_layer2.iter().enumerate() {
-            check(format!("keys.layer2.key{:02}", i + 1), name)?;
-        }
-        if self.hypershift_mode != "layer_switch" && self.hypershift_mode != "modifier_key" {
-            return Err(format!(
-                "hypershift.mode: \"{}\" は \"layer_switch\" または \"modifier_key\" である必要があります",
-                self.hypershift_mode
-            ));
-        }
-        if self.hypershift_switch_style != "momentary" && self.hypershift_switch_style != "toggle" {
-            return Err(format!(
-                "hypershift.switch_style: \"{}\" は \"momentary\" または \"toggle\" である必要があります",
-                self.hypershift_switch_style
-            ));
-        }
-        if self.hypershift_layer_count != 2 && self.hypershift_layer_count != 3 {
-            return Err(format!(
-                "hypershift.layer_count: {} は2または3である必要があります",
-                self.hypershift_layer_count
-            ));
-        }
-        check("hypershift.modifier_key".into(), &self.hypershift_modifier_key)?;
+        check("hypershift.key".into(), &self.hypershift_key)?;
         for (label, name) in [
             ("dpad.left", &self.dpad_left),
             ("dpad.up", &self.dpad_up),
@@ -233,12 +215,7 @@ impl ConfigPayload {
         for (i, name) in self.keys_layer2.iter().enumerate() {
             writeln!(s, "key{:02} = \"{name}\"", i + 1).unwrap();
         }
-        write!(
-            s,
-            "\n[hypershift]\nmode = \"{}\"\nswitch_style = \"{}\"\nlayer_count = {}\nmodifier_key = \"{}\"\n",
-            self.hypershift_mode, self.hypershift_switch_style, self.hypershift_layer_count, self.hypershift_modifier_key
-        )
-        .unwrap();
+        write!(s, "\n[hypershift]\nkey = \"{}\"\n", self.hypershift_key).unwrap();
         write!(
             s,
             "\n[dpad]\nleft = \"{}\"\nup = \"{}\"\nright = \"{}\"\ndown = \"{}\"\n",
@@ -284,48 +261,44 @@ mod tests {
     #[test]
     fn hypershift_defaults_and_payload_round_trip() {
         let cfg = DriverConfig::defaults();
-        assert!(matches!(cfg.hypershift.mode, crate::config::HypershiftMode::LayerSwitch));
-        assert!(matches!(cfg.hypershift.switch_style, crate::config::SwitchStyle::Momentary));
-        assert_eq!(cfg.hypershift.layer_count, 2);
-        assert_eq!(cfg.hypershift.modifier_key, windows::Win32::UI::Input::KeyboardAndMouse::VK_LMENU);
+        assert_eq!(cfg.hypershift.key, crate::vkname::VK_LAYER1_HOLD);
         let payload = ConfigPayload::from_driver_config(&cfg);
-        assert_eq!(payload.hypershift_mode, "layer_switch");
-        assert_eq!(payload.hypershift_switch_style, "momentary");
-        assert_eq!(payload.hypershift_layer_count, 2);
-        assert_eq!(payload.hypershift_modifier_key, "LALT");
+        assert_eq!(payload.hypershift_key, "LAYER1_HOLD");
         assert!(payload.validate().is_ok());
+        assert!(payload.to_toml_string().contains("[hypershift]\nkey = \"LAYER1_HOLD\"\n"));
     }
 
     #[test]
-    fn payload_rejects_bad_hypershift_fields() {
+    fn payload_validates_the_hypershift_key() {
         let cfg = DriverConfig::defaults();
         let mut payload = ConfigPayload::from_driver_config(&cfg);
-
-        payload.hypershift_mode = "bogus".to_string();
+        payload.hypershift_key = "NOT_A_KEY".to_string();
+        assert!(payload.validate().unwrap_err().contains("hypershift.key"));
+        for ok in ["LALT", "LAYER_NEXT", "MOUSE_BACK", "VOLUME_UP", "NONE"] {
+            payload.hypershift_key = ok.to_string();
+            assert!(payload.validate().is_ok(), "{ok}");
+        }
+        // Single keys only, like the D-pad.
+        payload.hypershift_key = "LCTRL+C".to_string();
         assert!(payload.validate().is_err());
-        payload.hypershift_mode = "modifier_key".to_string();
-        assert!(payload.validate().is_ok());
+    }
 
-        payload.hypershift_switch_style = "bogus".to_string();
-        assert!(payload.validate().is_err());
-        payload.hypershift_switch_style = "toggle".to_string();
+    #[test]
+    fn layer_keys_are_accepted_everywhere_but_without_modifiers() {
+        let cfg = DriverConfig::defaults();
+        let mut payload = ConfigPayload::from_driver_config(&cfg);
+        payload.keys_default[0] = "LAYER2_HOLD".to_string();
+        payload.dpad_up = "LAYER1_TOGGLE".to_string();
+        payload.wheel_down = "LAYER_NEXT".to_string();
         assert!(payload.validate().is_ok());
-
-        payload.hypershift_layer_count = 4;
-        assert!(payload.validate().is_err());
-        payload.hypershift_layer_count = 3;
-        assert!(payload.validate().is_ok());
-
-        payload.hypershift_modifier_key = "NOT_A_KEY".to_string();
-        assert!(payload.validate().is_err());
-        payload.hypershift_modifier_key = "RALT".to_string();
-        assert!(payload.validate().is_ok());
+        payload.keys_default[0] = "LSHIFT+LAYER2_HOLD".to_string();
+        assert!(payload.validate().unwrap_err().contains("keys.default.key01"));
     }
 
     #[test]
     fn keys_layer2_round_trips_and_is_validated() {
         let cfg = DriverConfig::defaults();
-        assert_eq!(cfg.analog.layers[2], crate::LAYER2_TEST_KEYMAP);
+        assert_eq!(cfg.analog.layers[2], crate::LAYER2_TEST_KEYMAP.map(crate::vkname::KeyBinding::plain));
         let mut payload = ConfigPayload::from_driver_config(&cfg);
         assert_eq!(payload.keys_layer2.len(), NUM_KEYS);
 
@@ -337,6 +310,24 @@ mod tests {
         let toml_text = payload.to_toml_string();
         assert!(toml_text.contains("[keys.layer2]"));
         assert!(toml_text.contains("key01 = \"Z\""));
+    }
+
+    #[test]
+    fn analog_keys_accept_modifier_combinations() {
+        let cfg = DriverConfig::defaults();
+        let mut payload = ConfigPayload::from_driver_config(&cfg);
+        payload.keys_default[4] = "LCTRL+C".to_string();
+        assert!(payload.validate().is_ok());
+        assert!(payload.to_toml_string().contains("key05 = \"LCTRL+C\""));
+
+        payload.keys_layer1[2] = "LCTRL+".to_string();
+        let err = payload.validate().unwrap_err();
+        assert!(err.contains("keys.layer1.key03"));
+
+        // Combinations are for the analog keys only.
+        payload.keys_layer1[2] = "C".to_string();
+        payload.dpad_left = "LCTRL+C".to_string();
+        assert!(payload.validate().is_err());
     }
 
     #[test]
