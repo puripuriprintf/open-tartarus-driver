@@ -188,6 +188,7 @@ Some games ignore this driver's input entirely, or refuse to launch while it's r
 | Analog keys do nothing | Confirm Synapse's GUI is really closed (`Get-Process \| Where ProcessName -match 'Razer\|Synapse'` should show no GUI-looking process). Unplugging/replugging the device can also help |
 | Analog keys work in Notepad/most apps but not in one specific game | Likely that game's anti-cheat blocking synthetic input — see section 7 above. Not fixable from this driver's side |
 | D-pad/thumb button/wheel act as plain arrow keys/Alt/scroll (not remapped) | Check the startup log for `WARNING: WinUSB isn't set up` or a `[winusb] not in use (...)` line. Run `winusb\setup-winusb.bat` (as administrator) with the keypad plugged in, then restart the driver. Its log is `%TEMP%\tartarus-winusb-setup.log` |
+| The keypad stops working after the PC wakes from sleep, or after unplugging it | In `tray` mode it reconnects on its own within a few seconds (`logs\run.log` shows `Reconnecting to the keypad: ...`; the log from before the reconnect is kept as `logs\run-before-restart.log`). When started from a console, start it again |
 | Held keys repeat too fast/slow | Repeat follows Windows' keyboard settings (Control Panel > Keyboard: "Repeat delay" / "Repeat rate"), like a real keyboard |
 | Saved in `configui` but nothing changed | Wait ~1s — the running driver picks up `config.toml` changes automatically. Check `logs/run.log` for `config.toml reloaded` (or a `WARNING: ... keeping the previous settings` if the file has a syntax error) |
 | No tray icon in `tray` mode | Check `logs/run.log` for `[tray] WARNING: ...` (window class registration / window creation / icon add failure). Right after an Explorer restart, try relaunching `tray` |
@@ -381,6 +382,7 @@ key = "LAYER1_HOLD"   # 既定: 押している間 Layer1(もとからの動き)
 | アナログキーが何も反応しない | Synapseのタスクトレイアイコンが本当に閉じているか確認(`Get-Process \| Where ProcessName -match 'Razer\|Synapse'`でGUIプロセスが出ないこと)。デバイスの抜き差しも有効な場合がある |
 | メモ帳など大抵のアプリでは動くが特定のゲームだけ反応しない | そのゲームのアンチチートが合成入力をブロックしている可能性が高い — 上記7を参照。本ドライバ側での解決策は無い |
 | 十字キー/親指ボタン/ホイールが普通の矢印キー・Alt・スクロールのまま(割り当てが効かない) | 起動時ログに`WARNING: WinUSB isn't set up`や`[winusb] not in use (...)`が出ていないか確認。キーパッドを接続した状態で`winusb\setup-winusb.bat`を(管理者で)実行し、ドライバを起動し直す。セットアップのログは`%TEMP%\tartarus-winusb-setup.log` |
+| スリープからの復帰後や、キーパッドを抜き差ししたあとに効かなくなる | `tray`モードなら数秒で自動でつなぎ直す(`logs\run.log`に`Reconnecting to the keypad: ...`が出る。つなぎ直す前のログは`logs\run-before-restart.log`に残る)。コンソールから起動した場合は起動し直す |
 | 押したままのキーのリピートが速すぎる/遅すぎる | リピートは普通のキーボードと同じく、Windows のキーボード設定(コントロールパネル > キーボード の「表示までの待ち時間」「表示の間隔」)に従う |
 | `configui`で保存したのに反映されない | 約1秒待つ — 動作中のドライバは`config.toml`の変更を自動で拾う。`logs/run.log`に`config.toml reloaded`(構文エラーがある場合は`WARNING: ... keeping the previous settings`)が出ているか確認 |
 | `tray`モードでタスクトレイにアイコンが出ない | `logs/run.log`に`[tray] WARNING: ...`が出ていないか確認(ウィンドウクラス登録・ウィンドウ作成・アイコン追加のいずれかの失敗)。Explorerの再起動直後などは再度`tray`を起動し直す |

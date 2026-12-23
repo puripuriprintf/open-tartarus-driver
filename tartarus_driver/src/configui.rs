@@ -262,7 +262,20 @@ fn run_calibration_thread() {
 }
 
 pub fn run_configui_server() {
-    let server = match Server::http(("127.0.0.1", PORT)) {
+    // After an automatic reconnect (tray mode) the previous copy may still be
+    // letting go of the port for a moment, so try a few times.
+    let mut attempt = 0;
+    let bound = loop {
+        match Server::http(("127.0.0.1", PORT)) {
+            Ok(s) => break Ok(s),
+            Err(_) if attempt < 10 => {
+                attempt += 1;
+                std::thread::sleep(Duration::from_secs(1));
+            }
+            Err(e) => break Err(e),
+        }
+    };
+    let server = match bound {
         Ok(s) => s,
         Err(e) => {
             eprintln!(
