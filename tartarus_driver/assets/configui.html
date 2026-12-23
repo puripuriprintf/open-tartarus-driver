@@ -115,7 +115,9 @@
     opacity: 0.45;
     background-image: repeating-linear-gradient(45deg, var(--border) 0, var(--border) 1px, transparent 1px, transparent 7px);
   }
-  .device-wrap { overflow-x: auto; }
+  /* Room for the selected key's glow (.dkey.selected box-shadow 3px + border):
+     keys at the picture's edge would otherwise have it clipped by overflow. */
+  .device-wrap { overflow-x: auto; padding: 5px; }
   .device {
     position: relative;
     width: 540px;
