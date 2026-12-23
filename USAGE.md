@@ -10,7 +10,7 @@
 ### 1. Prerequisites
 
 - Razer Synapse must **not be running**. Right-click its tray icon and quit (its background services can stay running, that's fine). If Synapse is running at the same time, it independently injects its own key bindings for the same input, causing double input.
-- To remap the D-pad, the Hyper Response thumb button, the wheel and the wheel click, run `winusb\setup-winusb.bat` once (needs administrator rights; see "Extra setup step: WinUSB" in `README.md`). Without it, those keep their normal Windows behavior (arrows, Alt, scrolling) and everything else (the analog keys, layer switching from other keys) still works fine. Since v2.0.0 the Interception driver is no longer used.
+- To remap the D-pad, the Hyper Response thumb button, the wheel and the wheel click, run `winusb\setup-winusb.bat` once (needs administrator rights; see "Extra setup step: WinUSB" in `README.md`). Without it, those keep their normal Windows behavior (arrows, Alt, scrolling) and everything else (the analog keys, layer switching from other keys) still works fine. Since v1.1.0 the Interception driver is no longer used.
 
 ### 1.5 Folder layout
 
@@ -108,7 +108,7 @@ Open the URL shown in the console (`http://127.0.0.1:7878/`) in your browser. Th
 
 "Hyper" is set the same way (by default it is "Layer1 while held"). Click "Save" when done.
 
-Prefer the old table? The "Layout / Table" switch at the top right of the panel brings back the pre-v2.0.0 table (the 20 keys of the layer chosen with the tabs, each with its modifiers, then the D-pad, the wheel and Hyper). Both views edit the same settings, and the browser remembers which one you used last.
+Prefer the old table? The "Layout / Table" switch at the top right of the panel brings back the pre-v1.1.0 table (the 20 keys of the layer chosen with the tabs, each with its modifiers, then the D-pad, the wheel and Hyper). Both views edit the same settings, and the browser remembers which one you used last.
 
 The page itself has a language switcher (top right, English/日本語). Switching it re-translates the page immediately and is saved right away (independent of the "Save" button below) — it's remembered the next time you open `configui`, in `config.toml`'s `[configui]` section. Defaults to English.
 
@@ -127,11 +127,11 @@ Copy `config.example.toml` to `config.toml` and edit the values. Valid key names
 - D-pad directions: `"LEFT"` / `"UP"` / `"RIGHT"` / `"DOWN"`
 - Others: `"SPACE"` `"ENTER"` `"TAB"` `"ESCAPE"` `"BACKSPACE"` `"LSHIFT"` `"RSHIFT"` `"LCTRL"` `"RCTRL"` `"LALT"` `"RALT"` `"LWIN"` `"RWIN"` `"HOME"` `"END"` `"PAGEUP"` `"PAGEDOWN"` `"INSERT"` `"DELETE"`
 - Media: `"MEDIA_PLAY_PAUSE"` `"MEDIA_STOP"` `"MEDIA_NEXT"` `"MEDIA_PREV"` `"VOLUME_MUTE"` `"VOLUME_DOWN"` `"VOLUME_UP"`
-- Mouse (new in v2.0.0): `"MOUSE_LEFT"` `"MOUSE_RIGHT"` `"MOUSE_MIDDLE"` `"MOUSE_BACK"` `"MOUSE_FORWARD"` (held while the key is held), `"WHEEL_UP"` `"WHEEL_DOWN"` `"WHEEL_LEFT"` `"WHEEL_RIGHT"` (one notch per press)
-- Layer switch (new in v2.0.0): `"LAYER1_HOLD"` `"LAYER2_HOLD"` `"LAYER1_TOGGLE"` `"LAYER2_TOGGLE"` `"LAYER_NEXT"` — see section 6
-- No assignment (new in v2.0.0): `"NONE"` — the key does nothing (cannot take modifiers)
+- Mouse (new in v1.1.0): `"MOUSE_LEFT"` `"MOUSE_RIGHT"` `"MOUSE_MIDDLE"` `"MOUSE_BACK"` `"MOUSE_FORWARD"` (held while the key is held), `"WHEEL_UP"` `"WHEEL_DOWN"` `"WHEEL_LEFT"` `"WHEEL_RIGHT"` (one notch per press)
+- Layer switch (new in v1.1.0): `"LAYER1_HOLD"` `"LAYER2_HOLD"` `"LAYER1_TOGGLE"` `"LAYER2_TOGGLE"` `"LAYER_NEXT"` — see section 6
+- No assignment (new in v1.1.0): `"NONE"` — the key does nothing (cannot take modifiers)
 
-**Modifier combinations (analog keys only, new in v2.0.0)**: join modifiers and a key with `+`, e.g. `key05 = "LCTRL+C"` or `key06 = "LCTRL+LSHIFT+ESCAPE"`. Modifiers are `LCTRL` `RCTRL` `LSHIFT` `RSHIFT` `LALT` `RALT` `LWIN` `RWIN`, each at most once. The modifiers go down first and come up last.
+**Modifier combinations (analog keys only, new in v1.1.0)**: join modifiers and a key with `+`, e.g. `key05 = "LCTRL+C"` or `key06 = "LCTRL+LSHIFT+ESCAPE"`. Modifiers are `LCTRL` `RCTRL` `LSHIFT` `RSHIFT` `LALT` `RALT` `LWIN` `RWIN`, each at most once. The modifiers go down first and come up last.
 
 An unrecognized key name falls back to the built-in default for that one key, with a warning in `logs/run.log` (the driver never crashes over this).
 
@@ -158,7 +158,7 @@ With `effect = "none"` (the default, same as omitting the section), the driver n
 
 ### 6. Layer switching and the "Hyper Response" thumb button
 
-**Changed in v2.0.0**: switching between `[keys.default]` / `[keys.layer1]` / `[keys.layer2]` is no longer tied to the "Hyper Response" thumb button (next to the D-pad, labeled "D" in Razer's manual). Any key — an analog key, a D-pad direction, the wheel, middle click or the Hyper button — can be assigned one of these (configui's "Layer Switch" category):
+**Changed in v1.1.0**: switching between `[keys.default]` / `[keys.layer1]` / `[keys.layer2]` is no longer tied to the "Hyper Response" thumb button (next to the D-pad, labeled "D" in Razer's manual). Any key — an analog key, a D-pad direction, the wheel, middle click or the Hyper button — can be assigned one of these (configui's "Layer Switch" category):
 
 | Name | configui | Effect |
 |---|---|---|
@@ -173,13 +173,13 @@ The Hyper button itself is set like any other key, in `config.toml`'s `[hypershi
 key = "LAYER1_HOLD"   # the default: Layer1 while held (the original behavior)
 ```
 
-It can also be a normal key, a media key or a mouse action (e.g. `key = "LALT"`, which is what the old "modifier key" mode did). A `config.toml` from before v2.0.0 (`mode` / `switch_style` / `layer_count` / `modifier_key`) keeps working: it is read as the matching key — momentary → `LAYER1_HOLD`, toggle with 2 layers → `LAYER1_TOGGLE`, toggle with 3 layers → `LAYER_NEXT`, `modifier_key` mode → that key — and saving from `configui` rewrites it in the new form.
+It can also be a normal key, a media key or a mouse action (e.g. `key = "LALT"`, which is what the old "modifier key" mode did). A `config.toml` from before v1.1.0 (`mode` / `switch_style` / `layer_count` / `modifier_key`) keeps working: it is read as the matching key — momentary → `LAYER1_HOLD`, toggle with 2 layers → `LAYER1_TOGGLE`, toggle with 3 layers → `LAYER_NEXT`, `modifier_key` mode → that key — and saving from `configui` rewrites it in the new form.
 
-The button physically sends an Alt keycode. With WinUSB set up (section 1), the driver reads the button directly and Windows never sees that Alt, whatever the button is assigned — and a real keyboard's Alt (Alt+Tab, Alt+F4, …) is never touched. Without WinUSB, the button is just a plain Alt key and can't be reassigned. (Before v2.0.0 this went through Interception, or a `WH_KEYBOARD_LL` hook when Interception wasn't installed; both are gone.)
+The button physically sends an Alt keycode. With WinUSB set up (section 1), the driver reads the button directly and Windows never sees that Alt, whatever the button is assigned — and a real keyboard's Alt (Alt+Tab, Alt+F4, …) is never touched. Without WinUSB, the button is just a plain Alt key and can't be reassigned. (Before v1.1.0 this went through Interception, or a `WH_KEYBOARD_LL` hook when Interception wasn't installed; both are gone.)
 
 ### 7. Anti-cheat-protected games
 
-Some games ignore this driver's input entirely, or refuse to launch while it's running — **confirmed on real hardware**: Valorant (Riot Vanguard) works fine, Apex Legends (Easy Anti-Cheat) does not accept any input from this driver. Administrator privileges don't change this. The cause is intentional anti-cheat behavior, not a bug in this driver: `SendInput` (how this driver, and virtually every remapping/macro tool, sends keystrokes) carries an OS-level "synthetic input" signal that some anti-cheat engines specifically detect and discard; third-party kernel drivers like Interception (used before v2.0.0; the driver now uses Windows' own WinUSB instead) have also been reported to trigger some engines' launch-block checks. There is no reliable workaround for an EAC-protected title — this is deliberate anti-cheat design (see README's "Extra setup step" section for more detail, including an account-risk note). Don't reach for a hardware adapter or virtual-controller-based workaround instead — that's not a safe substitute either, and for some titles it's a bannable-by-policy device regardless of whether it's technically detected (e.g. Apex Legends' Respawn explicitly bans Cronus Zen/Titan Two-class adapters as of March 2026, permanently and without appeal). If a specific game doesn't respond to this driver, this is almost certainly why — it's not worth spending time debugging further.
+Some games ignore this driver's input entirely, or refuse to launch while it's running — **confirmed on real hardware**: Valorant (Riot Vanguard) works fine, Apex Legends (Easy Anti-Cheat) does not accept any input from this driver. Administrator privileges don't change this. The cause is intentional anti-cheat behavior, not a bug in this driver: `SendInput` (how this driver, and virtually every remapping/macro tool, sends keystrokes) carries an OS-level "synthetic input" signal that some anti-cheat engines specifically detect and discard; third-party kernel drivers like Interception (used before v1.1.0; the driver now uses Windows' own WinUSB instead) have also been reported to trigger some engines' launch-block checks. There is no reliable workaround for an EAC-protected title — this is deliberate anti-cheat design (see README's "Extra setup step" section for more detail, including an account-risk note). Don't reach for a hardware adapter or virtual-controller-based workaround instead — that's not a safe substitute either, and for some titles it's a bannable-by-policy device regardless of whether it's technically detected (e.g. Apex Legends' Respawn explicitly bans Cronus Zen/Titan Two-class adapters as of March 2026, permanently and without appeal). If a specific game doesn't respond to this driver, this is almost certainly why — it's not worth spending time debugging further.
 
 ### 8. Troubleshooting
 
@@ -204,7 +204,7 @@ Some games ignore this driver's input entirely, or refuse to launch while it's r
 ### 1. 前提条件
 
 - Razer Synapseは**起動していないこと**。タスクトレイのアイコンを右クリックして終了しておく(バックグラウンドサービス自体は残っていて問題ない)。同時に動いていると、Synapse自身も同じ入力に対して独自のキー割り当てを注入するため、二重入力になる。
-- 十字キー・Hyper Response(親指ボタン)・ホイール・ホイールクリックの割り当てを変えるには、`winusb\setup-winusb.bat` を1回だけ実行する(管理者権限が必要。`README.md`の「追加のセットアップ: WinUSB」を参照)。実行しなくても、それらが Windows の普通の動き(矢印キー・Alt・スクロール)のままになるだけで、それ以外の機能(アナログキー、ほかのキーでのレイヤー切り替え)は問題なく動く。v2.0.0 から Interception ドライバーは使わない。
+- 十字キー・Hyper Response(親指ボタン)・ホイール・ホイールクリックの割り当てを変えるには、`winusb\setup-winusb.bat` を1回だけ実行する(管理者権限が必要。`README.md`の「追加のセットアップ: WinUSB」を参照)。実行しなくても、それらが Windows の普通の動き(矢印キー・Alt・スクロール)のままになるだけで、それ以外の機能(アナログキー、ほかのキーでのレイヤー切り替え)は問題なく動く。v1.1.0 から Interception ドライバーは使わない。
 
 ### 1.5 フォルダ構成
 
@@ -302,7 +302,7 @@ cargo run --release -- configui
 
 「Hyper」も同じように設定する(既定は「押している間 Layer1」)。終わったら「保存」を押す。
 
-前の表のほうが使いやすければ、パネル右上の「レイアウト / テーブル」で v2.0.0 より前の表(上のタブで選んだレイヤーの20キーと、それぞれの修飾キー。その下に十字キー・ホイール・Hyper)に切り替えられる。どちらで変えても同じ設定になり、最後に使った表示はブラウザーが覚えている。
+前の表のほうが使いやすければ、パネル右上の「レイアウト / テーブル」で v1.1.0 より前の表(上のタブで選んだレイヤーの20キーと、それぞれの修飾キー。その下に十字キー・ホイール・Hyper)に切り替えられる。どちらで変えても同じ設定になり、最後に使った表示はブラウザーが覚えている。
 
 ページ右上に言語切り替え(English/日本語)がある。切り替えるとその場でページ全体が翻訳され、即座に保存される(下の「保存」ボタンとは独立)。次回`configui`を開いたときも覚えている(`config.toml`の`[configui]`セクションに記録)。既定は英語。
 
@@ -321,11 +321,11 @@ cargo run --release -- configui
 - 十字キー用: `"LEFT"` / `"UP"` / `"RIGHT"` / `"DOWN"`
 - その他: `"SPACE"` `"ENTER"` `"TAB"` `"ESCAPE"` `"BACKSPACE"` `"LSHIFT"` `"RSHIFT"` `"LCTRL"` `"RCTRL"` `"LALT"` `"RALT"` `"LWIN"` `"RWIN"` `"HOME"` `"END"` `"PAGEUP"` `"PAGEDOWN"` `"INSERT"` `"DELETE"`
 - メディア: `"MEDIA_PLAY_PAUSE"` `"MEDIA_STOP"` `"MEDIA_NEXT"` `"MEDIA_PREV"` `"VOLUME_MUTE"` `"VOLUME_DOWN"` `"VOLUME_UP"`
-- マウス(v2.0.0で追加): `"MOUSE_LEFT"` `"MOUSE_RIGHT"` `"MOUSE_MIDDLE"` `"MOUSE_BACK"` `"MOUSE_FORWARD"`(キーを押している間ボタンも押したまま)、`"WHEEL_UP"` `"WHEEL_DOWN"` `"WHEEL_LEFT"` `"WHEEL_RIGHT"`(1回押すと1目盛り)
-- レイヤー切り替え(v2.0.0で追加): `"LAYER1_HOLD"` `"LAYER2_HOLD"` `"LAYER1_TOGGLE"` `"LAYER2_TOGGLE"` `"LAYER_NEXT"` — 6. を参照
-- 割り当てなし(v2.0.0で追加): `"NONE"` — 押しても何も起きない(修飾キーは付けられない)
+- マウス(v1.1.0で追加): `"MOUSE_LEFT"` `"MOUSE_RIGHT"` `"MOUSE_MIDDLE"` `"MOUSE_BACK"` `"MOUSE_FORWARD"`(キーを押している間ボタンも押したまま)、`"WHEEL_UP"` `"WHEEL_DOWN"` `"WHEEL_LEFT"` `"WHEEL_RIGHT"`(1回押すと1目盛り)
+- レイヤー切り替え(v1.1.0で追加): `"LAYER1_HOLD"` `"LAYER2_HOLD"` `"LAYER1_TOGGLE"` `"LAYER2_TOGGLE"` `"LAYER_NEXT"` — 6. を参照
+- 割り当てなし(v1.1.0で追加): `"NONE"` — 押しても何も起きない(修飾キーは付けられない)
 
-**修飾キーとの組み合わせ(アナログキーのみ、v2.0.0で追加)**: 修飾キーとキーを`+`でつなぐ。例: `key05 = "LCTRL+C"`、`key06 = "LCTRL+LSHIFT+ESCAPE"`。修飾キーは`LCTRL` `RCTRL` `LSHIFT` `RSHIFT` `LALT` `RALT` `LWIN` `RWIN`で、それぞれ1回まで。修飾キーを先に押し、最後に離す。
+**修飾キーとの組み合わせ(アナログキーのみ、v1.1.0で追加)**: 修飾キーとキーを`+`でつなぐ。例: `key05 = "LCTRL+C"`、`key06 = "LCTRL+LSHIFT+ESCAPE"`。修飾キーは`LCTRL` `RCTRL` `LSHIFT` `RSHIFT` `LALT` `RALT` `LWIN` `RWIN`で、それぞれ1回まで。修飾キーを先に押し、最後に離す。
 
 存在しないキー名を書いた場合、そのキーだけビルトインの既定値にフォールバックし、`logs/run.log`に警告が出る(ドライバが落ちることはない)。
 
@@ -352,7 +352,7 @@ reactive_speed = 2       # 1-4、reactiveで使用
 
 ### 6. レイヤーの切り替えと「Hyper Response」ボタン
 
-**v2.0.0で変更**: `[keys.default]` / `[keys.layer1]` / `[keys.layer2]` の切り替えは、本体左上の「Hyper Response」ボタン(D-padの隣、Razer公式の名称は"D")専用ではなくなった。アナログキー・十字キー・ホイール・中クリック・Hyper ボタンのどれにでも、次のどれかを割り当てられる(`configui`では「レイヤー切り替え」のカテゴリ):
+**v1.1.0で変更**: `[keys.default]` / `[keys.layer1]` / `[keys.layer2]` の切り替えは、本体左上の「Hyper Response」ボタン(D-padの隣、Razer公式の名称は"D")専用ではなくなった。アナログキー・十字キー・ホイール・中クリック・Hyper ボタンのどれにでも、次のどれかを割り当てられる(`configui`では「レイヤー切り替え」のカテゴリ):
 
 | 名前 | `configui`での表示 | 動作 |
 |---|---|---|
@@ -367,13 +367,13 @@ Hyper ボタン自体も、ほかのキーと同じように`config.toml`の`[hy
 key = "LAYER1_HOLD"   # 既定: 押している間 Layer1(もとからの動き)
 ```
 
-普通のキー・メディアキー・マウス操作も割り当てられる(例: `key = "LALT"`。前の「キーを送る」モードと同じ)。v2.0.0より前の`config.toml`(`mode` / `switch_style` / `layer_count` / `modifier_key`)もそのまま使える。対応するキーとして読み込み(押している間だけ → `LAYER1_HOLD`、2レイヤーの押すたびに切替 → `LAYER1_TOGGLE`、3レイヤーの押すたびに切替 → `LAYER_NEXT`、キーを送るモード → そのキー)、`configui`で保存すると新しい書き方に置き換わる。
+普通のキー・メディアキー・マウス操作も割り当てられる(例: `key = "LALT"`。前の「キーを送る」モードと同じ)。v1.1.0より前の`config.toml`(`mode` / `switch_style` / `layer_count` / `modifier_key`)もそのまま使える。対応するキーとして読み込み(押している間だけ → `LAYER1_HOLD`、2レイヤーの押すたびに切替 → `LAYER1_TOGGLE`、3レイヤーの押すたびに切替 → `LAYER_NEXT`、キーを送るモード → そのキー)、`configui`で保存すると新しい書き方に置き換わる。
 
-ボタンは実際には Alt のキーコードを送る。WinUSB をセットアップしていれば(1. を参照)、ドライバーがボタンを直接読むので、何を割り当てていてもその Alt は Windows に届かず、実キーボードの Alt(Alt+Tab、Alt+F4 など)にも一切触れない。WinUSB が無いときは、ボタンはただの Alt キーのままで、割り当ては変えられない。(v2.0.0 より前は Interception、それが無いときは`WH_KEYBOARD_LL`フックを使っていたが、どちらもなくなった。)
+ボタンは実際には Alt のキーコードを送る。WinUSB をセットアップしていれば(1. を参照)、ドライバーがボタンを直接読むので、何を割り当てていてもその Alt は Windows に届かず、実キーボードの Alt(Alt+Tab、Alt+F4 など)にも一切触れない。WinUSB が無いときは、ボタンはただの Alt キーのままで、割り当ては変えられない。(v1.1.0 より前は Interception、それが無いときは`WH_KEYBOARD_LL`フックを使っていたが、どちらもなくなった。)
 
 ### 7. アンチチート導入済みのゲームについて
 
-一部のゲームでは本ドライバの入力が全く効かない、またはドライバを動かしたままだとゲーム自体が起動しないことがある — **実機で確認済み**: Valorant(Riot Vanguard)は問題なく動作するが、Apex Legends(Easy Anti-Cheat)は本ドライバからの入力を一切受け付けない。管理者権限にしても変わらない。これは本ドライバの不具合ではなく、意図的なアンチチートの仕様: `SendInput`(本ドライバ、および事実上全てのリマップ/マクロツールが使うキー送信の仕組み)にはOSレベルで「合成された入力」であることを示す情報が付随しており、一部のアンチチートエンジンはこれを検知して意図的に無視する。Interception(v2.0.0 より前に使っていた。今は Windows 標準の WinUSB を使う)のようなサードパーティ製カーネルドライバ自体が、一部のエンジンの起動ブロック判定のトリガーになったという報告もある。EAC保護下のタイトルに対する確実な回避策は無い(意図的なアンチチート設計のため。詳細とアカウントリスクについての注意はREADME.mdの「追加のセットアップ」参照)。ハードウェア変換アダプタや仮想コントローラー方式への切り替えも安全な代替にはならない — 技術的に検知されるかどうかとは別に、一部のタイトルでは検知有無を問わずポリシーとしてこの種のデバイスを禁止している(例: Apex LegendsはRespawnが2026年3月よりCronus Zen/Titan Two系アダプタを恒久・異議申し立て不可のBAN対象と明言)。特定のゲームだけ本ドライバに反応しない場合、ほぼ確実にこれが原因であり、それ以上デバッグしても解決しない。
+一部のゲームでは本ドライバの入力が全く効かない、またはドライバを動かしたままだとゲーム自体が起動しないことがある — **実機で確認済み**: Valorant(Riot Vanguard)は問題なく動作するが、Apex Legends(Easy Anti-Cheat)は本ドライバからの入力を一切受け付けない。管理者権限にしても変わらない。これは本ドライバの不具合ではなく、意図的なアンチチートの仕様: `SendInput`(本ドライバ、および事実上全てのリマップ/マクロツールが使うキー送信の仕組み)にはOSレベルで「合成された入力」であることを示す情報が付随しており、一部のアンチチートエンジンはこれを検知して意図的に無視する。Interception(v1.1.0 より前に使っていた。今は Windows 標準の WinUSB を使う)のようなサードパーティ製カーネルドライバ自体が、一部のエンジンの起動ブロック判定のトリガーになったという報告もある。EAC保護下のタイトルに対する確実な回避策は無い(意図的なアンチチート設計のため。詳細とアカウントリスクについての注意はREADME.mdの「追加のセットアップ」参照)。ハードウェア変換アダプタや仮想コントローラー方式への切り替えも安全な代替にはならない — 技術的に検知されるかどうかとは別に、一部のタイトルでは検知有無を問わずポリシーとしてこの種のデバイスを禁止している(例: Apex LegendsはRespawnが2026年3月よりCronus Zen/Titan Two系アダプタを恒久・異議申し立て不可のBAN対象と明言)。特定のゲームだけ本ドライバに反応しない場合、ほぼ確実にこれが原因であり、それ以上デバッグしても解決しない。
 
 ### 8. トラブルシューティング
 

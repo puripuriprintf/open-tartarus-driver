@@ -266,7 +266,7 @@ mod tests {
         assert!(handle_command("hyper", &mut depths, &mut pressed_vk, start));
         assert_eq!(crate::hypershift::CURRENT_LAYER.load(Ordering::SeqCst), 0);
 
-        // v2.0.0: an analog key assigned a layer switch. key01 toggles
+        // v1.1.0: an analog key assigned a layer switch. key01 toggles
         // Layer1 (on both layers, so it can switch back).
         let mut cfg = crate::config::DriverConfig::defaults();
         let toggle = KeyBinding::plain(crate::vkname::VK_LAYER1_TOGGLE);

@@ -101,7 +101,7 @@
   #analog-table { min-width: 62rem; }
   #analog-table .key-picker { max-width: 26rem; }
   #table-view h3 { font-size: 0.98rem; margin: 1.5rem 0 0.75rem; }
-  /* v2.0.0: device layout */
+  /* v1.1.0: device layout */
   .layer-tabs { display: flex; gap: 0.4rem; margin-bottom: 1rem; flex-wrap: wrap; }
   .layer-tabs button {
     background: var(--bg);
@@ -243,7 +243,7 @@
   #status.ok { color: var(--ok); }
   #status.err { color: var(--err); }
 
-  /* v2.0.0: one-screen layout — top bar + tabs, sections fill the window */
+  /* v1.1.0: one-screen layout — top bar + tabs, sections fill the window */
   html, body { height: 100%; }
   body {
     padding: 0;
@@ -477,7 +477,7 @@
         </div>
       </div>
 
-      <!-- The pre-v2.0.0 table view, kept as an alternative. Built from `state`. -->
+      <!-- The pre-v1.1.0 table view, kept as an alternative. Built from `state`. -->
       <div id="table-view" class="scroll-area" style="display:none">
         <table id="analog-table">
           <colgroup><col class="c-key"><col class="c-mods"><col></colgroup>
@@ -622,7 +622,7 @@ const I18N = {
     viewTable: "Table",
     panelDpad: "D-pad",
     panelWheel: "Wheel / Middle Click",
-    hintTableHtml: 'The table view from before v2.0.0; the tabs above choose which layer it shows. Changes here and in the layout view are the same settings. Modifiers can be set on each row, the same as in the layout view.',
+    hintTableHtml: 'The table view from before v1.1.0; the tabs above choose which layer it shows. Changes here and in the layout view are the same settings. Modifiers can be set on each row, the same as in the layout view.',
     hintLayoutHtml: 'Click a key on the picture — the "Hyper" thumb button included — to edit it on the right. The tabs choose which layer the 20 analog keys show; the D-pad, wheel and Hyper are the same on every layer. To switch layers, give any key an item from the "Layer Switch" category (Hyper is "Layer1 while held" by default). Layer tabs that no key can switch to are shown hatched (still editable). The layout is drawn to roughly match the device.',
     labelModifiers: "Modifiers",
     labelKey: "Key",
@@ -717,7 +717,7 @@ const I18N = {
     viewTable: "テーブル",
     panelDpad: "十字キー (D-pad)",
     panelWheel: "ホイール / 中クリック",
-    hintTableHtml: 'v2.0.0 より前の表の画面。上のタブで表示するレイヤーを選ぶ。ここで変えた内容とレイアウトで変えた内容は同じ設定になる。修飾キーも、レイアウトと同じように行ごとに設定できる。',
+    hintTableHtml: 'v1.1.0 より前の表の画面。上のタブで表示するレイヤーを選ぶ。ここで変えた内容とレイアウトで変えた内容は同じ設定になる。修飾キーも、レイアウトと同じように行ごとに設定できる。',
     hintLayoutHtml: '図のキー(親指の「Hyper」も含む)をクリックすると、右側で設定を変えられる。上のタブで、20個のアナログキーに表示するレイヤーを選ぶ(十字キー・ホイール・Hyper はどのレイヤーでも共通)。レイヤーを切り替えるには、どれかのキーに「レイヤー切り替え」の項目を割り当てる(Hyper の既定は「押している間 Layer1」)。どのキーからも切り替えられないレイヤーのタブは斜線で表示する(編集はできる)。図の配置は実機におおよそ合わせたもの。',
     labelModifiers: "修飾キー",
     labelKey: "キー",
@@ -1049,7 +1049,7 @@ function buildPerKeyActuationTable(config) {
 
 
 // ===========================================================================
-// v2.0.0: device layout + per-key editor
+// v1.1.0: device layout + per-key editor
 // ===========================================================================
 // All key assignments live in `state` (filled by init from GET /api/config,
 // read by save()); the picture and the editor below it only ever show and
@@ -1509,7 +1509,7 @@ document.addEventListener('wheel', (e) => {
 }, { capture: true, passive: false });
 window.addEventListener('blur', () => { if (capture) stopCapture(); });
 
-// ---- Table view (the pre-v2.0.0 UI), switchable with the layout view ----
+// ---- Table view (the pre-v1.1.0 UI), switchable with the layout view ----
 // Both views read and write the same `state`; the table is rebuilt from it
 // every time it's shown, and the choice of view is remembered per browser.
 let currentView = 'layout';
@@ -1756,7 +1756,7 @@ async function save() {
 }
 
 document.getElementById('save-btn').addEventListener('click', save);
-// v2.0.0: top tabs (Keys / Sensitivity / Lighting), remembered per browser.
+// v1.1.0: top tabs (Keys / Sensitivity / Lighting), remembered per browser.
 function setMainTab(name) {
   document.querySelectorAll('.section').forEach(sec => sec.classList.toggle('active', sec.dataset.section === name));
   document.querySelectorAll('#main-tabs button').forEach(b => b.classList.toggle('active', b.dataset.mainTab === name));

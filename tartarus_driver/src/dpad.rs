@@ -4,7 +4,7 @@
 //
 // The Tartarus Pro's 8-way D-pad sends plain arrow keys through its boot
 // keyboard interface, its scroll wheel and wheel click a standard mouse
-// wheel / middle button. Since v2.0.0 those interfaces are read through
+// wheel / middle button. Since v1.1.0 those interfaces are read through
 // Microsoft's inbox WinUSB driver (see winusb.rs), which replaced the
 // Interception kernel filter used before: kernel-level anti-cheat flags
 // Interception. This file keeps what is shared by every input path: the

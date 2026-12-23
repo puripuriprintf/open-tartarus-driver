@@ -213,7 +213,7 @@ const NUM_KEYS: usize = 20;
 
 // Phase v1.0.5 (Hyper Shift redesign): the analog keymap now holds up to 3
 // layers (index 0 = Default, 1 = Layer1, 2 = Layer2) instead of two fixed
-// fields. Since v2.0.0 any key assigned a LAYER* name switches between them
+// fields. Since v1.1.0 any key assigned a LAYER* name switches between them
 // (see hypershift::layer_key).
 pub const MAX_LAYERS: usize = 3;
 
@@ -320,7 +320,7 @@ const LAYER2_TEST_KEYMAP: [VIRTUAL_KEY; NUM_KEYS] = [
 // console handler to actually exit.
 static SHUTDOWN_REQUESTED: AtomicBool = AtomicBool::new(false);
 
-// v2.0.0: set when the keypad's connection is lost (Windows resets USB
+// v1.1.0: set when the keypad's connection is lost (Windows resets USB
 // devices on sleep/wake, or it was unplugged). The main loop then ends like a
 // shutdown, and tray mode starts a fresh copy of itself that waits for the
 // keypad and sets everything up again (WinUSB claims, the analog unlock,
@@ -368,7 +368,7 @@ fn explicit_scan_code(vk: VIRTUAL_KEY) -> Option<(u16, bool)> {
     }
 }
 
-// v2.0.0: mouse buttons/wheel assigned like keys (vkname::MOUSE_KEY_TABLE).
+// v1.1.0: mouse buttons/wheel assigned like keys (vkname::MOUSE_KEY_TABLE).
 // Returns the (flags, mouseData) to send, or None when nothing is sent (a
 // wheel notch fires on key-down only).
 fn mouse_input_for(action: vkname::MouseAction, key_up: bool) -> Option<(MOUSE_EVENT_FLAGS, u32)> {
@@ -419,7 +419,7 @@ fn send_key(vk: VIRTUAL_KEY, key_up: bool) {
         send_mouse(action, key_up);
         return;
     }
-    // v2.0.0: software auto-repeat (see repeat.rs) — SendInput keys never
+    // v1.1.0: software auto-repeat (see repeat.rs) — SendInput keys never
     // repeat on their own.
     if key_up {
         repeat::key_up(vk);
@@ -472,7 +472,7 @@ fn send_keyboard(vk: VIRTUAL_KEY, key_up: bool) {
     }
 }
 
-// v2.0.0: an analog key may hold modifiers around its key ("LCTRL+C"). Two
+// v1.1.0: an analog key may hold modifiers around its key ("LCTRL+C"). Two
 // keys can share a modifier (key05 = "LCTRL+C", key06 = "LCTRL+V"), so each
 // modifier is counted: it goes down when the first binding using it is
 // pressed and up only when the last one is released. A binding whose own
@@ -558,7 +558,7 @@ pub(crate) fn release_binding(b: KeyBinding) {
 // driver loop and `emulate` mode (see emulate.rs) so both exercise this edge
 // exactly the same way.
 //
-// v2.0.0: a key that is itself a layer switch (LAYER*) is left alone unless
+// v1.1.0: a key that is itself a layer switch (LAYER*) is left alone unless
 // `include_layer_keys`: releasing it here would re-press it on the next
 // report while it is still held — for a toggle key that is the very press
 // that just returned to Default, which would switch straight back. Its own
@@ -742,7 +742,16 @@ fn build_razer_cmd(txn: u8, class: u8, cmd: u8, args: &[u8]) -> [u8; 91] {
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+// Seconds since the process started, for log lines from the input threads
+// (timing tells key chatter apart from auto-repeat when reading run.log).
+static PROCESS_START: OnceLock<Instant> = OnceLock::new();
+
+pub(crate) fn log_time() -> String {
+    format!("[t={:>9.3}s]", PROCESS_START.get_or_init(Instant::now).elapsed().as_secs_f64())
+}
+
 fn main() {
+    PROCESS_START.get_or_init(Instant::now);
     init_log_file();
     println!("tartarus_driver v{VERSION}");
 
@@ -991,7 +1000,7 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
         );
     }
 
-    // v2.0.0: D-pad / Hyper Response / wheel / wheel-click remapping goes
+    // v1.1.0: D-pad / Hyper Response / wheel / wheel-click remapping goes
     // through WinUSB only (see winusb.rs). The Interception kernel filter is
     // no longer used: kernel-level anti-cheat flags it. Without WinUSB set
     // up, those inputs simply stay as Windows' normal arrows / Alt / wheel,
@@ -1016,7 +1025,8 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
     // pressed with, even if the layer changed in between.
     let mut pressed_vk: [Option<KeyBinding>; NUM_KEYS] = [None; NUM_KEYS];
     let mut layer_prev: usize = 0;
-    let start = Instant::now();
+    // Same clock as log_time(), so analog-key and D-pad/Hyper log lines line up.
+    let start = *PROCESS_START.get_or_init(Instant::now);
     let deadline = Duration::from_secs(duration_secs);
     let mut buf = [0u8; 64];
 

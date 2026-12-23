@@ -30,6 +30,7 @@ struct Held {
     vk: VIRTUAL_KEY,
     next: Instant,
     interval: Duration,
+    started: bool,
 }
 
 struct Repeater {
@@ -72,7 +73,7 @@ pub fn key_down(vk: VIRTUAL_KEY) {
         return; // modifiers don't repeat, and don't cancel the current repeat
     }
     let (delay, interval) = system_timing();
-    *held = Some(Held { vk, next: Instant::now() + delay, interval });
+    *held = Some(Held { vk, next: Instant::now() + delay, interval, started: false });
     r.wake.notify_one();
 }
 
@@ -102,6 +103,16 @@ fn run() {
                 let now = Instant::now();
                 if now >= h.next {
                     let vk = h.vk;
+                    if !h.started {
+                        // Once per hold: tells repeats apart from extra
+                        // presses when reading run.log.
+                        h.started = true;
+                        crate::println!(
+                            "{} [repeat] {} held: auto-repeat started",
+                            crate::log_time(),
+                            crate::vkname::vk_to_name(vk)
+                        );
+                    }
                     h.next += h.interval;
                     if h.next < now {
                         h.next = now + h.interval; // don't burst after a stall

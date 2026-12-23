@@ -57,7 +57,7 @@ const MEDIA_KEY_TABLE: &[(&str, VIRTUAL_KEY)] = &[
     ("VOLUME_UP", VK_VOLUME_UP),
 ];
 
-// v2.0.0: mouse buttons and wheel, offered as their own "Mouse" category.
+// v1.1.0: mouse buttons and wheel, offered as their own "Mouse" category.
 // The buttons use their real VK codes; the wheel has no VK code, so it uses
 // four codes Windows reserves/leaves unassigned (0x0A, 0x0B, 0x0E, 0x0F),
 // which no real key ever sends. main.rs's send_key turns all of these into
@@ -106,7 +106,7 @@ pub fn mouse_action(vk: VIRTUAL_KEY) -> Option<MouseAction> {
     })
 }
 
-// v2.0.0: layer switching, offered as its own "Layer Switch" category and
+// v1.1.0: layer switching, offered as its own "Layer Switch" category and
 // assignable to any key (analog keys, D-pad, wheel, middle click, Hyper).
 // Like the wheel these have no VK code: they use codes Windows leaves
 // unassigned (0x97-0x9B), which no real key ever sends. main.rs's send_key
@@ -148,7 +148,7 @@ pub fn layer_action(vk: VIRTUAL_KEY) -> Option<LayerAction> {
     })
 }
 
-// v2.0.0: "no assignment" — the key does nothing at all (its own input is
+// v1.1.0: "no assignment" — the key does nothing at all (its own input is
 // still swallowed, like any remapped key). Offered first in configui's
 // picker. Uses 0x07, a code Windows reserves and no real key ever sends;
 // main.rs's send_key ignores it.
@@ -245,7 +245,7 @@ pub fn key_names_grouped() -> KeyNameGroups {
     }
 }
 
-// v2.0.0: modifier + key combinations ("LCTRL+C") for the analog keys.
+// v1.1.0: modifier + key combinations ("LCTRL+C") for the analog keys.
 // The modifiers a binding may hold, in the fixed order they're pressed and
 // written back out. Bit i of KeyBinding::mods = MODIFIERS[i].
 pub const MODIFIERS: [(&str, VIRTUAL_KEY); 8] = [
@@ -265,7 +265,7 @@ pub fn modifier_index(vk: VIRTUAL_KEY) -> Option<usize> {
 }
 
 /// One analog key's assignment: zero or more modifiers held around one key.
-/// A plain key (the only form before v2.0.0) is just `mods == 0`.
+/// A plain key (the only form before v1.1.0) is just `mods == 0`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct KeyBinding {
     pub mods: u8,

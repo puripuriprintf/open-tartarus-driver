@@ -1,5 +1,5 @@
 // D-pad / Hyper Response thumb button / wheel / wheel-click input via WinUSB.
-// Since v2.0.0 this replaces the Interception kernel filter used before:
+// Since v1.1.0 this replaces the Interception kernel filter used before:
 // kernel-level anti-cheat flags Interception. (Ported from miko2756's fork of
 // open-tartarus-driver, commit 27d31f2.)
 //
@@ -26,8 +26,10 @@ use crate::config::DpadKeymap;
 use crate::{cfg, dpad, eprintln, hypershift, println, send_key, vkname};
 use futures_lite::future::block_on;
 use nusb::transfer::{Control, ControlType, Recipient, RequestBuffer};
+use std::collections::HashMap;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::OnceLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     VIRTUAL_KEY, VK_LBUTTON, VK_RBUTTON, VK_XBUTTON1, VK_XBUTTON2,
 };
@@ -113,6 +115,9 @@ pub fn spawn_input_threads() -> bool {
     };
     let keyboard = dev.keyboard.clone();
     let mouse = dev.mouse.clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let _ = BUTTON_EDGES.set(tx);
+    std::thread::spawn(move || debounce_loop(rx));
     std::thread::spawn(move || read_loop(keyboard, KEYBOARD_EP, KeyboardState::default(), handle_keyboard_report));
     std::thread::spawn(move || read_loop(mouse, MOUSE_EP, MouseState::default(), handle_mouse_report));
     let c = cfg();
@@ -223,21 +228,15 @@ fn dpad_key_for_usage(usage: u8, dpad: &DpadKeymap) -> Option<VIRTUAL_KEY> {
 }
 
 fn handle_keyboard_report(state: &mut KeyboardState, report: &[u8]) {
-    let dpad = &cfg().dpad;
     for edge in keyboard_edges(state, report) {
         match edge {
-            KeyboardEdge::Hyper(pressed) => hypershift::on_trigger_edge(pressed),
-            KeyboardEdge::Key(usage, pressed) => match dpad_key_for_usage(usage, dpad) {
-                Some(vk) => {
-                    println!(
-                        "[winusb] D-pad {usage:#04x} {} -> {}",
-                        if pressed { "DOWN" } else { "UP  " },
-                        vkname::vk_to_name(vk)
-                    );
-                    dpad::dpad_send_test_key(vk, !pressed);
-                }
-                None => println!("[winusb] unexpected key usage {usage:#04x} on interface 0 (ignored)"),
-            },
+            KeyboardEdge::Hyper(pressed) => button_edge(Button::Hyper, pressed),
+            KeyboardEdge::Key(usage, pressed) if (0x4F..=0x52).contains(&usage) => {
+                button_edge(Button::Dpad(usage), pressed)
+            }
+            KeyboardEdge::Key(usage, _) => {
+                println!("[winusb] unexpected key usage {usage:#04x} on interface 0 (ignored)")
+            }
         }
     }
 }
@@ -247,7 +246,6 @@ fn handle_keyboard_report(state: &mut KeyboardState, report: &[u8]) {
 #[derive(Default)]
 struct MouseState {
     buttons: u8,
-    middle_sent: Option<VIRTUAL_KEY>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -284,7 +282,7 @@ fn handle_mouse_report(state: &mut MouseState, report: &[u8]) {
     let dpad = &cfg().dpad;
     for edge in mouse_edges(state, report) {
         match edge {
-            MouseEdge::Button(2, pressed) => middle_edge(state, pressed, dpad),
+            MouseEdge::Button(2, pressed) => button_edge(Button::Middle, pressed),
             // Windows no longer sees this interface as a mouse, so pass any
             // other button on as itself.
             MouseEdge::Button(bit, pressed) => {
@@ -303,23 +301,165 @@ fn handle_mouse_report(state: &mut MouseState, report: &[u8]) {
                     send_key(mapped, false);
                     send_key(mapped, true);
                 }
-                println!("[winusb] wheel {notches:+} -> {}", vkname::vk_to_name(mapped));
+                println!("{} [winusb] wheel {notches:+} -> {}", crate::log_time(), vkname::vk_to_name(mapped));
             }
         }
     }
 }
 
-fn middle_edge(state: &mut MouseState, pressed: bool, dpad: &DpadKeymap) {
-    if pressed {
-        let mapped = dpad.middle_click;
-        dpad::dpad_send_test_key(mapped, false);
-        state.middle_sent = Some(mapped);
-        println!("[winusb] wheel click DOWN -> {}", vkname::vk_to_name(mapped));
-    } else if let Some(vk) = state.middle_sent.take() {
-        // Release the key it was pressed with, even if config changed since.
-        dpad::dpad_send_test_key(vk, true);
-        println!("[winusb] wheel click UP   -> {}", vkname::vk_to_name(vk));
+// ------------------------------------------------------- release debouncing
+//
+// The D-pad's switches chatter when let go: confirmed on real hardware
+// (2026-12-23), one release came in as UP/DOWN pairs for ~0.4 s, each
+// re-press 2-6 ms after the release before it — far faster than anyone can
+// press — so a single press typed the key several times. (A normal keyboard's
+// firmware or HID stack filters this; reading the interface directly through
+// WinUSB, nothing did.) So a release only counts once the button has stayed
+// up for RELEASE_DEBOUNCE; a press arriving sooner is the same press still
+// going. Presses are never delayed. The D-pad, Hyper and the wheel click all
+// go through this; wheel notches don't.
+
+const RELEASE_DEBOUNCE: Duration = Duration::from_millis(30);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Button {
+    /// A D-pad arrow usage (0x4F-0x52).
+    Dpad(u8),
+    /// The Hyper Response thumb button.
+    Hyper,
+    /// The wheel click.
+    Middle,
+}
+
+#[derive(Default)]
+struct Debounce {
+    down: Vec<Button>,
+    /// Releases not yet final, with the time they become final.
+    pending: Vec<(Button, Instant)>,
+}
+
+#[derive(Debug, PartialEq)]
+enum PressOutcome {
+    /// A new press: send it.
+    Fresh,
+    /// Chatter: the button was released less than RELEASE_DEBOUNCE ago, so
+    /// it is still the same press (nothing is sent).
+    Bounce,
+    /// Already down (no release in between): nothing to do.
+    AlreadyDown,
+}
+
+impl Debounce {
+    fn press(&mut self, b: Button) -> PressOutcome {
+        if let Some(i) = self.pending.iter().position(|(p, _)| *p == b) {
+            self.pending.remove(i);
+            return PressOutcome::Bounce;
+        }
+        if self.down.contains(&b) {
+            return PressOutcome::AlreadyDown;
+        }
+        self.down.push(b);
+        PressOutcome::Fresh
     }
+
+    fn release(&mut self, b: Button, now: Instant) {
+        if self.down.contains(&b) && !self.pending.iter().any(|(p, _)| *p == b) {
+            self.pending.push((b, now + RELEASE_DEBOUNCE));
+        }
+    }
+
+    /// Releases that became final by `now`, in the order they happened.
+    fn expired(&mut self, now: Instant) -> Vec<Button> {
+        let mut done = Vec::new();
+        self.pending.retain(|&(b, at)| {
+            if at <= now {
+                done.push(b);
+                false
+            } else {
+                true
+            }
+        });
+        self.down.retain(|b| !done.contains(b));
+        done
+    }
+
+    fn next_deadline(&self) -> Option<Instant> {
+        self.pending.iter().map(|&(_, at)| at).min()
+    }
+}
+
+static BUTTON_EDGES: OnceLock<Sender<(Button, bool)>> = OnceLock::new();
+
+fn button_edge(b: Button, pressed: bool) {
+    if let Some(tx) = BUTTON_EDGES.get() {
+        let _ = tx.send((b, pressed));
+    }
+}
+
+// Runs for the process lifetime on its own thread, so a pending release can
+// become final while no new report arrives.
+fn debounce_loop(rx: Receiver<(Button, bool)>) {
+    let mut debounce = Debounce::default();
+    // The key each button's press sent, so its release lifts that same key
+    // even if config.toml changed in between.
+    let mut sent: HashMap<Button, VIRTUAL_KEY> = HashMap::new();
+    loop {
+        let next = match debounce.next_deadline() {
+            Some(at) => rx.recv_timeout(at.saturating_duration_since(Instant::now())),
+            None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
+        };
+        match next {
+            Ok((b, true)) => match debounce.press(b) {
+                PressOutcome::Fresh => emit(b, true, &mut sent),
+                PressOutcome::Bounce => {
+                    println!("{} [winusb] {} chatter ignored", crate::log_time(), button_name(b))
+                }
+                PressOutcome::AlreadyDown => {}
+            },
+            Ok((b, false)) => debounce.release(b, Instant::now()),
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return,
+        }
+        for b in debounce.expired(Instant::now()) {
+            emit(b, false, &mut sent);
+        }
+    }
+}
+
+fn button_name(b: Button) -> String {
+    match b {
+        Button::Dpad(usage) => format!("D-pad {usage:#04x}"),
+        Button::Hyper => "Hyper Response".to_string(),
+        Button::Middle => "wheel click".to_string(),
+    }
+}
+
+fn emit(b: Button, pressed: bool, sent: &mut HashMap<Button, VIRTUAL_KEY>) {
+    if b == Button::Hyper {
+        hypershift::on_trigger_edge(pressed);
+        return;
+    }
+    let vk = if pressed {
+        let c = cfg();
+        let mapped = match b {
+            Button::Dpad(usage) => dpad_key_for_usage(usage, &c.dpad),
+            _ => Some(c.dpad.middle_click),
+        };
+        let Some(vk) = mapped else { return };
+        sent.insert(b, vk);
+        vk
+    } else {
+        let Some(vk) = sent.remove(&b) else { return };
+        vk
+    };
+    println!(
+        "{} [winusb] {} {} -> {}",
+        crate::log_time(),
+        button_name(b),
+        if pressed { "DOWN" } else { "UP  " },
+        vkname::vk_to_name(vk)
+    );
+    dpad::dpad_send_test_key(vk, !pressed);
 }
 
 #[cfg(test)]
@@ -355,6 +495,43 @@ mod tests {
         assert_eq!(keyboard_edges(&mut s, &[0; 8]), vec![KeyboardEdge::Key(0x4F, false)]);
         // Short reports are ignored.
         assert_eq!(keyboard_edges(&mut s, &[0x04, 0]), vec![]);
+    }
+
+    #[test]
+    fn release_chatter_is_one_press() {
+        // The real sequence from run.log (2026-12-23): one release that
+        // bounced, re-presses 2-6 ms after each release.
+        let t0 = Instant::now();
+        let ms = |n: u64| t0 + Duration::from_millis(n);
+        let up = Button::Dpad(0x52);
+        let mut d = Debounce::default();
+        assert_eq!(d.press(up), PressOutcome::Fresh);
+        d.release(up, ms(173));
+        assert_eq!(d.expired(ms(175)), vec![]);
+        assert_eq!(d.press(up), PressOutcome::Bounce); // 2 ms later: chatter
+        d.release(up, ms(177));
+        assert_eq!(d.press(up), PressOutcome::Bounce);
+        d.release(up, ms(181));
+        assert_eq!(d.next_deadline(), Some(ms(181) + RELEASE_DEBOUNCE));
+        assert_eq!(d.expired(ms(200)), vec![]);
+        assert_eq!(d.expired(ms(211)), vec![up]); // stayed up 30 ms: released
+        // A real second press later is a new press.
+        assert_eq!(d.press(up), PressOutcome::Fresh);
+        assert_eq!(d.press(up), PressOutcome::AlreadyDown);
+    }
+
+    #[test]
+    fn rolling_between_directions_releases_the_old_one_after_the_wait() {
+        let t0 = Instant::now();
+        let (up, right) = (Button::Dpad(0x52), Button::Dpad(0x4F));
+        let mut d = Debounce::default();
+        d.press(up);
+        d.release(up, t0);
+        assert_eq!(d.press(right), PressOutcome::Fresh); // not delayed
+        assert_eq!(d.expired(t0 + RELEASE_DEBOUNCE), vec![up]);
+        // A release of something never pressed does nothing.
+        d.release(Button::Middle, t0);
+        assert_eq!(d.next_deadline(), None);
     }
 
     #[test]

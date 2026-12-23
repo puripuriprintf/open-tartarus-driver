@@ -21,9 +21,9 @@ struct RawKeys {
 
 #[derive(Deserialize, Default)]
 struct RawHypershift {
-    // v2.0.0 form: what the Hyper button sends, like any other key.
+    // v1.1.0 form: what the Hyper button sends, like any other key.
     key: Option<String>,
-    // Pre-v2.0.0 form, still read so an existing config.toml keeps working
+    // Pre-v1.1.0 form, still read so an existing config.toml keeps working
     // (see legacy_hypershift_key). configui only ever writes `key`.
     mode: Option<String>,
     switch_style: Option<String>,
@@ -124,7 +124,7 @@ fn apply_single(target: &mut VIRTUAL_KEY, provided: &Option<String>, field: &str
     }
 }
 
-// Applies [hypershift], if present: `key` (v2.0.0), or else the pre-v2.0.0
+// Applies [hypershift], if present: `key` (v1.1.0), or else the pre-v1.1.0
 // mode/switch_style/layer_count/modifier_key, converted to the key that
 // behaves the same way. A bad `key` keeps the default with a warning.
 fn apply_hypershift(target: &mut HypershiftConfig, provided: &Option<RawHypershift>) {
@@ -142,16 +142,16 @@ fn apply_hypershift(target: &mut HypershiftConfig, provided: &Option<RawHypershi
     if let Some(vk) = legacy_hypershift_key(raw) {
         target.key = vk;
         println!(
-            "config.toml [hypershift] uses the pre-v2.0.0 settings (mode/switch_style/...); \
+            "config.toml [hypershift] uses the pre-v1.1.0 settings (mode/switch_style/...); \
              treating them as key = \"{}\". Saving from configui writes the new form.",
             vk_to_name(vk)
         );
     }
 }
 
-// The key a pre-v2.0.0 [hypershift] section behaves as, or None if it has
+// The key a pre-v1.1.0 [hypershift] section behaves as, or None if it has
 // none of those fields. Unrecognized values fall back the same way they
-// did before v2.0.0 (mode -> layer_switch, switch_style -> momentary,
+// did before v1.1.0 (mode -> layer_switch, switch_style -> momentary,
 // layer_count -> 2, modifier_key -> LALT).
 fn legacy_hypershift_key(raw: &RawHypershift) -> Option<VIRTUAL_KEY> {
     if raw.mode.is_none() && raw.switch_style.is_none() && raw.layer_count.is_none() && raw.modifier_key.is_none() {

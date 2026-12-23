@@ -2,15 +2,15 @@
 // Response" thumb button, and layer switching.
 //
 // In its onboard binding the button just sends a plain Alt keypress through
-// the boot keyboard interface (Interface 0). Since v2.0.0 that interface is
+// the boot keyboard interface (Interface 0). Since v1.1.0 that interface is
 // read through WinUSB (winusb.rs), which hands every press/release edge to
 // on_trigger_edge below; Windows never sees that Alt, so nothing has to be
-// blocked and a real keyboard's Alt is never touched. (Before v2.0.0 this
+// blocked and a real keyboard's Alt is never touched. (Before v1.1.0 this
 // file held a WH_KEYBOARD_LL hook used when the Interception driver wasn't
 // installed; both are gone.) Without WinUSB set up, the button stays a plain
 // Alt key.
 //
-// Since v2.0.0 the button is assigned like any other key (config.toml's
+// Since v1.1.0 the button is assigned like any other key (config.toml's
 // [hypershift] key): on_trigger_edge just sends that key. Layer switching
 // itself is not special to this button: any key assigned one of the LAYER*
 // names (vkname::LayerAction) switches layers through layer_key below — the
@@ -35,7 +35,8 @@ pub static CURRENT_LAYER: AtomicU8 = AtomicU8::new(0);
 pub fn on_trigger_edge(pressed: bool) {
     let key = crate::cfg().hypershift.key;
     println!(
-        "[hypershift] Hyper Response {} -> {}",
+        "{} [hypershift] Hyper Response {} -> {}",
+        crate::log_time(),
         if pressed { "DOWN" } else { "UP  " },
         crate::vkname::vk_to_name(key)
     );
