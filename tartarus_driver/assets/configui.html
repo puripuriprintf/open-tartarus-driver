@@ -120,8 +120,8 @@
   .device-wrap { overflow-x: auto; padding: 5px; }
   .device {
     position: relative;
-    width: 540px;
-    height: 480px;
+    width: 490px;
+    height: 474px;
     margin: 0 auto;
   }
   .dkey {
@@ -148,6 +148,8 @@
   .dkey:hover { border-color: var(--accent); }
   .dkey .num { color: var(--muted); font-size: 0.68rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .dkey .val { display: block; max-width: 100%; white-space: normal; word-break: normal; overflow-wrap: anywhere; }
+  /* Japanese wraps between phrases ("次の / レイヤー"), not in the middle of a word. */
+  :lang(ja) .dkey .val { word-break: auto-phrase; }
   .dkey.selected { border: 2px solid var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
   .dkey.wheel { width: 76px; height: 40px; border-radius: 6px; }
   .dkey.dpad { width: 54px; height: 54px; }
@@ -166,10 +168,10 @@
   .editor-row { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.7rem; flex-wrap: wrap; }
   .editor-row > .row-label { color: var(--muted); font-size: 0.85rem; min-width: 5.5rem; }
   .mod-item { display: inline-flex; align-items: center; gap: 0.25rem; margin-right: 0.5rem; }
-  /* Table view: the wheel takes modifiers, so each of its keys gets a full
-     row (modifiers, then the key) instead of a grid cell. */
-  #table-wheel { grid-template-columns: 1fr; }
-  #table-wheel .field > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0; }
+  /* Table view: the D-pad, the wheel and Hyper take modifiers, so each of
+     their keys gets a full row (modifiers, then the key) instead of a grid cell. */
+  #table-dpad, #table-wheel, #table-hyper { grid-template-columns: 1fr; }
+  #table-dpad .field > div, #table-wheel .field > div, #table-hyper .field > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0; }
   .table-single-mods { display: inline-flex; flex-wrap: wrap; align-items: center; margin-right: 0.5rem; }
   .field .table-single-mods label { display: inline; font-size: inherit; color: inherit; margin: 0; }
   .mod-item select { width: auto; padding: 0.15rem 0.3rem; }
@@ -410,7 +412,11 @@
   .view-switch button { width: 6.5rem; padding-left: 0; padding-right: 0; }
   .hs-row h2 { width: 10.5rem; overflow: hidden; text-overflow: ellipsis; }
   .field.inline label { width: 6.5rem; text-align: right; overflow: hidden; text-overflow: ellipsis; }
-  .sens-row .field.inline label { width: 11rem; }
+  /* The Sensitivity row: heading and labels as wide as their text, so t_on
+     and t_off sit right after it (and wrap neatly in a narrow window)
+     instead of being pushed apart by fixed widths. */
+  .sens-row h2 { width: auto; }
+  .sens-row .field.inline label { width: auto; text-align: left; }
   .row-label { width: 6rem; min-width: 6rem !important; }
   .mod-item { margin-right: 1rem !important; }
   .mod-item select { width: 3.6rem !important; }
@@ -715,7 +721,7 @@ const I18N = {
     captureWaiting: "Press the key (with modifiers, if any) on your regular keyboard, or click / scroll the mouse.",
     captureUnsupported: "This key can't be assigned: ",
     captureDone: "Set: ",
-    hintCaptureHtml: 'Click "Press to set", then use your <b>regular keyboard or mouse</b> — the key, click or wheel scroll is assigned as is (pressing a Tartarus key while the driver runs types its remapped key instead). Keys Windows takes first (Alt+Tab, Win-key combos, Ctrl+Alt+Del, …) can\'t be captured; pick them from the lists above instead. Modifiers can be combined on the 20 analog keys and the wheel (up / click / down) (e.g. <code>LCTRL+C</code>, <code>LCTRL+WHEEL_UP</code>). "Layer Switch" items can\'t be captured and take no modifiers; pick them from the list.',
+    hintCaptureHtml: 'Click "Press to set", then use your <b>regular keyboard or mouse</b> — the key, click or wheel scroll is assigned as is (pressing a Tartarus key while the driver runs types its remapped key instead). Keys Windows takes first (Alt+Tab, Win-key combos, Ctrl+Alt+Del, …) can\'t be captured; pick them from the lists above instead. Modifiers can be combined on every key — the 20 analog keys, the D-pad, the wheel (up / click / down) and Hyper (e.g. <code>LCTRL+C</code>, <code>LCTRL+WHEEL_UP</code>). "Layer Switch" items can\'t be captured and take no modifiers; pick them from the list.',
     editorAnalogTitle: "key{n} ({layer})",
     editorDpadTitle: "D-pad: {dir}",
     editorWheelTitle: "Wheel: {what}",
@@ -812,7 +818,7 @@ const I18N = {
     captureWaiting: "普通のキーボードかマウスで、割り当てたい操作をしてください(修飾キーと一緒でも可)。",
     captureUnsupported: "このキーは割り当てられません: ",
     captureDone: "設定しました: ",
-    hintCaptureHtml: '「押して設定」を押したあと、<b>普通のキーボードかマウス</b>で操作すると、そのまま割り当てられる(クリック・ホイールも可。ドライバー動作中に Tartarus のキーを押すと、置き換え後のキーが入る)。Alt+Tab や Win キーとの組み合わせ、Ctrl+Alt+Del など Windows が先に受け取るキーは押して設定できないので、上の選択欄から選ぶ。修飾キーを組み合わせられるのは20個のアナログキーとホイール(上・クリック・下)(例: <code>LCTRL+C</code>、<code>LCTRL+WHEEL_UP</code>)。「レイヤー切り替え」の項目は押して設定できず、修飾キーも付けられないので、選択欄から選ぶ。',
+    hintCaptureHtml: '「押して設定」を押したあと、<b>普通のキーボードかマウス</b>で操作すると、そのまま割り当てられる(クリック・ホイールも可。ドライバー動作中に Tartarus のキーを押すと、置き換え後のキーが入る)。Alt+Tab や Win キーとの組み合わせ、Ctrl+Alt+Del など Windows が先に受け取るキーは押して設定できないので、上の選択欄から選ぶ。修飾キーは、20個のアナログキー・十字キー・ホイール(上・クリック・下)・Hyper のどれにも組み合わせられる(例: <code>LCTRL+C</code>、<code>LCTRL+WHEEL_UP</code>)。「レイヤー切り替え」の項目は押して設定できず、修飾キーも付けられないので、選択欄から選ぶ。',
     editorAnalogTitle: "key{n} の設定({layer})",
     editorDpadTitle: "十字キー: {dir}",
     editorWheelTitle: "ホイール: {what}",
@@ -1149,21 +1155,22 @@ let selectedSlot = null;
 
 // Rough Tartarus Pro shape: the analog keys in straight columns and rows
 // (01-05, 06-10, 11-15, 16-19 — each column lined up vertically), the wheel
-// to the right of the bottom row, and the thumb cluster (Hyper Response,
-// D-pad, key20) underneath.
+// to the right of the bottom two rows (its box flush with their top and
+// bottom), and the thumb cluster underneath: Hyper Response, D-pad and key20
+// in one row, centered on the same line and evenly spaced (40px gaps).
 const KEY_PITCH = 72;
 function analogPos(i) {
-  if (i === 19) return { x: 372, y: 392 }; // key20, in the thumb cluster
+  if (i === 19) return { x: 342, y: 357 }; // key20, right of the D-pad
   return { x: (i % 5) * KEY_PITCH, y: Math.floor(i / 5) * KEY_PITCH };
 }
 const SINGLE_SLOTS = [
-  { id: 'wheel-up', cls: 'wheel', x: 406, y: 226, label: 'labelWheelUp', arrow: '', marker: 'up' },
-  { id: 'middle-click', cls: 'wheel', x: 406, y: 270, label: 'labelMiddleClick', arrow: '', marker: 'click' },
-  { id: 'wheel-down', cls: 'wheel', x: 406, y: 314, label: 'labelWheelDown', arrow: '', marker: 'down' },
-  { id: 'dpad-up', cls: 'dpad', x: 236, y: 300, label: 'labelUp', arrow: '∧' },
-  { id: 'dpad-left', cls: 'dpad', x: 178, y: 358, label: 'labelLeft', arrow: '' },
-  { id: 'dpad-right', cls: 'dpad', x: 294, y: 358, label: 'labelRight', arrow: '' },
-  { id: 'dpad-down', cls: 'dpad', x: 236, y: 416, label: 'labelDown', arrow: '' },
+  { id: 'wheel-up', cls: 'wheel', x: 406, y: 144, label: 'labelWheelUp', arrow: '', marker: 'up' },
+  { id: 'middle-click', cls: 'wheel', x: 406, y: 188, label: 'labelMiddleClick', arrow: '', marker: 'click' },
+  { id: 'wheel-down', cls: 'wheel', x: 406, y: 232, label: 'labelWheelDown', arrow: '', marker: 'down' },
+  { id: 'dpad-up', cls: 'dpad', x: 190, y: 304, label: 'labelUp', arrow: '∧' },
+  { id: 'dpad-left', cls: 'dpad', x: 132, y: 362, label: 'labelLeft', arrow: '' },
+  { id: 'dpad-right', cls: 'dpad', x: 248, y: 362, label: 'labelRight', arrow: '' },
+  { id: 'dpad-down', cls: 'dpad', x: 190, y: 420, label: 'labelDown', arrow: '' },
 ];
 
 const MOD_GROUPS = [
@@ -1242,7 +1249,7 @@ const KEY_SHORT_LABELS = {
     LEFT: '←', UP: '↑', RIGHT: '→', DOWN: '↓', BACKSPACE: 'BS', PAGEUP: 'PgUp', PAGEDOWN: 'PgDn',
     INSERT: 'Ins', DELETE: 'Del', VOLUME_DOWN: '音量 −', VOLUME_UP: '音量 ＋',
     MOUSE_BACK: '戻る', MOUSE_FORWARD: '進む',
-    LAYER1_HOLD: 'Layer1 押す間', LAYER2_HOLD: 'Layer2 押す間', LAYER1_TOGGLE: 'Layer1 切替',
+    LAYER1_HOLD: 'Layer1 ホールド', LAYER2_HOLD: 'Layer2 ホールド', LAYER1_TOGGLE: 'Layer1 切替',
     LAYER2_TOGGLE: 'Layer2 切替', LAYER_NEXT: '次のレイヤー', NONE: '—',
   },
 };
@@ -1305,13 +1312,13 @@ function buildDevice() {
   const nodes = [];
   const box = document.createElement('div');
   box.className = 'wheel-box';
-  Object.assign(box.style, { left: '376px', top: '218px', width: '114px', height: '144px' });
+  Object.assign(box.style, { left: '376px', top: '136px', width: '114px', height: '144px' });
   nodes.push(box);
   const title = document.createElement('div');
   title.className = 'wheel-title';
   title.dataset.i18n = 'deviceWheel';
   title.textContent = t('deviceWheel');
-  Object.assign(title.style, { left: '376px', top: '200px' });
+  Object.assign(title.style, { left: '376px', top: '118px' });
   nodes.push(title);
   // ▲ / ● / ▼ to the left of the wheel keys, so it's clear which is which.
   const MARKERS = {
@@ -1332,7 +1339,7 @@ function buildDevice() {
     nodes.push(makeDeviceKey('a' + i, i === 19 ? 'key20' : '', p.x, p.y));
   }
   for (const s of SINGLE_SLOTS) nodes.push(makeDeviceKey(s.id, s.cls, s.x, s.y));
-  nodes.push(makeDeviceKey('hyper', 'hyper', 70, 352));
+  nodes.push(makeDeviceKey('hyper', 'hyper', 28, 357));
   device.replaceChildren(...nodes);
   refreshDevice();
 }
@@ -1399,11 +1406,11 @@ function editorTitle(slot) {
     : t('editorWheelTitle').replace('{what}', t(def.label));
 }
 
-// Slots that may send a modifier combination ("LCTRL+UP"): the analog keys
-// and, since v1.1.0, the wheel. The D-pad and Hyper send one key.
-const COMBO_SINGLE_SLOTS = ['wheel-up', 'wheel-down', 'middle-click'];
+// Slots that may send a modifier combination ("LCTRL+UP"): since v1.1.0,
+// every one of them — the analog keys, the D-pad, the wheel and Hyper.
+// (A layer switch never takes modifiers; see takesNoModifiers.)
 function slotTakesModifiers(slot) {
-  return slot.startsWith('a') || COMBO_SINGLE_SLOTS.includes(slot);
+  return true;
 }
 
 // Rebuilds the editor (modifier checkboxes + key picker) for selectedSlot.
@@ -1607,12 +1614,6 @@ window.addEventListener('blur', () => { if (capture) stopCapture(); });
 // every time it's shown, and the choice of view is remembered per browser.
 let currentView = 'layout';
 
-function tablePicker(idPrefix, value, onChange) {
-  const picker = makeKeyPicker(idPrefix, value);
-  picker.addEventListener('change', () => onChange(pickerValue(idPrefix)));
-  return picker;
-}
-
 function buildTableView() {
   // Shows the layer chosen with the layer tabs: one row per key, with the
   // same modifier controls as the layout editor.
@@ -1651,31 +1652,25 @@ function buildTableView() {
     const label = document.createElement('label');
     label.textContent = def ? t(def.label) : 'Hyper';
     const holder = document.createElement('div');
-    if (COMBO_SINGLE_SLOTS.includes(slot)) {
-      // The wheel takes modifiers too: same controls as an analog key's row.
-      const { mods, key } = parseBinding(state.single[slot]);
-      const modPrefix = 'table-mod-' + slot;
-      const keyPrefix = 'table-' + slot;
-      const commit = () => {
-        const k = pickerValue(keyPrefix);
-        setModControlsDisabled(modPrefix, takesNoModifiers(k));
-        const m = takesNoModifiers(k) ? [] : readModControls(modPrefix).filter(x => x !== k);
-        state.single[slot] = formatBinding(m, k);
-        updateLayerColumnAvailability();
-      };
-      const modsBox = document.createElement('div');
-      modsBox.className = 'table-single-mods';
-      modsBox.append(...makeModControls(modPrefix, mods, commit));
-      const picker = makeKeyPicker(keyPrefix, key);
-      picker.addEventListener('change', commit);
-      holder.append(modsBox, picker);
-      for (const el of modsBox.querySelectorAll('input, select')) el.disabled = takesNoModifiers(key);
-    } else {
-      holder.appendChild(tablePicker('table-' + slot, state.single[slot], v => {
-        state.single[slot] = v;
-        updateLayerColumnAvailability();
-      }));
-    }
+    // Same controls as an analog key's row: since v1.1.0 the D-pad, the
+    // wheel and Hyper all take modifiers.
+    const { mods, key } = parseBinding(state.single[slot]);
+    const modPrefix = 'table-mod-' + slot;
+    const keyPrefix = 'table-' + slot;
+    const commit = () => {
+      const k = pickerValue(keyPrefix);
+      setModControlsDisabled(modPrefix, takesNoModifiers(k));
+      const m = takesNoModifiers(k) ? [] : readModControls(modPrefix).filter(x => x !== k);
+      state.single[slot] = formatBinding(m, k);
+      updateLayerColumnAvailability();
+    };
+    const modsBox = document.createElement('div');
+    modsBox.className = 'table-single-mods';
+    modsBox.append(...makeModControls(modPrefix, mods, commit));
+    const picker = makeKeyPicker(keyPrefix, key);
+    picker.addEventListener('change', commit);
+    holder.append(modsBox, picker);
+    for (const el of modsBox.querySelectorAll('input, select')) el.disabled = takesNoModifiers(key);
     field.append(label, holder);
     return field;
   };

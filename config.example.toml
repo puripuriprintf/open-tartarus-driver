@@ -37,11 +37,11 @@
 # (LAYER1_HOLD: Layer1 while held), so layer2 is stored but inert until some
 # key is given LAYER2_HOLD / LAYER2_TOGGLE / LAYER_NEXT.
 #
-# v1.1.0: an analog key may also send a modifier combination, joined with
+# v1.1.0: any key may also send a modifier combination, joined with
 # "+": e.g. key05 = "LCTRL+C" or key06 = "LCTRL+LSHIFT+ESCAPE". Modifiers are
 # LCTRL RCTRL LSHIFT RSHIFT LALT RALT LWIN RWIN (each at most once). The
-# [keys.*], [wheel] and [middle_click] sections accept combinations; a LAYER*
-# name takes none.
+# [keys.*], [dpad], [wheel], [middle_click] and [hypershift] sections all
+# accept combinations; a LAYER* name takes none.
 
 [keys.default]
 key01 = "1"

@@ -124,34 +124,24 @@ fn apply_single_binding(target: &mut KeyBinding, provided: &Option<String>, fiel
     }
 }
 
-fn apply_single(target: &mut VIRTUAL_KEY, provided: &Option<String>, field: &str) {
-    let Some(name) = provided else { return };
-    match vk_from_name(name) {
-        Some(vk) => *target = vk,
-        None => eprintln!(
-            "WARNING: config.toml {field} = \"{name}\" is not a recognized key name; keeping \
-             the built-in default."
-        ),
-    }
-}
-
 // Applies [hypershift], if present: `key` (v1.1.0), or else the pre-v1.1.0
 // mode/switch_style/layer_count/modifier_key, converted to the key that
 // behaves the same way. A bad `key` keeps the default with a warning.
 fn apply_hypershift(target: &mut HypershiftConfig, provided: &Option<RawHypershift>) {
     let Some(raw) = provided else { return };
     if let Some(name) = &raw.key {
-        match vk_from_name(name) {
-            Some(vk) => target.key = vk,
+        match binding_from_name(name) {
+            Some(b) => target.key = b,
             None => eprintln!(
-                "WARNING: config.toml [hypershift] key = \"{name}\" is not a recognized key name; \
+                "WARNING: config.toml [hypershift] key = \"{name}\" is not a recognized key name or \
+                 modifier combination; \
                  keeping the default (\"LAYER1_HOLD\")."
             ),
         }
         return;
     }
     if let Some(vk) = legacy_hypershift_key(raw) {
-        target.key = vk;
+        target.key = KeyBinding::plain(vk);
         println!(
             "config.toml [hypershift] uses the pre-v1.1.0 settings (mode/switch_style/...); \
              treating them as key = \"{}\". Saving from configui writes the new form.",
@@ -358,10 +348,10 @@ fn try_reload_from(path: &std::path::Path) -> Option<DriverConfig> {
     }
     apply_hypershift(&mut cfg.hypershift, &raw.hypershift);
     if let Some(dpad) = &raw.dpad {
-        apply_single(&mut cfg.dpad.left, &dpad.left, "dpad.left");
-        apply_single(&mut cfg.dpad.up, &dpad.up, "dpad.up");
-        apply_single(&mut cfg.dpad.right, &dpad.right, "dpad.right");
-        apply_single(&mut cfg.dpad.down, &dpad.down, "dpad.down");
+        apply_single_binding(&mut cfg.dpad.left, &dpad.left, "dpad.left");
+        apply_single_binding(&mut cfg.dpad.up, &dpad.up, "dpad.up");
+        apply_single_binding(&mut cfg.dpad.right, &dpad.right, "dpad.right");
+        apply_single_binding(&mut cfg.dpad.down, &dpad.down, "dpad.down");
     }
     if let Some(wheel) = &raw.wheel {
         apply_single_binding(&mut cfg.dpad.wheel_up, &wheel.up, "wheel.up");
@@ -447,11 +437,11 @@ mod tests {
 
     #[test]
     fn apply_hypershift_reads_key_and_rejects_bad_names() {
-        let mut hs = HypershiftConfig { key: VK_LAYER1_HOLD };
+        let mut hs = HypershiftConfig { key: KeyBinding::plain(VK_LAYER1_HOLD) };
         apply_hypershift(&mut hs, &Some(RawHypershift { key: Some("NOT_A_KEY".to_string()), ..Default::default() }));
-        assert_eq!(hs.key, VK_LAYER1_HOLD);
+        assert_eq!(hs.key, KeyBinding::plain(VK_LAYER1_HOLD));
         apply_hypershift(&mut hs, &Some(RawHypershift { key: Some("layer2_toggle".to_string()), ..Default::default() }));
-        assert_eq!(hs.key, vk_from_name("LAYER2_TOGGLE").unwrap());
+        assert_eq!(hs.key, binding_from_name("LAYER2_TOGGLE").unwrap());
         // `key` wins over the old fields when both are present.
         let both = RawHypershift {
             key: Some("F13".to_string()),
@@ -459,7 +449,29 @@ mod tests {
             ..Default::default()
         };
         apply_hypershift(&mut hs, &Some(both));
-        assert_eq!(hs.key, vk_from_name("F13").unwrap());
+        assert_eq!(hs.key, binding_from_name("F13").unwrap());
+        // v1.1.0: a modifier combination is accepted too; a broken one isn't.
+        apply_hypershift(&mut hs, &Some(RawHypershift { key: Some("lctrl+f13".to_string()), ..Default::default() }));
+        assert_eq!(hs.key, binding_from_name("LCTRL+F13").unwrap());
+        apply_hypershift(&mut hs, &Some(RawHypershift { key: Some("LCTRL+".to_string()), ..Default::default() }));
+        assert_eq!(hs.key, binding_from_name("LCTRL+F13").unwrap());
+    }
+
+    #[test]
+    fn try_reload_from_reads_dpad_combinations() {
+        let path = std::env::temp_dir().join(format!("tartarus_dpad_combo_test_{}.toml", std::process::id()));
+        std::fs::write(
+            &path,
+            "[dpad]\nleft = \"LCTRL+LEFT\"\nup = \"lshift+lalt+up\"\nright = \"LCTRL+\"\ndown = \"F13\"\n",
+        )
+        .unwrap();
+        let cfg = try_reload_from(&path).unwrap();
+        assert_eq!(cfg.dpad.left, binding_from_name("LCTRL+LEFT").unwrap());
+        assert_eq!(cfg.dpad.up, binding_from_name("LSHIFT+LALT+UP").unwrap());
+        // A broken combination keeps the built-in default.
+        assert_eq!(cfg.dpad.right, KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_RIGHT));
+        assert_eq!(cfg.dpad.down, binding_from_name("F13").unwrap());
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]

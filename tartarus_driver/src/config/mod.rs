@@ -67,15 +67,17 @@ pub struct AnalogKeymap {
 // (mode/switch_style/layer_count/modifier_key) is still read and converted
 // to the matching key — see load.rs's legacy_hypershift_key.
 pub struct HypershiftConfig {
-    pub key: VIRTUAL_KEY,
+    // v1.1.0: may be a modifier combination too ("LCTRL+F13").
+    pub key: KeyBinding,
 }
 
 pub struct DpadKeymap {
-    pub left: VIRTUAL_KEY,
-    pub up: VIRTUAL_KEY,
-    pub right: VIRTUAL_KEY,
-    pub down: VIRTUAL_KEY,
-    // v1.1.0: the wheel may send a modifier combination too ("LCTRL+UP").
+    // v1.1.0: the D-pad and the wheel may send a modifier combination too
+    // ("LCTRL+UP").
+    pub left: KeyBinding,
+    pub up: KeyBinding,
+    pub right: KeyBinding,
+    pub down: KeyBinding,
     pub wheel_up: KeyBinding,
     pub wheel_down: KeyBinding,
     pub middle_click: KeyBinding,
@@ -141,12 +143,12 @@ impl DriverConfig {
             analog: AnalogKeymap {
                 layers: [plain_layer(DEFAULT_ANALOG), plain_layer(DEFAULT_LAYER1), plain_layer(DEFAULT_LAYER2)],
             },
-            hypershift: HypershiftConfig { key: crate::vkname::VK_LAYER1_HOLD },
+            hypershift: HypershiftConfig { key: KeyBinding::plain(crate::vkname::VK_LAYER1_HOLD) },
             dpad: DpadKeymap {
-                left: crate::dpad::DPAD_ARROW_TEST_KEYMAP_LEFT,
-                up: crate::dpad::DPAD_ARROW_TEST_KEYMAP_UP,
-                right: crate::dpad::DPAD_ARROW_TEST_KEYMAP_RIGHT,
-                down: crate::dpad::DPAD_ARROW_TEST_KEYMAP_DOWN,
+                left: KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_LEFT),
+                up: KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_UP),
+                right: KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_RIGHT),
+                down: KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_DOWN),
                 wheel_up: KeyBinding::plain(crate::dpad::WHEEL_UP_TEST_KEY),
                 wheel_down: KeyBinding::plain(crate::dpad::WHEEL_DOWN_TEST_KEY),
                 middle_click: KeyBinding::plain(crate::dpad::MIDDLE_CLICK_TEST_KEY),
@@ -206,6 +208,6 @@ mod tests {
         assert_eq!(cfg.analog.layers[0], plain_layer(crate::TEST_KEYMAP));
         assert_eq!(cfg.analog.layers[1], plain_layer(crate::LAYER1_TEST_KEYMAP));
         assert_eq!(cfg.analog.layers[2], plain_layer(crate::LAYER2_TEST_KEYMAP));
-        assert_eq!(cfg.dpad.left, crate::dpad::DPAD_ARROW_TEST_KEYMAP_LEFT);
+        assert_eq!(cfg.dpad.left, KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_LEFT));
     }
 }

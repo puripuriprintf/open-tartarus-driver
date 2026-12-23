@@ -32,7 +32,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    VIRTUAL_KEY, VK_LBUTTON, VK_RBUTTON, VK_XBUTTON1, VK_XBUTTON2,
+    VK_LBUTTON, VK_RBUTTON, VK_XBUTTON1, VK_XBUTTON2,
 };
 
 const VID: u16 = 0x1532;
@@ -125,14 +125,14 @@ pub fn spawn_input_threads() -> bool {
     println!(
         "[winusb] D-pad/thumb/wheel remap running (D-pad -> {}/{}/{}/{}, wheel -> {}/{}, wheel click -> {}, \
          Hyper -> {})",
-        vkname::vk_to_name(c.dpad.left),
-        vkname::vk_to_name(c.dpad.up),
-        vkname::vk_to_name(c.dpad.right),
-        vkname::vk_to_name(c.dpad.down),
+        vkname::binding_to_name(c.dpad.left),
+        vkname::binding_to_name(c.dpad.up),
+        vkname::binding_to_name(c.dpad.right),
+        vkname::binding_to_name(c.dpad.down),
         vkname::binding_to_name(c.dpad.wheel_up),
         vkname::binding_to_name(c.dpad.wheel_down),
         vkname::binding_to_name(c.dpad.middle_click),
-        vkname::vk_to_name(c.hypershift.key),
+        vkname::binding_to_name(c.hypershift.key),
     );
     true
 }
@@ -218,7 +218,7 @@ fn keyboard_edges(state: &mut KeyboardState, report: &[u8]) -> Vec<KeyboardEdge>
 }
 
 /// The configured key for a D-pad arrow usage.
-fn dpad_key_for_usage(usage: u8, dpad: &DpadKeymap) -> Option<VIRTUAL_KEY> {
+fn dpad_key_for_usage(usage: u8, dpad: &DpadKeymap) -> Option<KeyBinding> {
     match usage {
         0x4F => Some(dpad.right),
         0x50 => Some(dpad.left),
@@ -450,18 +450,21 @@ fn emit(b: Button, pressed: bool, sent: &mut HashMap<Button, KeyBinding>) {
     if b == Button::Hyper {
         // Remembered like the other buttons, so a release whose press was
         // ignored is ignored too.
-        if pressed {
-            sent.insert(b, KeyBinding::plain(cfg().hypershift.key));
-        } else if sent.remove(&b).is_none() {
-            return;
-        }
-        hypershift::on_trigger_edge(pressed);
+        let binding = if pressed {
+            let binding = cfg().hypershift.key;
+            sent.insert(b, binding);
+            binding
+        } else {
+            let Some(binding) = sent.remove(&b) else { return };
+            binding
+        };
+        hypershift::on_trigger_edge(binding, pressed);
         return;
     }
     let binding = if pressed {
         let c = cfg();
         let mapped = match b {
-            Button::Dpad(usage) => dpad_key_for_usage(usage, &c.dpad).map(KeyBinding::plain),
+            Button::Dpad(usage) => dpad_key_for_usage(usage, &c.dpad),
             _ => Some(c.dpad.middle_click),
         };
         let Some(binding) = mapped else { return };
@@ -488,10 +491,10 @@ mod tests {
     #[test]
     fn dpad_usages_map_to_the_configured_keys() {
         let dpad = crate::config::DriverConfig::defaults().dpad;
-        assert_eq!(dpad_key_for_usage(0x50, &dpad), Some(dpad::DPAD_ARROW_TEST_KEYMAP_LEFT));
-        assert_eq!(dpad_key_for_usage(0x52, &dpad), Some(dpad::DPAD_ARROW_TEST_KEYMAP_UP));
-        assert_eq!(dpad_key_for_usage(0x4F, &dpad), Some(dpad::DPAD_ARROW_TEST_KEYMAP_RIGHT));
-        assert_eq!(dpad_key_for_usage(0x51, &dpad), Some(dpad::DPAD_ARROW_TEST_KEYMAP_DOWN));
+        assert_eq!(dpad_key_for_usage(0x50, &dpad), Some(KeyBinding::plain(dpad::DPAD_ARROW_TEST_KEYMAP_LEFT)));
+        assert_eq!(dpad_key_for_usage(0x52, &dpad), Some(KeyBinding::plain(dpad::DPAD_ARROW_TEST_KEYMAP_UP)));
+        assert_eq!(dpad_key_for_usage(0x4F, &dpad), Some(KeyBinding::plain(dpad::DPAD_ARROW_TEST_KEYMAP_RIGHT)));
+        assert_eq!(dpad_key_for_usage(0x51, &dpad), Some(KeyBinding::plain(dpad::DPAD_ARROW_TEST_KEYMAP_DOWN)));
         assert_eq!(dpad_key_for_usage(0x04, &dpad), None); // 'A': not a D-pad usage
     }
 

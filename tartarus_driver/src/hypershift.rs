@@ -30,17 +30,22 @@ use std::sync::Mutex;
 pub static CURRENT_LAYER: AtomicU8 = AtomicU8::new(0);
 
 // Routes one physical Hyper Response press (`pressed = true`) or release
-// (`false`) edge: sends whatever key the button is assigned (a layer switch
-// by default). winusb.rs calls this for every edge of the button.
-pub fn on_trigger_edge(pressed: bool) {
-    let key = crate::cfg().hypershift.key;
+// (`false`) edge: sends `key`, what the button is assigned (a layer switch by
+// default; since v1.1.0 possibly with modifiers, "LCTRL+F13"). winusb.rs
+// calls this for every edge of the button, passing on a release the same
+// binding its press sent.
+pub fn on_trigger_edge(key: crate::vkname::KeyBinding, pressed: bool) {
     println!(
         "{} [hypershift] Hyper Response {} -> {}",
         crate::log_time(),
         if pressed { "DOWN" } else { "UP  " },
-        crate::vkname::vk_to_name(key)
+        crate::vkname::binding_to_name(key)
     );
-    crate::send_key(key, !pressed);
+    if pressed {
+        crate::press_binding(key);
+    } else {
+        crate::release_binding(key);
+    }
 }
 
 // What the layer-switch keys currently hold. The active layer is the most

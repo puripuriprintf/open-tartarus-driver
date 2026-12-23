@@ -48,7 +48,7 @@ fn report_key_state(idx: usize, pressed_vk: &[Option<KeyBinding>; NUM_KEYS]) {
 // One Hyper Response press/release edge: sends the button's assigned key
 // through hypershift::on_trigger_edge, exactly like the real driver.
 fn fire_hyper_edge(pressed: bool) {
-    crate::hypershift::on_trigger_edge(pressed);
+    crate::hypershift::on_trigger_edge(crate::cfg().hypershift.key, pressed);
 }
 
 // Runs one line of input, then — ONLY if that moved the active layer back to

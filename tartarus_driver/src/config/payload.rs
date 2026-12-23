@@ -5,7 +5,7 @@
 
 use super::{build_effect, DriverConfig};
 use crate::lighting::{Effect, LightingConfig, ProfileLedColor, WaveDirection};
-use crate::vkname::{binding_from_name, binding_to_name, vk_from_name, vk_to_name};
+use crate::vkname::{binding_from_name, binding_to_name};
 use crate::NUM_KEYS;
 use serde::{Deserialize, Serialize};
 
@@ -14,7 +14,7 @@ pub struct ConfigPayload {
     pub keys_default: Vec<String>, // exactly NUM_KEYS entries, key01..key20 in order
     pub keys_layer1: Vec<String>,  // exactly NUM_KEYS entries, key01..key20 in order
     pub keys_layer2: Vec<String>,  // exactly NUM_KEYS entries, key01..key20 in order
-    pub hypershift_key: String, // what the Hyper button sends (any single key, incl. LAYER*)
+    pub hypershift_key: String, // what the Hyper button sends (any key or combination, incl. LAYER*)
     pub dpad_left: String,
     pub dpad_up: String,
     pub dpad_right: String,
@@ -73,11 +73,11 @@ impl ConfigPayload {
             keys_default: cfg.analog.layers[0].iter().map(|b| binding_to_name(*b)).collect(),
             keys_layer1: cfg.analog.layers[1].iter().map(|b| binding_to_name(*b)).collect(),
             keys_layer2: cfg.analog.layers[2].iter().map(|b| binding_to_name(*b)).collect(),
-            hypershift_key: vk_to_name(cfg.hypershift.key),
-            dpad_left: vk_to_name(cfg.dpad.left),
-            dpad_up: vk_to_name(cfg.dpad.up),
-            dpad_right: vk_to_name(cfg.dpad.right),
-            dpad_down: vk_to_name(cfg.dpad.down),
+            hypershift_key: binding_to_name(cfg.hypershift.key),
+            dpad_left: binding_to_name(cfg.dpad.left),
+            dpad_up: binding_to_name(cfg.dpad.up),
+            dpad_right: binding_to_name(cfg.dpad.right),
+            dpad_down: binding_to_name(cfg.dpad.down),
             wheel_up: binding_to_name(cfg.dpad.wheel_up),
             wheel_down: binding_to_name(cfg.dpad.wheel_down),
             middle_click: binding_to_name(cfg.dpad.middle_click),
@@ -116,13 +116,6 @@ impl ConfigPayload {
             return Err(format!("keys_layer2 には{NUM_KEYS}件必要です"));
         }
 
-        let check = |label: String, name: &str| -> Result<(), String> {
-            if vk_from_name(name).is_some() {
-                Ok(())
-            } else {
-                Err(format!("{label}: \"{name}\" は認識できないキー名です"))
-            }
-        };
         // Analog keys may also be a modifier combination ("LCTRL+C").
         for (section, keys) in [
             ("default", &self.keys_default),
@@ -138,17 +131,14 @@ impl ConfigPayload {
                 }
             }
         }
-        check("hypershift.key".into(), &self.hypershift_key)?;
+        // Hyper, the D-pad and the wheel, like the analog keys, may be a
+        // combination ("LCTRL+UP").
         for (label, name) in [
+            ("hypershift.key", &self.hypershift_key),
             ("dpad.left", &self.dpad_left),
             ("dpad.up", &self.dpad_up),
             ("dpad.right", &self.dpad_right),
             ("dpad.down", &self.dpad_down),
-        ] {
-            check(label.into(), name)?;
-        }
-        // The wheel, like the analog keys, may be a combination ("LCTRL+UP").
-        for (label, name) in [
             ("wheel.up", &self.wheel_up),
             ("wheel.down", &self.wheel_down),
             ("middle_click.key", &self.middle_click),
@@ -268,7 +258,7 @@ mod tests {
     #[test]
     fn hypershift_defaults_and_payload_round_trip() {
         let cfg = DriverConfig::defaults();
-        assert_eq!(cfg.hypershift.key, crate::vkname::VK_LAYER1_HOLD);
+        assert_eq!(cfg.hypershift.key, crate::vkname::KeyBinding::plain(crate::vkname::VK_LAYER1_HOLD));
         let payload = ConfigPayload::from_driver_config(&cfg);
         assert_eq!(payload.hypershift_key, "LAYER1_HOLD");
         assert!(payload.validate().is_ok());
@@ -285,9 +275,11 @@ mod tests {
             payload.hypershift_key = ok.to_string();
             assert!(payload.validate().is_ok(), "{ok}");
         }
-        // Single keys only, like the D-pad.
+        // v1.1.0: a combination too, but never modifiers on a layer switch.
         payload.hypershift_key = "LCTRL+C".to_string();
-        assert!(payload.validate().is_err());
+        assert!(payload.validate().is_ok());
+        payload.hypershift_key = "LCTRL+LAYER1_HOLD".to_string();
+        assert!(payload.validate().unwrap_err().contains("hypershift.key"));
     }
 
     #[test]
@@ -330,11 +322,26 @@ mod tests {
         payload.keys_layer1[2] = "LCTRL+".to_string();
         let err = payload.validate().unwrap_err();
         assert!(err.contains("keys.layer1.key03"));
+    }
 
-        // Combinations are for the analog keys and the wheel only.
-        payload.keys_layer1[2] = "C".to_string();
+    #[test]
+    fn dpad_and_hyper_accept_modifier_combinations() {
+        let cfg = DriverConfig::defaults();
+        let mut payload = ConfigPayload::from_driver_config(&cfg);
         payload.dpad_left = "LCTRL+C".to_string();
-        assert!(payload.validate().is_err());
+        payload.dpad_up = "LSHIFT+LALT+UP".to_string();
+        payload.hypershift_key = "LCTRL+F13".to_string();
+        assert!(payload.validate().is_ok());
+        let toml_text = payload.to_toml_string();
+        assert!(toml_text.contains("left = \"LCTRL+C\""));
+        assert!(toml_text.contains("up = \"LSHIFT+LALT+UP\""));
+        assert!(toml_text.contains("[hypershift]\nkey = \"LCTRL+F13\"\n"));
+
+        payload.dpad_down = "LCTRL+".to_string();
+        assert!(payload.validate().unwrap_err().contains("dpad.down"));
+        payload.dpad_down = "DOWN".to_string();
+        payload.hypershift_key = "LCTRL+LCTRL+F13".to_string();
+        assert!(payload.validate().unwrap_err().contains("hypershift.key"));
     }
 
     #[test]
