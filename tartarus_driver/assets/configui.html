@@ -166,6 +166,12 @@
   .editor-row { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.7rem; flex-wrap: wrap; }
   .editor-row > .row-label { color: var(--muted); font-size: 0.85rem; min-width: 5.5rem; }
   .mod-item { display: inline-flex; align-items: center; gap: 0.25rem; margin-right: 0.5rem; }
+  /* Table view: the wheel takes modifiers, so each of its keys gets a full
+     row (modifiers, then the key) instead of a grid cell. */
+  #table-wheel { grid-template-columns: 1fr; }
+  #table-wheel .field > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0; }
+  .table-single-mods { display: inline-flex; flex-wrap: wrap; align-items: center; margin-right: 0.5rem; }
+  .field .table-single-mods label { display: inline; font-size: inherit; color: inherit; margin: 0; }
   .mod-item select { width: auto; padding: 0.15rem 0.3rem; }
   #editor-key-slot { flex: 1 1 18rem; max-width: 26rem; }
   button.secondary { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 0.4rem 1rem; font-size: 0.88rem; }
@@ -222,7 +228,7 @@
   .sens-legend { margin-top: 0.4rem; }
   .calib-row button { padding: 0.4rem 1rem; font-size: 0.85rem; }
   td input[type="number"] { width: 4.5rem; }
-  td input[type="checkbox"] { width: 1.1rem; height: 1.1rem; }
+  td input[type="checkbox"], .table-single-mods input[type="checkbox"] { width: 1.1rem; height: 1.1rem; }
   .depth-bar-wrap {
     position: relative;
     display: inline-block;
@@ -709,7 +715,7 @@ const I18N = {
     captureWaiting: "Press the key (with modifiers, if any) on your regular keyboard, or click / scroll the mouse.",
     captureUnsupported: "This key can't be assigned: ",
     captureDone: "Set: ",
-    hintCaptureHtml: 'Click "Press to set", then use your <b>regular keyboard or mouse</b> — the key, click or wheel scroll is assigned as is (pressing a Tartarus key while the driver runs types its remapped key instead). Keys Windows takes first (Alt+Tab, Win-key combos, Ctrl+Alt+Del, …) can\'t be captured; pick them from the lists above instead. Modifiers can be combined only on the 20 analog keys (e.g. <code>LCTRL+C</code>, <code>LCTRL+WHEEL_UP</code>). "Layer Switch" items can\'t be captured and take no modifiers; pick them from the list.',
+    hintCaptureHtml: 'Click "Press to set", then use your <b>regular keyboard or mouse</b> — the key, click or wheel scroll is assigned as is (pressing a Tartarus key while the driver runs types its remapped key instead). Keys Windows takes first (Alt+Tab, Win-key combos, Ctrl+Alt+Del, …) can\'t be captured; pick them from the lists above instead. Modifiers can be combined on the 20 analog keys and the wheel (up / click / down) (e.g. <code>LCTRL+C</code>, <code>LCTRL+WHEEL_UP</code>). "Layer Switch" items can\'t be captured and take no modifiers; pick them from the list.',
     editorAnalogTitle: "key{n} ({layer})",
     editorDpadTitle: "D-pad: {dir}",
     editorWheelTitle: "Wheel: {what}",
@@ -806,7 +812,7 @@ const I18N = {
     captureWaiting: "普通のキーボードかマウスで、割り当てたい操作をしてください(修飾キーと一緒でも可)。",
     captureUnsupported: "このキーは割り当てられません: ",
     captureDone: "設定しました: ",
-    hintCaptureHtml: '「押して設定」を押したあと、<b>普通のキーボードかマウス</b>で操作すると、そのまま割り当てられる(クリック・ホイールも可。ドライバー動作中に Tartarus のキーを押すと、置き換え後のキーが入る)。Alt+Tab や Win キーとの組み合わせ、Ctrl+Alt+Del など Windows が先に受け取るキーは押して設定できないので、上の選択欄から選ぶ。修飾キーを組み合わせられるのは20個のアナログキーだけ(例: <code>LCTRL+C</code>、<code>LCTRL+WHEEL_UP</code>)。「レイヤー切り替え」の項目は押して設定できず、修飾キーも付けられないので、選択欄から選ぶ。',
+    hintCaptureHtml: '「押して設定」を押したあと、<b>普通のキーボードかマウス</b>で操作すると、そのまま割り当てられる(クリック・ホイールも可。ドライバー動作中に Tartarus のキーを押すと、置き換え後のキーが入る)。Alt+Tab や Win キーとの組み合わせ、Ctrl+Alt+Del など Windows が先に受け取るキーは押して設定できないので、上の選択欄から選ぶ。修飾キーを組み合わせられるのは20個のアナログキーとホイール(上・クリック・下)(例: <code>LCTRL+C</code>、<code>LCTRL+WHEEL_UP</code>)。「レイヤー切り替え」の項目は押して設定できず、修飾キーも付けられないので、選択欄から選ぶ。',
     editorAnalogTitle: "key{n} の設定({layer})",
     editorDpadTitle: "十字キー: {dir}",
     editorWheelTitle: "ホイール: {what}",
@@ -1392,14 +1398,21 @@ function editorTitle(slot) {
     : t('editorWheelTitle').replace('{what}', t(def.label));
 }
 
+// Slots that may send a modifier combination ("LCTRL+UP"): the analog keys
+// and, since v1.1.0, the wheel. The D-pad and Hyper send one key.
+const COMBO_SINGLE_SLOTS = ['wheel-up', 'wheel-down', 'middle-click'];
+function slotTakesModifiers(slot) {
+  return slot.startsWith('a') || COMBO_SINGLE_SLOTS.includes(slot);
+}
+
 // Rebuilds the editor (modifier checkboxes + key picker) for selectedSlot.
 function renderEditor() {
   if (!selectedSlot) return;
   const slot = selectedSlot;
-  const isAnalog = slot.startsWith('a');
-  const { mods, key } = isAnalog ? parseBinding(slotValue(slot)) : { mods: [], key: slotValue(slot) };
+  const combo = slotTakesModifiers(slot);
+  const { mods, key } = combo ? parseBinding(slotValue(slot)) : { mods: [], key: slotValue(slot) };
   document.getElementById('editor-title').textContent = editorTitle(slot);
-  document.getElementById('editor-mods-row').style.display = isAnalog ? '' : 'none';
+  document.getElementById('editor-mods-row').style.display = combo ? '' : 'none';
 
   document.getElementById('editor-mods').replaceChildren(...makeModControls('mod', mods, commitEditor));
   setModControlsDisabled('mod', takesNoModifiers(key));
@@ -1462,7 +1475,7 @@ function editorMods() { return readModControls('mod'); }
 function commitEditor() {
   if (!selectedSlot) return;
   const key = pickerValue('editor-key');
-  if (selectedSlot.startsWith('a')) {
+  if (slotTakesModifiers(selectedSlot)) {
     setModControlsDisabled('mod', takesNoModifiers(key));
     // "LCTRL+LCTRL" isn't a combination, and a layer switch takes no modifiers.
     const mods = takesNoModifiers(key) ? [] : editorMods().filter(m => m !== key);
@@ -1518,8 +1531,7 @@ function stopCapture() {
 
 function finishCapture(mods, key) {
   captureSwallowUntil = Date.now() + 400;
-  const isAnalog = selectedSlot.startsWith('a');
-  const value = isAnalog ? formatBinding(mods.filter(m => m !== key), key) : key;
+  const value = slotTakesModifiers(selectedSlot) ? formatBinding(mods.filter(m => m !== key), key) : key;
   stopCapture();
   setSlotValue(selectedSlot, value);
   renderEditor();
@@ -1638,10 +1650,31 @@ function buildTableView() {
     const label = document.createElement('label');
     label.textContent = def ? t(def.label) : 'Hyper';
     const holder = document.createElement('div');
-    holder.appendChild(tablePicker('table-' + slot, state.single[slot], v => {
-      state.single[slot] = v;
-      updateLayerColumnAvailability();
-    }));
+    if (COMBO_SINGLE_SLOTS.includes(slot)) {
+      // The wheel takes modifiers too: same controls as an analog key's row.
+      const { mods, key } = parseBinding(state.single[slot]);
+      const modPrefix = 'table-mod-' + slot;
+      const keyPrefix = 'table-' + slot;
+      const commit = () => {
+        const k = pickerValue(keyPrefix);
+        setModControlsDisabled(modPrefix, takesNoModifiers(k));
+        const m = takesNoModifiers(k) ? [] : readModControls(modPrefix).filter(x => x !== k);
+        state.single[slot] = formatBinding(m, k);
+        updateLayerColumnAvailability();
+      };
+      const modsBox = document.createElement('div');
+      modsBox.className = 'table-single-mods';
+      modsBox.append(...makeModControls(modPrefix, mods, commit));
+      const picker = makeKeyPicker(keyPrefix, key);
+      picker.addEventListener('change', commit);
+      holder.append(modsBox, picker);
+      for (const el of modsBox.querySelectorAll('input, select')) el.disabled = takesNoModifiers(key);
+    } else {
+      holder.appendChild(tablePicker('table-' + slot, state.single[slot], v => {
+        state.single[slot] = v;
+        updateLayerColumnAvailability();
+      }));
+    }
     field.append(label, holder);
     return field;
   };

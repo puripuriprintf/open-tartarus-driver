@@ -113,6 +113,17 @@ fn apply_analog_map(target: &mut [KeyBinding; NUM_KEYS], provided: &HashMap<Stri
     }
 }
 
+fn apply_single_binding(target: &mut KeyBinding, provided: &Option<String>, field: &str) {
+    let Some(name) = provided else { return };
+    match binding_from_name(name) {
+        Some(b) => *target = b,
+        None => eprintln!(
+            "WARNING: config.toml {field} = \"{name}\" is not a recognized key name or modifier \
+             combination (e.g. \"LCTRL+UP\"); keeping the built-in default."
+        ),
+    }
+}
+
 fn apply_single(target: &mut VIRTUAL_KEY, provided: &Option<String>, field: &str) {
     let Some(name) = provided else { return };
     match vk_from_name(name) {
@@ -353,11 +364,11 @@ fn try_reload_from(path: &std::path::Path) -> Option<DriverConfig> {
         apply_single(&mut cfg.dpad.down, &dpad.down, "dpad.down");
     }
     if let Some(wheel) = &raw.wheel {
-        apply_single(&mut cfg.dpad.wheel_up, &wheel.up, "wheel.up");
-        apply_single(&mut cfg.dpad.wheel_down, &wheel.down, "wheel.down");
+        apply_single_binding(&mut cfg.dpad.wheel_up, &wheel.up, "wheel.up");
+        apply_single_binding(&mut cfg.dpad.wheel_down, &wheel.down, "wheel.down");
     }
     if let Some(mc) = &raw.middle_click {
-        apply_single(&mut cfg.dpad.middle_click, &mc.key, "middle_click.key");
+        apply_single_binding(&mut cfg.dpad.middle_click, &mc.key, "middle_click.key");
     }
     apply_actuation(&mut cfg.actuation, &raw.actuation);
     apply_lighting(&mut cfg.lighting, &raw.lighting);
@@ -416,6 +427,21 @@ mod tests {
         assert_eq!(cfg.analog.layers[0][4], binding_from_name("LCTRL+C").unwrap());
         assert_eq!(cfg.analog.layers[0][5], KeyBinding::plain(crate::TEST_KEYMAP[5])); // invalid -> default
         assert_eq!(cfg.analog.layers[1][0], binding_from_name("LSHIFT+F1").unwrap());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn try_reload_from_reads_wheel_combinations() {
+        let path = std::env::temp_dir().join("tartarus_test_try_reload_wheel_combo.toml");
+        std::fs::write(
+            &path,
+            "[wheel]\nup = \"LCTRL+UP\"\ndown = \"LCTRL+\"\n[middle_click]\nkey = \"lshift+mouse_middle\"\n",
+        )
+        .unwrap();
+        let cfg = try_reload_from(&path).unwrap();
+        assert_eq!(cfg.dpad.wheel_up, binding_from_name("LCTRL+UP").unwrap());
+        assert_eq!(cfg.dpad.wheel_down, KeyBinding::plain(crate::dpad::WHEEL_DOWN_TEST_KEY)); // invalid -> default
+        assert_eq!(cfg.dpad.middle_click, binding_from_name("LSHIFT+MOUSE_MIDDLE").unwrap());
         let _ = std::fs::remove_file(&path);
     }
 

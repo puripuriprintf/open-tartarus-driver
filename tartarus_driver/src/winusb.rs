@@ -23,6 +23,7 @@
 // the wheel keep their normal Windows behavior (arrows, Alt, scrolling).
 
 use crate::config::DpadKeymap;
+use crate::vkname::KeyBinding;
 use crate::{cfg, dpad, eprintln, hypershift, println, send_key, vkname};
 use futures_lite::future::block_on;
 use nusb::transfer::{Control, ControlType, Recipient, RequestBuffer};
@@ -128,9 +129,9 @@ pub fn spawn_input_threads() -> bool {
         vkname::vk_to_name(c.dpad.up),
         vkname::vk_to_name(c.dpad.right),
         vkname::vk_to_name(c.dpad.down),
-        vkname::vk_to_name(c.dpad.wheel_up),
-        vkname::vk_to_name(c.dpad.wheel_down),
-        vkname::vk_to_name(c.dpad.middle_click),
+        vkname::binding_to_name(c.dpad.wheel_up),
+        vkname::binding_to_name(c.dpad.wheel_down),
+        vkname::binding_to_name(c.dpad.middle_click),
         vkname::vk_to_name(c.hypershift.key),
     );
     true
@@ -301,11 +302,12 @@ fn handle_mouse_report(state: &mut MouseState, report: &[u8]) {
             MouseEdge::Wheel(notches) => {
                 let mapped = if notches > 0 { dpad.wheel_up } else { dpad.wheel_down };
                 // One key tap (down + up) per wheel notch.
+                // (with its modifiers around it, if it has any).
                 for _ in 0..notches.unsigned_abs() {
-                    send_key(mapped, false);
-                    send_key(mapped, true);
+                    crate::press_binding(mapped);
+                    crate::release_binding(mapped);
                 }
-                println!("{} [winusb] wheel {notches:+} -> {}", crate::log_time(), vkname::vk_to_name(mapped));
+                println!("{} [winusb] wheel {notches:+} -> {}", crate::log_time(), vkname::binding_to_name(mapped));
             }
         }
     }
@@ -406,7 +408,7 @@ fn debounce_loop(rx: Receiver<(Button, bool)>) {
     let mut debounce = Debounce::default();
     // The key each button's press sent, so its release lifts that same key
     // even if config.toml changed in between.
-    let mut sent: HashMap<Button, VIRTUAL_KEY> = HashMap::new();
+    let mut sent: HashMap<Button, KeyBinding> = HashMap::new();
     loop {
         let next = match debounce.next_deadline() {
             Some(at) => rx.recv_timeout(at.saturating_duration_since(Instant::now())),
@@ -438,7 +440,7 @@ fn button_name(b: Button) -> String {
     }
 }
 
-fn emit(b: Button, pressed: bool, sent: &mut HashMap<Button, VIRTUAL_KEY>) {
+fn emit(b: Button, pressed: bool, sent: &mut HashMap<Button, KeyBinding>) {
     // v1.1.0: while configui measures key depths, presses do nothing. A
     // release still lifts whatever its press sent before the measuring began.
     if pressed && crate::configui::input_muted() {
@@ -449,34 +451,34 @@ fn emit(b: Button, pressed: bool, sent: &mut HashMap<Button, VIRTUAL_KEY>) {
         // Remembered like the other buttons, so a release whose press was
         // ignored is ignored too.
         if pressed {
-            sent.insert(b, cfg().hypershift.key);
+            sent.insert(b, KeyBinding::plain(cfg().hypershift.key));
         } else if sent.remove(&b).is_none() {
             return;
         }
         hypershift::on_trigger_edge(pressed);
         return;
     }
-    let vk = if pressed {
+    let binding = if pressed {
         let c = cfg();
         let mapped = match b {
-            Button::Dpad(usage) => dpad_key_for_usage(usage, &c.dpad),
+            Button::Dpad(usage) => dpad_key_for_usage(usage, &c.dpad).map(KeyBinding::plain),
             _ => Some(c.dpad.middle_click),
         };
-        let Some(vk) = mapped else { return };
-        sent.insert(b, vk);
-        vk
+        let Some(binding) = mapped else { return };
+        sent.insert(b, binding);
+        binding
     } else {
-        let Some(vk) = sent.remove(&b) else { return };
-        vk
+        let Some(binding) = sent.remove(&b) else { return };
+        binding
     };
     println!(
         "{} [winusb] {} {} -> {}",
         crate::log_time(),
         button_name(b),
         if pressed { "DOWN" } else { "UP  " },
-        vkname::vk_to_name(vk)
+        vkname::binding_to_name(binding)
     );
-    dpad::dpad_send_test_key(vk, !pressed);
+    dpad::dpad_send_test_key(binding, !pressed);
 }
 
 #[cfg(test)]

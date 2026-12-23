@@ -102,7 +102,7 @@ cargo run --release -- configui
 
 Open the URL shown in the console (`http://127.0.0.1:7878/`) in your browser. The page fits on one screen: the top bar has the language switch and the "Save" button (which saves every tab at once), and the row below it has three tabs — "Keys", "Sensitivity" and "Lighting". In a narrow window the editor moves below the picture and the page scrolls; the language switch and "Save" always stay visible. Longer explanations are behind the small "?" buttons. On the "Keys" tab, the "Key Layout" panel shows the 20 analog keys, the D-pad, the wheel, middle-click and the "Hyper" thumb button as a picture laid out roughly like the device, with Default/Layer1/Layer2 tabs above it (the D-pad, wheel and Hyper are shared by every layer). Click a key on the picture and set it in the editor on the right:
 
-- **Modifiers** (analog keys only): tick Ctrl/Shift/Alt/Win (each with its own Left/Right) to send a combination such as Ctrl+C.
+- **Modifiers** (analog keys and the wheel's up / click / down): tick Ctrl/Shift/Alt/Win (each with its own Left/Right) to send a combination such as Ctrl+C.
 - **Key**: a category dropdown ("Basic", "Media Control", "Mouse" or "Layer Switch") next to the key list. "Mouse" has the buttons (left/right/middle/back/forward) and the wheel (up/down/left/right — one notch per press). "Layer Switch" makes the key switch layers (see section 6); it takes no modifiers.
 - **Press to set**: click it, then press the key — with modifiers, if you want them — on your **regular keyboard**, or click / scroll the **mouse** (a Tartarus key would type its remapped key while the driver runs). Keys Windows takes first (Alt+Tab, Win-key combos, Ctrl+Alt+Del) can't be captured; pick those from the lists.
 
@@ -131,7 +131,7 @@ Copy `config.example.toml` to `config.toml` and edit the values. Valid key names
 - Layer switch (new in v1.1.0): `"LAYER1_HOLD"` `"LAYER2_HOLD"` `"LAYER1_TOGGLE"` `"LAYER2_TOGGLE"` `"LAYER_NEXT"` — see section 6
 - No assignment (new in v1.1.0): `"NONE"` — the key does nothing (cannot take modifiers)
 
-**Modifier combinations (analog keys only, new in v1.1.0)**: join modifiers and a key with `+`, e.g. `key05 = "LCTRL+C"` or `key06 = "LCTRL+LSHIFT+ESCAPE"`. Modifiers are `LCTRL` `RCTRL` `LSHIFT` `RSHIFT` `LALT` `RALT` `LWIN` `RWIN`, each at most once. The modifiers go down first and come up last.
+**Modifier combinations (analog keys and the wheel, new in v1.1.0)**: join modifiers and a key with `+`, e.g. `key05 = "LCTRL+C"` or `key06 = "LCTRL+LSHIFT+ESCAPE"`, and in `[wheel]` / `[middle_click]` e.g. `up = "LCTRL+UP"` (each wheel notch then sends Ctrl+↑). Modifiers are `LCTRL` `RCTRL` `LSHIFT` `RSHIFT` `LALT` `RALT` `LWIN` `RWIN`, each at most once. The modifiers go down first and come up last.
 
 An unrecognized key name falls back to the built-in default for that one key, with a warning in `logs/run.log` (the driver never crashes over this).
 
@@ -296,7 +296,7 @@ cargo run --release -- configui
 
 コンソールに表示されるURL(`http://127.0.0.1:7878/`)をブラウザで開く。画面は一画面に収まる作りで、上の帯に言語の切り替えと「保存」ボタン(全タブの内容をまとめて保存)、その下の行に「キー割り当て」「感度」「ライティング」の3つのタブがある。ウィンドウを細くすると、設定欄は図の下に移り、ページ全体がスクロールする(言語の切り替えと「保存」は常に見える)。長い説明は小さな「?」を押したときだけ出る。「キー割り当て」タブの「キー配置」に、20個のアナログキー・十字キー・ホイール・中クリック・親指の「Hyper」ボタンが実機におおよそ似せた配置で並び、上のタブで通常/Layer1/Layer2を切り替える(十字キー・ホイール・Hyper はどのレイヤーでも共通)。図のキーをクリックすると、右の設定欄で変えられる:
 
-- **修飾キー**(アナログキーのみ): Ctrl/Shift/Alt/Win にチェックを入れる(それぞれ左右を選べる)と、Ctrl+C のような組み合わせを送る。
+- **修飾キー**(アナログキーと、ホイールの上・クリック・下): Ctrl/Shift/Alt/Win にチェックを入れる(それぞれ左右を選べる)と、Ctrl+C のような組み合わせを送る。
 - **キー**: 「基本」「メディア操作」「マウス」「レイヤー切り替え」のカテゴリ選択の横にキーの一覧がある。「マウス」にはボタン(左・右・中・戻る・進む)とホイール(上・下・左・右。1回押すと1目盛り)がある。「レイヤー切り替え」を選ぶと、そのキーでレイヤーを切り替える(6. を参照)。修飾キーは付けられない。
 - **押して設定**: 押してから、**普通のキーボード**で割り当てたいキーを押すか、**マウス**をクリック/ホイール操作する(修飾キーと一緒でも可)。ドライバ動作中に Tartarus のキーを押すと置き換え後のキーが入るので注意。Alt+Tab、Win キーとの組み合わせ、Ctrl+Alt+Del など Windows が先に受け取るキーは押して設定できないので、一覧から選ぶ。
 
@@ -325,7 +325,7 @@ cargo run --release -- configui
 - レイヤー切り替え(v1.1.0で追加): `"LAYER1_HOLD"` `"LAYER2_HOLD"` `"LAYER1_TOGGLE"` `"LAYER2_TOGGLE"` `"LAYER_NEXT"` — 6. を参照
 - 割り当てなし(v1.1.0で追加): `"NONE"` — 押しても何も起きない(修飾キーは付けられない)
 
-**修飾キーとの組み合わせ(アナログキーのみ、v1.1.0で追加)**: 修飾キーとキーを`+`でつなぐ。例: `key05 = "LCTRL+C"`、`key06 = "LCTRL+LSHIFT+ESCAPE"`。修飾キーは`LCTRL` `RCTRL` `LSHIFT` `RSHIFT` `LALT` `RALT` `LWIN` `RWIN`で、それぞれ1回まで。修飾キーを先に押し、最後に離す。
+**修飾キーとの組み合わせ(アナログキーとホイール、v1.1.0で追加)**: 修飾キーとキーを`+`でつなぐ。例: `key05 = "LCTRL+C"`、`key06 = "LCTRL+LSHIFT+ESCAPE"`。`[wheel]` と `[middle_click]` でも、例えば `up = "LCTRL+UP"` と書ける(ホイールを1目盛り回すごとに Ctrl+↑ を送る)。修飾キーは`LCTRL` `RCTRL` `LSHIFT` `RSHIFT` `LALT` `RALT` `LWIN` `RWIN`で、それぞれ1回まで。修飾キーを先に押し、最後に離す。
 
 存在しないキー名を書いた場合、そのキーだけビルトインの既定値にフォールバックし、`logs/run.log`に警告が出る(ドライバが落ちることはない)。
 

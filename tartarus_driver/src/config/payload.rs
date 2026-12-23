@@ -78,9 +78,9 @@ impl ConfigPayload {
             dpad_up: vk_to_name(cfg.dpad.up),
             dpad_right: vk_to_name(cfg.dpad.right),
             dpad_down: vk_to_name(cfg.dpad.down),
-            wheel_up: vk_to_name(cfg.dpad.wheel_up),
-            wheel_down: vk_to_name(cfg.dpad.wheel_down),
-            middle_click: vk_to_name(cfg.dpad.middle_click),
+            wheel_up: binding_to_name(cfg.dpad.wheel_up),
+            wheel_down: binding_to_name(cfg.dpad.wheel_down),
+            middle_click: binding_to_name(cfg.dpad.middle_click),
             t_on: cfg.actuation.t_on,
             t_off: cfg.actuation.t_off,
             per_key_t_on: cfg.actuation.per_key.iter().map(|p| p.map(|(on, _)| on)).collect(),
@@ -144,11 +144,18 @@ impl ConfigPayload {
             ("dpad.up", &self.dpad_up),
             ("dpad.right", &self.dpad_right),
             ("dpad.down", &self.dpad_down),
+        ] {
+            check(label.into(), name)?;
+        }
+        // The wheel, like the analog keys, may be a combination ("LCTRL+UP").
+        for (label, name) in [
             ("wheel.up", &self.wheel_up),
             ("wheel.down", &self.wheel_down),
             ("middle_click.key", &self.middle_click),
         ] {
-            check(label.into(), name)?;
+            if binding_from_name(name).is_none() {
+                return Err(format!("{label}: \"{name}\" は認識できないキー名・組み合わせです"));
+            }
         }
         if self.t_off >= self.t_on {
             return Err(format!(
@@ -324,10 +331,26 @@ mod tests {
         let err = payload.validate().unwrap_err();
         assert!(err.contains("keys.layer1.key03"));
 
-        // Combinations are for the analog keys only.
+        // Combinations are for the analog keys and the wheel only.
         payload.keys_layer1[2] = "C".to_string();
         payload.dpad_left = "LCTRL+C".to_string();
         assert!(payload.validate().is_err());
+    }
+
+    #[test]
+    fn wheel_accepts_modifier_combinations() {
+        let cfg = DriverConfig::defaults();
+        let mut payload = ConfigPayload::from_driver_config(&cfg);
+        payload.wheel_up = "LCTRL+UP".to_string();
+        payload.wheel_down = "LCTRL+DOWN".to_string();
+        payload.middle_click = "LSHIFT+LALT+MOUSE_MIDDLE".to_string();
+        assert!(payload.validate().is_ok());
+        let toml_text = payload.to_toml_string();
+        assert!(toml_text.contains("up = \"LCTRL+UP\""));
+        assert!(toml_text.contains("key = \"LSHIFT+LALT+MOUSE_MIDDLE\""));
+
+        payload.wheel_down = "LCTRL+".to_string();
+        assert!(payload.validate().unwrap_err().contains("wheel.down"));
     }
 
     #[test]

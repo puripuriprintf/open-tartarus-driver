@@ -39,8 +39,9 @@
 #
 # v1.1.0: an analog key may also send a modifier combination, joined with
 # "+": e.g. key05 = "LCTRL+C" or key06 = "LCTRL+LSHIFT+ESCAPE". Modifiers are
-# LCTRL RCTRL LSHIFT RSHIFT LALT RALT LWIN RWIN (each at most once). Only
-# the [keys.*] sections accept combinations, and a LAYER* name takes none.
+# LCTRL RCTRL LSHIFT RSHIFT LALT RALT LWIN RWIN (each at most once). The
+# [keys.*], [wheel] and [middle_click] sections accept combinations; a LAYER*
+# name takes none.
 
 [keys.default]
 key01 = "1"
@@ -129,6 +130,7 @@ right = "L"
 down = "S"
 
 # The scroll wheel taps this key once per notch rolled.
+# v1.1.0: these may be a modifier combination too, e.g. up = "LCTRL+UP".
 [wheel]
 up = "O"
 down = "P"

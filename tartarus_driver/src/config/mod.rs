@@ -75,9 +75,10 @@ pub struct DpadKeymap {
     pub up: VIRTUAL_KEY,
     pub right: VIRTUAL_KEY,
     pub down: VIRTUAL_KEY,
-    pub wheel_up: VIRTUAL_KEY,
-    pub wheel_down: VIRTUAL_KEY,
-    pub middle_click: VIRTUAL_KEY,
+    // v1.1.0: the wheel may send a modifier combination too ("LCTRL+UP").
+    pub wheel_up: KeyBinding,
+    pub wheel_down: KeyBinding,
+    pub middle_click: KeyBinding,
 }
 
 // Hysteresis thresholds (docs/DESIGN.md §6.1) on the raw 0-255 analog depth
@@ -146,9 +147,9 @@ impl DriverConfig {
                 up: crate::dpad::DPAD_ARROW_TEST_KEYMAP_UP,
                 right: crate::dpad::DPAD_ARROW_TEST_KEYMAP_RIGHT,
                 down: crate::dpad::DPAD_ARROW_TEST_KEYMAP_DOWN,
-                wheel_up: crate::dpad::WHEEL_UP_TEST_KEY,
-                wheel_down: crate::dpad::WHEEL_DOWN_TEST_KEY,
-                middle_click: crate::dpad::MIDDLE_CLICK_TEST_KEY,
+                wheel_up: KeyBinding::plain(crate::dpad::WHEEL_UP_TEST_KEY),
+                wheel_down: KeyBinding::plain(crate::dpad::WHEEL_DOWN_TEST_KEY),
+                middle_click: KeyBinding::plain(crate::dpad::MIDDLE_CLICK_TEST_KEY),
             },
             actuation: Actuation {
                 t_on: crate::T_ON,

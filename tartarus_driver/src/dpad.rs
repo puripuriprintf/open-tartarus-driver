@@ -11,7 +11,7 @@
 // built-in default keys and the list of remapped keys currently held, so
 // they can be released at shutdown.
 
-use crate::send_key;
+use crate::vkname::KeyBinding;
 use std::sync::Mutex;
 use windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY;
 
@@ -32,17 +32,26 @@ pub const MIDDLE_CLICK_TEST_KEY: VIRTUAL_KEY = VIRTUAL_KEY(0x4D); // middle clic
 // Remapped keys currently held down (D-pad arrows / middle-click), so
 // main.rs's run_driver can force-release them at shutdown exactly like the
 // analog keys.
-static DPAD_HELD_TEST_KEYS: Mutex<Vec<VIRTUAL_KEY>> = Mutex::new(Vec::new());
+static DPAD_HELD_TEST_KEYS: Mutex<Vec<KeyBinding>> = Mutex::new(Vec::new());
 
-pub(crate) fn dpad_send_test_key(vk: VIRTUAL_KEY, key_up: bool) {
-    send_key(vk, key_up);
+/// Presses or releases `b` — its modifiers too (v1.1.0: the wheel click may
+/// be a combination), shared with the analog keys so a modifier two keys
+/// hold together stays down until both let go.
+pub(crate) fn dpad_send_test_key(b: KeyBinding, key_up: bool) {
+    if key_up {
+        crate::release_binding(b);
+    } else {
+        crate::press_binding(b);
+    }
     let Ok(mut held) = DPAD_HELD_TEST_KEYS.lock() else {
         return;
     };
     if key_up {
-        held.retain(|k| *k != vk);
-    } else if !held.contains(&vk) {
-        held.push(vk);
+        if let Some(pos) = held.iter().position(|k| *k == b) {
+            held.remove(pos);
+        }
+    } else {
+        held.push(b);
     }
 }
 
@@ -50,11 +59,11 @@ pub(crate) fn dpad_send_test_key(vk: VIRTUAL_KEY, key_up: bool) {
 // logically held so we never leave a stuck key on the OS (mirrors the analog
 // force-release at the end of run_driver in main.rs).
 pub fn release_held_dpad_test_keys() {
-    let held: Vec<VIRTUAL_KEY> = match DPAD_HELD_TEST_KEYS.lock() {
+    let held: Vec<KeyBinding> = match DPAD_HELD_TEST_KEYS.lock() {
         Ok(mut h) => h.drain(..).collect(),
         Err(_) => return,
     };
-    for vk in held {
-        send_key(vk, true);
+    for b in held {
+        crate::release_binding(b);
     }
 }
