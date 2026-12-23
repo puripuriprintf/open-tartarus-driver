@@ -177,6 +177,10 @@ fn json_response(body: String, status: u16) -> Response<std::io::Cursor<Vec<u8>>
 
 static CALIBRATION_ACTIVE: AtomicBool = AtomicBool::new(false);
 static CALIBRATION_DEPTHS: Mutex<[u8; NUM_KEYS]> = Mutex::new([0u8; NUM_KEYS]);
+// The deepest value per key since the page last asked (reset by every GET
+// .../live), so the page's observed max can't miss a press shorter than its
+// polling interval.
+static CALIBRATION_PEAKS: Mutex<[u8; NUM_KEYS]> = Mutex::new([0u8; NUM_KEYS]);
 
 // Safety net in case the browser tab is closed without clicking "stop":
 // the thread gives up on its own after this long rather than polling HID
@@ -187,6 +191,7 @@ const CALIBRATION_MAX_DURATION: Duration = Duration::from_secs(10 * 60);
 struct CalibrationLive {
     active: bool,
     depths: Vec<u8>,
+    peaks: Vec<u8>,
 }
 
 // Body of POST /api/language — a lightweight sibling to /api/config so
@@ -253,6 +258,11 @@ fn run_calibration_thread() {
                 && let Ok(mut depths) = CALIBRATION_DEPTHS.lock()
             {
                 depths.copy_from_slice(&buf[1..1 + NUM_KEYS]);
+                if let Ok(mut peaks) = CALIBRATION_PEAKS.lock() {
+                    for (peak, &d) in peaks.iter_mut().zip(depths.iter()) {
+                        *peak = (*peak).max(d);
+                    }
+                }
             }
         }
         std::thread::sleep(Duration::from_micros(500));
@@ -331,9 +341,17 @@ fn handle_request(request: tiny_http::Request) {
             request.respond(json_response("{\"ok\":true}".to_string(), 200))
         }
         (Method::Get, "/api/calibration/live") => {
-            let depths = CALIBRATION_DEPTHS.lock().map(|d| d.to_vec()).unwrap_or_else(|_| vec![0; NUM_KEYS]);
-            let live = CalibrationLive { active: CALIBRATION_ACTIVE.load(Ordering::SeqCst), depths };
-            let json = serde_json::to_string(&live).unwrap_or_else(|_| "{\"active\":false,\"depths\":[]}".to_string());
+            let depths = CALIBRATION_DEPTHS.lock().map(|d| *d).unwrap_or([0; NUM_KEYS]);
+            // Hand out the peaks since the last poll and start over from the
+            // current depths.
+            let peaks = CALIBRATION_PEAKS.lock().map(|mut p| std::mem::replace(&mut *p, depths)).unwrap_or(depths);
+            let live = CalibrationLive {
+                active: CALIBRATION_ACTIVE.load(Ordering::SeqCst),
+                depths: depths.to_vec(),
+                peaks: peaks.to_vec(),
+            };
+            let json = serde_json::to_string(&live)
+                .unwrap_or_else(|_| "{\"active\":false,\"depths\":[],\"peaks\":[]}".to_string());
             request.respond(json_response(json, 200))
         }
         (Method::Get, "/api/version") => {

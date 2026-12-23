@@ -1590,8 +1590,19 @@ function setView(view) {
   }
 }
 
+// Truthy while the live view runs. Each poll starts ~16 ms after the
+// previous answer was drawn (about 60 updates/s; browsers slow timers down in
+// background tabs) — a fixed 150 ms interval made the bars visibly choppy.
+const CALIB_POLL_GAP_MS = 16;
 let calibrationTimer = null;
 const observedMax = new Array(20).fill(0);
+
+function calibrationTick() {
+  if (!calibrationTimer) return;
+  pollCalibration().finally(() => {
+    if (calibrationTimer) calibrationTimer = setTimeout(calibrationTick, CALIB_POLL_GAP_MS);
+  });
+}
 
 function updateCalibButtonText() {
   const btn = document.getElementById('calib-toggle-btn');
@@ -1602,7 +1613,7 @@ async function toggleCalibration() {
   const status = document.getElementById('calib-status');
 
   if (calibrationTimer) {
-    clearInterval(calibrationTimer);
+    clearTimeout(calibrationTimer);
     calibrationTimer = null;
     updateCalibButtonText();
     status.textContent = '';
@@ -1620,7 +1631,7 @@ async function toggleCalibration() {
     status.textContent = I18N[currentLang].statusNetworkErrorPrefix + e;
     return;
   }
-  calibrationTimer = setInterval(pollCalibration, 150);
+  calibrationTimer = setTimeout(calibrationTick, 0);
   updateCalibButtonText();
   status.textContent = I18N[currentLang].calibPromptPressKeys;
 }
@@ -1630,7 +1641,7 @@ async function pollCalibration() {
     const res = await fetch('/api/calibration/live');
     const data = await res.json();
     if (!data.active) {
-      clearInterval(calibrationTimer);
+      clearTimeout(calibrationTimer);
       calibrationTimer = null;
       updateCalibButtonText();
       document.getElementById('calib-status').textContent = I18N[currentLang].calibTimeoutMsg;
@@ -1638,7 +1649,10 @@ async function pollCalibration() {
     }
     for (let i = 0; i < 20 && i < data.depths.length; i++) {
       const depth = data.depths[i];
-      observedMax[i] = Math.max(observedMax[i], depth);
+      // peaks: the deepest value since the previous poll, so a quick press
+      // between two polls still counts towards the observed max.
+      const peak = data.peaks && i < data.peaks.length ? data.peaks[i] : depth;
+      observedMax[i] = Math.max(observedMax[i], depth, peak);
       document.getElementById('depth-num-' + i).textContent = depth;
       document.getElementById('depth-bar-' + i).style.width = (depth / 255 * 100) + '%';
       document.getElementById('depth-max-' + i).textContent = observedMax[i];
