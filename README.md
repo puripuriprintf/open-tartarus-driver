@@ -3,7 +3,7 @@
 **[English](#english)** | **[日本語](#japanese)**
 
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.1.0-informational.svg)
+![Version](https://img.shields.io/badge/version-2.0.0-informational.svg)
 ![Author](https://img.shields.io/badge/author-ultramonaka-lightgrey.svg)
 
 ---
@@ -19,7 +19,8 @@
 
 - **Full analog key support** — reads the raw 0-255 depth of all 20 keys directly over HID and converts it to keystrokes with hysteresis-based actuation (no chattering)
 - **Fully remappable, no recompiling** — every key, the D-pad, the wheel, and middle-click can be reassigned from a browser-based config page (`configui`), including a **live sensitivity calibration view**, **per-key actuation thresholds**, and **media/volume keys** as a separate picker category
-- **D-pad / wheel / middle-click remap** at the kernel level (via [Interception](https://github.com/oblitum/Interception)) — a real keyboard/mouse plugged in at the same time is never affected
+- **D-pad / thumb button / wheel / middle-click remap** through Windows' own WinUSB driver (one-time setup script, no third-party kernel driver) — a real keyboard/mouse plugged in at the same time is never affected
+- **Key auto-repeat** — held keys repeat at your Windows keyboard repeat delay/rate, like a real keyboard
 - **Layer switching**: any key — an analog key, the D-pad, the wheel or the "Hyper Response" thumb button — can switch layers (while held, toggle on each press, or cycle through all 3). The Hyper button does "Layer1 while held" by default and can also be assigned a normal key, with no side effects on a real keyboard's Alt+Tab
 - **LED lighting control** — static color, breathing, spectrum, wave, and reactive effects
 - **Runs in the background indefinitely**, optionally from a system tray icon (`tray` mode) with no console window
@@ -42,7 +43,7 @@ Media/volume keys as their own category in the key picker — here the wheel and
 
 - Windows 10/11
 - A Razer Tartarus Pro
-- The [Interception](https://github.com/oblitum/Interception) driver — optional, but required for D-pad/wheel/middle-click remapping and for Hyper Shift to avoid affecting a real keyboard's Alt key (see "Known limitation" below)
+- One-time WinUSB setup (`winusb\setup-winusb.bat`, needs administrator rights) — optional, but required for D-pad/thumb button/wheel/middle-click remapping (see "Extra setup step" below)
 - **Razer Synapse must be fully closed (task-killed) before running `tartarus_driver`, every time** — right-click its tray icon and quit, or end its GUI process (`RzSynapse`/`RazerCentral`-type process) via Task Manager; its background services can stay running, that's fine. If Synapse's GUI is still running at the same time, it independently injects its own key bindings for the exact same physical input, causing double input (see `USAGE.md`'s Troubleshooting section).
 
 ### Download
@@ -72,20 +73,17 @@ To change key assignments, run `cargo run --release -- configui` and open the UR
 - **[`research.md`](research.md)** — protocol reverse-engineering notes (analog keys, RGB lighting, the anti-cheat investigation) — not required reading to use the driver, but may interest fellow tinkerers
 - **`config.example.toml`** — documented schema/defaults for the key-remap config file (`config.toml`, gitignored — everyone's layout differs)
 
-### Known limitation / extra setup step
+### Extra setup step: WinUSB (D-pad, thumb button, wheel)
 
-**Fully suppressing the D-pad (arrow keys) turned out to be impossible with Windows user-mode APIs alone** (low-level hooks + Raw Input). `WH_KEYBOARD_LL` is structurally guaranteed by Windows to fire before the matching `WM_INPUT` (needed for device identification) — no amount of thread/timing tuning can change that. Razer Synapse itself uses a kernel driver (`RzFilter.sys`) for the same reason.
+The D-pad, the Hyper Response thumb button, the wheel and the wheel click don't come through the same interface as the analog keys: Windows treats them as a normal keyboard (arrow keys, Alt) and mouse. To remap them, since v2.0.0 the driver reads those two interfaces itself through **WinUSB, a driver that ships with Windows** — Windows then no longer sees them as a keyboard/mouse, so nothing has to be blocked and your real keyboard's Alt is never touched. (Before v2.0.0 this used the third-party kernel filter Interception, which kernel-level anti-cheat flags. Interception is no longer used; you can uninstall it.)
 
-To solve this, D-pad/wheel/middle-click remapping (and Hypershift's Alt detection) goes through the third-party kernel-mode driver [Interception](https://github.com/oblitum/Interception) (via the `interception` crate, which uses **Interception v1.0.1**). **Interception needs a separate, one-time setup — both a kernel driver install AND a DLL placement step**, since this project deliberately doesn't bundle Interception's own DLL (a licensing choice — see `interception`'s LGPL terms):
+1. Plug in the Tartarus Pro
+2. Run **`winusb\setup-winusb.bat`** (next to `tartarus_driver.exe`; Windows asks for administrator rights). It makes a one-off self-signed certificate, signs a small driver package that only points at Windows' own `winusb.sys`, trusts the certificate's public half on this PC, **deletes its private key** (so nothing else can ever be signed with it), and binds WinUSB to the Tartarus Pro's interfaces 0 and 2
+3. Restart `tartarus_driver`
 
-1. Download `Interception.zip` from [Releases](https://github.com/oblitum/Interception/releases/latest) (use **v1.0.1** to match what this project links against) and extract it
-2. From an **administrator** console, run `install-interception.exe /install` inside the extracted `command line installer` folder
-3. Reboot (required for the kernel driver install)
-4. Copy `library\x64\interception.dll` from the extracted zip into the **same folder as `tartarus_driver.exe`** (this step is easy to miss — without it, the kernel driver installs fine but `tartarus_driver` still can't load `interception.dll` and silently falls back)
+To undo it, run `winusb\remove-winusb.bat`: Windows puts its normal keyboard/mouse drivers back and the certificate is removed. Without the setup, `tartarus_driver` prints a warning and the D-pad, thumb button and wheel simply keep their normal Windows behavior (arrows, Alt, scrolling); everything else works normally.
 
-If any of this isn't done, `tartarus_driver` prints a warning and disables only the D-pad/wheel/middle-click remap; a real keyboard's Alt+Tab will be blocked while the driver runs. Everything else (analog keys, key remapping) keeps working normally either way (confirmed on real hardware, no crash).
-
-**Anti-cheat-protected games may ignore this driver's input, or refuse to launch at all.** This driver sends keystrokes via Windows' `SendInput` API — the same mechanism virtually every keyboard remapping/macro tool uses — which carries an OS-level "synthetic input" signal that some anti-cheat engines specifically detect and discard, independent of administrator privileges (this is a deliberate anti-cheat policy decision, not a Windows permission issue admin rights can override). Third-party kernel drivers like Interception have also been reported to trigger some anti-cheat engines' launch-block checks. **Confirmed on real hardware**: Valorant (Riot Vanguard) accepts this driver's input normally; Apex Legends (Easy Anti-Cheat) does not. There is no reliable way around this for an EAC-protected title — it's intentional anti-cheat design, and reports even of stripping the OS-level injected-input flag before it reaches the game were still blocked. Because anti-cheat systems generally can't distinguish a legitimate hardware remapper from a macro/cheat tool at this level (the underlying technique is identical either way), using this driver with anti-cheat-protected competitive games may also carry account-suspension risk — use your own judgment per title. Switching to a hardware/virtual-controller-based workaround instead is **not** a safe alternative either: besides technical detection risk, some publishers now ban this class of device by policy regardless of detection — e.g. Respawn's March 2026 Apex Legends policy update classifies input adapters like Cronus Zen/Titan Two as cheating outright, with permanent, non-appealable bans.
+**Anti-cheat-protected games may ignore this driver's input, or refuse to launch at all.** This driver sends keystrokes via Windows' `SendInput` API — the same mechanism virtually every keyboard remapping/macro tool uses — which carries an OS-level "synthetic input" signal that some anti-cheat engines specifically detect and discard, independent of administrator privileges (this is a deliberate anti-cheat policy decision, not a Windows permission issue admin rights can override). Third-party kernel drivers like Interception (used before v2.0.0) have also been reported to trigger some anti-cheat engines' launch-block checks. **Confirmed on real hardware**: Valorant (Riot Vanguard) accepts this driver's input normally; Apex Legends (Easy Anti-Cheat) does not. There is no reliable way around this for an EAC-protected title — it's intentional anti-cheat design, and reports even of stripping the OS-level injected-input flag before it reaches the game were still blocked. Because anti-cheat systems generally can't distinguish a legitimate hardware remapper from a macro/cheat tool at this level (the underlying technique is identical either way), using this driver with anti-cheat-protected competitive games may also carry account-suspension risk — use your own judgment per title. Switching to a hardware/virtual-controller-based workaround instead is **not** a safe alternative either: besides technical detection risk, some publishers now ban this class of device by policy regardless of detection — e.g. Respawn's March 2026 Apex Legends policy update classifies input adapters like Cronus Zen/Titan Two as cheating outright, with permanent, non-appealable bans.
 
 ### License
 
@@ -106,7 +104,8 @@ Licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**.
 
 - **アナログキー20個をフルサポート** — HID経由で各キーの押し込み深度(0-255)を直接読み取り、ヒステリシス判定でチャタリングなくキー入力に変換
 - **再コンパイル不要のフルリマップ** — 全キー、十字キー、ホイール、中クリックをブラウザの設定画面(`configui`)から再割り当て可能。**リアルタイム感度キャリブレーション**、**キー個別の感度設定**、**メディア/音量キー**(専用カテゴリから選択)にも対応
-- **十字キー・ホイール・中クリックのカーネルレベルリマップ**([Interception](https://github.com/oblitum/Interception)経由) — 同時に接続している実キーボード・実マウスには一切影響しない
+- **十字キー・親指ボタン・ホイール・中クリックのリマップ** — Windows 標準の WinUSB ドライバー経由(初回だけセットアップ用のスクリプトを実行。サードパーティのカーネルドライバーは不要)。同時に接続している実キーボード・実マウスには一切影響しない
+- **キーリピート** — 押したままのキーが、Windows のキーボード設定の「表示までの待ち時間」「表示の間隔」どおりに繰り返し入力される(普通のキーボードと同じ)
 - **レイヤー切り替え** — アナログキー・十字キー・ホイール・「Hyper Response」サムボタンのどれでもレイヤーを切り替えられる(押している間だけ、押すたびに切替、3レイヤーを順送り)。Hyper ボタンの既定は「押している間 Layer1」で、普通のキーも割り当てられる。実キーボードのAlt+Tabに副作用なし
 - **LEDライティング制御** — 単色・呼吸・スペクトラム・ウェーブ・リアクティブの各エフェクト
 - **無期限のバックグラウンド実行**、コンソール窓を出さないタスクトレイモード(`tray`)にも対応
@@ -129,7 +128,7 @@ Licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**.
 
 - Windows 10/11
 - Razer Tartarus Pro本体
-- [Interception](https://github.com/oblitum/Interception)ドライバ — 任意だが、十字キー/ホイール/中クリックのリマップと、ハイパーシフトが実キーボードのAltに影響しないようにするために必要(下記「既知の制約」参照)
+- WinUSB のセットアップ(初回のみ。`winusb\setup-winusb.bat`、管理者権限が必要) — 任意だが、十字キー/親指ボタン/ホイール/中クリックのリマップに必要(下記「追加のセットアップ」参照)
 - **`tartarus_driver`を起動する前に、毎回必ずRazer Synapseを完全に終了(タスクキル)しておくこと** — タスクトレイのアイコンを右クリックして終了するか、タスクマネージャーでGUIプロセス(`RzSynapse`/`RazerCentral`系)を終了する(バックグラウンドサービス自体は残っていて問題ない)。Synapseのアプリ本体が起動したままだと、同じ物理入力に対してSynapse自身も独自のキー割り当てを注入してしまい、二重入力になる(詳細は`USAGE.md`のトラブルシューティング参照)。
 
 ### ダウンロード
@@ -159,20 +158,17 @@ Synapseは不要。起動時に自動でアナログストリームの有効化�
 - **[`research.md`](research.md)** — プロトコルのリバースエンジニアリング記録(アナログキー・RGBライティング・アンチチート調査)。使うだけなら読む必要はないが、興味がある方向けに
 - **`config.example.toml`** — キー割り当てファイル(`config.toml`、gitignore対象)のスキーマとデフォルト値の例
 
-### 既知の制約 / セットアップ追加手順
+### 追加のセットアップ: WinUSB(十字キー・親指ボタン・ホイール)
 
-**十字キー(D-pad)の完全な抑止はWindowsのユーザーモードAPI(低レベルフック + Raw Input)だけでは不可能と判明した。** `WH_KEYBOARD_LL`(低レベルフック)は常に`WM_INPUT`(Raw Input、デバイス判別に必要)より先に呼ばれるという、Windows自体の構造的な順序保証があり、スレッド構成やタイミング調整では解決できない。Razer Synapse自身も同様の理由でカーネルドライバ(`RzFilter.sys`など)を使っている。
+十字キー・Hyper Response(親指ボタン)・ホイール・ホイールクリックは、アナログキーとは別のインターフェースから届き、Windows からは普通のキーボード(矢印キー・Alt)とマウスに見える。これらの割り当てを変えるため、v2.0.0 からはその2つのインターフェースを **Windows に最初から入っている WinUSB ドライバー**経由でドライバー自身が読む。Windows からはキーボード・マウスとして見えなくなるので、何かを止める必要がなく、実キーボードの Alt にも一切触れない。(v2.0.0 より前はサードパーティのカーネルフィルター Interception を使っていたが、カーネルレベルのアンチチートに検知されるため使うのをやめた。Interception はアンインストールしてよい。)
 
-この制約を解消するため、十字キー・ホイール・ホイールクリックのリマップ(およびHypershiftのAlt検知)はサードパーティのカーネルモードドライバ[Interception](https://github.com/oblitum/Interception)(`interception`クレート経由、**Interception v1.0.1**を使用)経由の実装に置き換え済み。**Interceptionは初回のみ、カーネルドライバのインストールに加えて、DLLの配置も必要**(このプロジェクトではライセンス上の理由からInterception本体のDLLを同梱しない方針のため — `interception`のLGPL条項を参照):
+1. Tartarus Pro を接続する
+2. **`winusb\setup-winusb.bat`**(`tartarus_driver.exe` と同じ場所)を実行する(管理者権限を求められる)。使い捨ての自己署名証明書を作り、Windows 標準の `winusb.sys` を指すだけの小さなドライバーパッケージに署名し、証明書の公開鍵だけをこの PC で信頼させたうえで **秘密鍵を削除**し(ほかの物に署名できないようにするため)、Tartarus Pro のインターフェース 0 と 2 に WinUSB を割り当てる
+3. `tartarus_driver` を起動し直す
 
-1. [Releases](https://github.com/oblitum/Interception/releases/latest)から`Interception.zip`(このプロジェクトがリンクしているバージョンと合わせて**v1.0.1**を推奨)をダウンロードして展開
-2. 管理者権限のコンソールで、展開した`command line installer`フォルダ内の`install-interception.exe /install`を実行
-3. PCを再起動(カーネルドライバのインストールに必須)
-4. 展開したzip内の`library\x64\interception.dll`を、**`tartarus_driver.exe`と同じフォルダ**にコピーする(見落としやすい手順。これをしないと、カーネルドライバは入っていても`tartarus_driver`が`interception.dll`を読み込めず、気づかないうちにフォールバック動作になる)
+元に戻すときは `winusb\remove-winusb.bat` を実行する(Windows の普通のキーボード・マウスのドライバーに戻り、証明書も削除される)。セットアップしていない場合、`tartarus_driver` は警告を出し、十字キー・親指ボタン・ホイールは Windows の普通の動き(矢印キー・Alt・スクロール)のままになる。それ以外は通常どおり動く。
 
-いずれかが未完了の場合、`tartarus_driver`は警告を表示してD-pad/ホイール/ホイールクリックのリマップだけを無効化し、実キーボードのAlt+Tabもドライバ動作中はブロックされる。それ以外(アナログキー・キーリマップ)はどちらの場合も正常に動作を続ける(クラッシュしない、実機で確認済み)。
-
-**アンチチート導入済みのゲームでは、本ドライバの入力が無視される、またはゲーム自体が起動しないことがある。** 本ドライバはWindowsの`SendInput` API(キーボードリマップ・マクロツールのほぼ全てが使う仕組み)でキー入力を送信しているが、これにはOSレベルで「合成された入力である」ことを示す情報が付随しており、一部のアンチチートエンジンはこれを検知して意図的に無視する — これは管理者権限では回避できない(Windowsの権限問題ではなく、アンチチート側の意図的な設計判断のため)。サードパーティのカーネルドライバ(Interception等)自体がアンチチートの起動ブロック判定のトリガーになったという報告もある。**実機で確認済み**: Valorant(Riot Vanguard)は本ドライバの入力を正常に受け付けるが、Apex Legends(Easy Anti-Cheat)は受け付けない。EAC保護下のタイトルに対する確実な回避策は無い(意図的なアンチチート設計であり、OSレベルの「注入フラグ」を剥がす試みですらブロックされ続けたという報告もある)。アンチチート側は「正規のハードウェアリマップツール」と「マクロ/チートツール」をこのレベルでは区別できないため(内部的に使う技術が同一のため)、アンチチート導入済みの競技性の高いゲームで本ドライバを使うことはアカウント停止のリスクも伴い得る — タイトルごとにご自身の判断で利用してください。ハードウェア変換アダプタや仮想コントローラー方式への切り替えも安全な代替策ではない — 検知リスクとは別に、一部のパブリッシャーは検知の有無にかかわらずポリシーとしてこの種のデバイスを禁止している。例えば2026年3月のRespawnのApex Legendsポリシー更新では、Cronus Zen/Titan Two等の入力アダプタを明確にチート行為として分類し、異議申し立て不可の恒久BAN対象としている。
+**アンチチート導入済みのゲームでは、本ドライバの入力が無視される、またはゲーム自体が起動しないことがある。** 本ドライバはWindowsの`SendInput` API(キーボードリマップ・マクロツールのほぼ全てが使う仕組み)でキー入力を送信しているが、これにはOSレベルで「合成された入力である」ことを示す情報が付随しており、一部のアンチチートエンジンはこれを検知して意図的に無視する — これは管理者権限では回避できない(Windowsの権限問題ではなく、アンチチート側の意図的な設計判断のため)。サードパーティのカーネルドライバ(v2.0.0 より前に使っていた Interception 等)自体がアンチチートの起動ブロック判定のトリガーになったという報告もある。**実機で確認済み**: Valorant(Riot Vanguard)は本ドライバの入力を正常に受け付けるが、Apex Legends(Easy Anti-Cheat)は受け付けない。EAC保護下のタイトルに対する確実な回避策は無い(意図的なアンチチート設計であり、OSレベルの「注入フラグ」を剥がす試みですらブロックされ続けたという報告もある)。アンチチート側は「正規のハードウェアリマップツール」と「マクロ/チートツール」をこのレベルでは区別できないため(内部的に使う技術が同一のため)、アンチチート導入済みの競技性の高いゲームで本ドライバを使うことはアカウント停止のリスクも伴い得る — タイトルごとにご自身の判断で利用してください。ハードウェア変換アダプタや仮想コントローラー方式への切り替えも安全な代替策ではない — 検知リスクとは別に、一部のパブリッシャーは検知の有無にかかわらずポリシーとしてこの種のデバイスを禁止している。例えば2026年3月のRespawnのApex Legendsポリシー更新では、Cronus Zen/Titan Two等の入力アダプタを明確にチート行為として分類し、異議申し立て不可の恒久BAN対象としている。
 
 ### ライセンス
 

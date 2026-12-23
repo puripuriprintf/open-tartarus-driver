@@ -4,7 +4,7 @@
 // Lets that logic — and config.toml's keymap/actuation settings — be
 // exercised and watched end-to-end from a terminal without the physical
 // Tartarus Pro plugged in at all. Purely additive: never touches HID,
-// Interception, or the Razer control device (no unlock command, no
+// WinUSB, or the Razer control device (no unlock command, no
 // lighting, no D-pad), so it can't need or interfere with any of that.
 //
 // Not a tick-based loop: real hardware resends every key's depth on every
@@ -143,7 +143,7 @@ fn run_command(
 pub fn run_emulator() {
     crate::set_cfg(config::load());
 
-    println!("tartarus_driver emulate mode — no HID device, no Interception, no hardware needed.");
+    println!("tartarus_driver emulate mode — no HID device, no WinUSB, no hardware needed.");
     print_help();
 
     let start = Instant::now();
@@ -266,7 +266,7 @@ mod tests {
         assert!(handle_command("hyper", &mut depths, &mut pressed_vk, start));
         assert_eq!(crate::hypershift::CURRENT_LAYER.load(Ordering::SeqCst), 0);
 
-        // v1.1.0: an analog key assigned a layer switch. key01 toggles
+        // v2.0.0: an analog key assigned a layer switch. key01 toggles
         // Layer1 (on both layers, so it can switch back).
         let mut cfg = crate::config::DriverConfig::defaults();
         let toggle = KeyBinding::plain(crate::vkname::VK_LAYER1_TOGGLE);

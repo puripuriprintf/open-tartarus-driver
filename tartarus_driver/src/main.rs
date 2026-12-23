@@ -10,8 +10,10 @@ mod dpad;
 mod emulate;
 mod hypershift;
 mod lighting;
+mod repeat;
 mod tray;
 mod vkname;
+mod winusb;
 use vkname::KeyBinding;
 use windows::Win32::Foundation::BOOL;
 use windows::Win32::System::Console::{FreeConsole, SetConsoleCtrlHandler};
@@ -177,7 +179,7 @@ macro_rules! eprintln {
 // rather than the earlier `OnceLock` specifically so `run_driver`'s loop can
 // hot-swap it when config.toml changes on disk (see its ~1s mtime-poll
 // block) without needing a reference threaded through every function —
-// the Interception thread and the main analog-read loop both just call
+// the WinUSB reader threads and the main analog-read loop both just call
 // `cfg()` fresh whenever they need it. Reads (`cfg()`) are a cheap
 // refcount-bump `Arc` clone; writes (reloads) happen at most ~once/sec, so
 // there's no meaningful lock contention either way.
@@ -206,7 +208,7 @@ const NUM_KEYS: usize = 20;
 
 // Phase v1.0.5 (Hyper Shift redesign): the analog keymap now holds up to 3
 // layers (index 0 = Default, 1 = Layer1, 2 = Layer2) instead of two fixed
-// fields. Since v1.1.0 any key assigned a LAYER* name switches between them
+// fields. Since v2.0.0 any key assigned a LAYER* name switches between them
 // (see hypershift::layer_key).
 pub const MAX_LAYERS: usize = 3;
 
@@ -348,7 +350,7 @@ fn explicit_scan_code(vk: VIRTUAL_KEY) -> Option<(u16, bool)> {
     }
 }
 
-// v1.1.0: mouse buttons/wheel assigned like keys (vkname::MOUSE_KEY_TABLE).
+// v2.0.0: mouse buttons/wheel assigned like keys (vkname::MOUSE_KEY_TABLE).
 // Returns the (flags, mouseData) to send, or None when nothing is sent (a
 // wheel notch fires on key-down only).
 fn mouse_input_for(action: vkname::MouseAction, key_up: bool) -> Option<(MOUSE_EVENT_FLAGS, u32)> {
@@ -399,6 +401,23 @@ fn send_key(vk: VIRTUAL_KEY, key_up: bool) {
         send_mouse(action, key_up);
         return;
     }
+    // v2.0.0: software auto-repeat (see repeat.rs) — SendInput keys never
+    // repeat on their own.
+    if key_up {
+        repeat::key_up(vk);
+    } else {
+        repeat::key_down(vk);
+    }
+    send_keyboard(vk, key_up);
+}
+
+/// One auto-repeat key-down (repeat.rs), like a real keyboard's typematic
+/// repeat: another key-down with no key-up in between.
+pub(crate) fn send_repeat(vk: VIRTUAL_KEY) {
+    send_keyboard(vk, false);
+}
+
+fn send_keyboard(vk: VIRTUAL_KEY, key_up: bool) {
     let key_up_flag = if key_up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) };
     let ki = match explicit_scan_code(vk) {
         // Scan-code-based send: wVk is ignored by SendInput once
@@ -435,7 +454,7 @@ fn send_key(vk: VIRTUAL_KEY, key_up: bool) {
     }
 }
 
-// v1.1.0: an analog key may hold modifiers around its key ("LCTRL+C"). Two
+// v2.0.0: an analog key may hold modifiers around its key ("LCTRL+C"). Two
 // keys can share a modifier (key05 = "LCTRL+C", key06 = "LCTRL+V"), so each
 // modifier is counted: it goes down when the first binding using it is
 // pressed and up only when the last one is released. A binding whose own
@@ -521,7 +540,7 @@ pub(crate) fn release_binding(b: KeyBinding) {
 // driver loop and `emulate` mode (see emulate.rs) so both exercise this edge
 // exactly the same way.
 //
-// v1.1.0: a key that is itself a layer switch (LAYER*) is left alone unless
+// v2.0.0: a key that is itself a layer switch (LAYER*) is left alone unless
 // `include_layer_keys`: releasing it here would re-press it on the next
 // report while it is still held — for a toggle key that is the very press
 // that just returned to Default, which would switch straight back. Its own
@@ -654,18 +673,36 @@ fn open_analog_devices(api: &HidApi) -> Vec<(i32, hidapi::HidDevice)> {
     devices
 }
 
-fn open_razer_control_device(api: &HidApi) -> Option<hidapi::HidDevice> {
-    let info = api
-        .device_list()
-        .find(|d| d.vendor_id() == VID && d.product_id() == PID && d.usage_page() == 0x0001 && d.usage() == 0x0002)?
-        .clone();
-    match info.open_device(api) {
-        Ok(d) => Some(d),
-        Err(e) => {
-            eprintln!("[razer] Interface 2 (Razer Control Device) open failed: {e}");
-            None
+// Interface 2's control channel (analog unlock, lighting). Normally an HID
+// feature report; when interface 2 is bound to WinUSB (winusb\setup-winusb.ps1)
+// the HID collection no longer exists and the same report goes out as a
+// WinUSB control transfer instead.
+pub(crate) enum ControlChannel {
+    Hid(hidapi::HidDevice),
+    WinUsb(&'static winusb::WinUsbDevice),
+}
+
+impl ControlChannel {
+    pub(crate) fn send_feature_report(&self, data: &[u8]) -> Result<(), String> {
+        match self {
+            ControlChannel::Hid(d) => d.send_feature_report(data).map_err(|e| e.to_string()),
+            ControlChannel::WinUsb(d) => d.send_feature_report(data),
         }
     }
+}
+
+fn open_razer_control_device(api: &HidApi) -> Option<ControlChannel> {
+    let info = api
+        .device_list()
+        .find(|d| d.vendor_id() == VID && d.product_id() == PID && d.usage_page() == 0x0001 && d.usage() == 0x0002)
+        .cloned();
+    if let Some(info) = info {
+        match info.open_device(api) {
+            Ok(d) => return Some(ControlChannel::Hid(d)),
+            Err(e) => eprintln!("[razer] Interface 2 (Razer Control Device) open failed: {e}"),
+        }
+    }
+    winusb::device().map(ControlChannel::WinUsb)
 }
 
 // Build an arbitrary razer_report (91 bytes incl. leading report-ID 0 byte).
@@ -711,15 +748,10 @@ fn main() {
     // Historical one-shot investigation subcommands (`razerheartbeat`,
     // `razermode`, `razerinit`/`razerburst`, `enumall`, and the earlier
     // `rawinputlog`) were removed 2026-07-20 once Phase 1-3 and the
-    // Interception-based D-pad/wheel/middle-click remap were all fully
-    // verified on real hardware and superseded them — their findings are
-    // preserved in `docs/research_internal.md` and this file's other doc comments
-    // (e.g. the device-mode-3 unlock sequence right below, and the
-    // Interception module doc comment above `run_interception_thread`).
-    // Interception's own per-event "[dpad] Interception device N hardware
-    // id: ... -> TARTARUS/other" log line gives the same device-
-    // classification observability during normal operation that
-    // `rawinputlog`/`enumall` used to provide standalone.
+    // D-pad/wheel/middle-click remap were all fully verified on real hardware
+    // and superseded them — their findings are preserved in
+    // `docs/research_internal.md` and this file's other doc comments (e.g.
+    // the device-mode-3 unlock sequence right below).
 
     // No argument (the normal day-to-day invocation) -> run indefinitely,
     // stopped only by Ctrl+C/console close (see console_ctrl_handler below).
@@ -775,8 +807,8 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
     let devices = open_analog_devices(&api);
 
     // Phase 4: load config.toml (or built-in placeholder defaults) once,
-    // before either the Hypershift hook thread or the Interception thread
-    // starts — both read it via cfg() fresh on every event, and v1.0.6's
+    // before the WinUSB reader threads start — they read it via cfg() fresh
+    // on every event, and v1.0.6's
     // hot-reload (below) is the only thing that ever calls set_cfg() again
     // after this. Loaded here (rather than after the unlock block below)
     // because the lighting command, if any is configured, is sent once at
@@ -821,17 +853,18 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
         );
     }
 
-    // D-pad / wheel / middle-click remap via the Interception kernel driver
-    // (see the module doc comment in dpad.rs for the full design, and
-    // README.md "既知の制約" for driver install steps). Phase 3 (docs/DESIGN.md
-    // §6②) Hypershift trigger detection now lives INSIDE this too (as of
-    // 2026-07-21 — see handle_interception_keyboard in dpad.rs): the old
-    // unconditional hook-based approach blocked Alt on every keyboard, not
-    // just the Tartarus's, breaking real Alt+Tab while the driver ran.
-    // dpad::run_interception_thread only falls back to
-    // hypershift::spawn_hypershift_hook_thread() itself, internally, if
-    // Interception isn't installed/running.
-    dpad::spawn_interception_thread();
+    // v2.0.0: D-pad / Hyper Response / wheel / wheel-click remapping goes
+    // through WinUSB only (see winusb.rs). The Interception kernel filter is
+    // no longer used: kernel-level anti-cheat flags it. Without WinUSB set
+    // up, those inputs simply stay as Windows' normal arrows / Alt / wheel,
+    // and nothing hooks or blocks the user's real keyboard.
+    if !winusb::spawn_input_threads() {
+        eprintln!(
+            "WARNING: WinUSB isn't set up for the keypad, so the D-pad, the Hyper Response button and \
+             the wheel keep their normal Windows behavior (no remapping) — {}.",
+            winusb::SETUP_HINT
+        );
+    }
 
     // NOTE: reading these HidDevice handles from a *different* thread than the
     // one that opened them silently returned zero reports in testing on

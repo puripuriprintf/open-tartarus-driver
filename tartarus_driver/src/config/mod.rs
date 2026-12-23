@@ -2,7 +2,7 @@
 // config.toml, falling back to the built-in placeholder keymaps (unchanged
 // from pre-Phase-4 behavior) whenever the file is absent, unparsable, or an
 // individual entry names an unrecognized key. This mirrors the project's
-// established fail-open philosophy for the D-pad/Interception subsystem: a
+// established fail-open philosophy for the D-pad/wheel subsystem: a
 // mistake in config.toml should never crash the driver or take down keys
 // that WERE configured correctly, only fall back to a safe default for the
 // specific entry that's wrong.
@@ -46,7 +46,7 @@ const DEFAULT_ANALOG: [VIRTUAL_KEY; NUM_KEYS] = crate::TEST_KEYMAP;
 const DEFAULT_LAYER1: [VIRTUAL_KEY; NUM_KEYS] = crate::LAYER1_TEST_KEYMAP;
 const DEFAULT_LAYER2: [VIRTUAL_KEY; NUM_KEYS] = crate::LAYER2_TEST_KEYMAP;
 
-// v1.1.0: analog keys hold a KeyBinding (modifiers + key); the built-in
+// v2.0.0: analog keys hold a KeyBinding (modifiers + key); the built-in
 // defaults above are used as-is, as plain keys with no modifiers.
 fn plain_layer(keys: [VIRTUAL_KEY; NUM_KEYS]) -> [KeyBinding; NUM_KEYS] {
     keys.map(KeyBinding::plain)
@@ -60,10 +60,10 @@ pub struct AnalogKeymap {
     pub layers: [[KeyBinding; NUM_KEYS]; MAX_LAYERS],
 }
 
-// What the physical "Hyper Response" thumb button sends. Since v1.1.0 it is
+// What the physical "Hyper Response" thumb button sends. Since v2.0.0 it is
 // assigned like any other key: a layer-switch key (the default,
 // LAYER1_HOLD, is the only behavior this project had before v1.0.5), a
-// normal key, a media key or a mouse action. The pre-v1.1.0 form
+// normal key, a media key or a mouse action. The pre-v2.0.0 form
 // (mode/switch_style/layer_count/modifier_key) is still read and converted
 // to the matching key — see load.rs's legacy_hypershift_key.
 pub struct HypershiftConfig {

@@ -1,8 +1,7 @@
 // System tray icon for the `tray` subcommand. Runs on its own thread with
-// its own hidden window and message loop — the same "auxiliary thread, own
-// message pump" pattern already used for the Hypershift hook thread
-// (spawn_hypershift_hook_thread), just with a real (invisible) window
-// instead of a message-only one, because Shell_NotifyIconW needs an HWND
+// its own hidden window and message loop (an auxiliary thread with its own
+// message pump), with a real (invisible) window rather than a message-only
+// one, because Shell_NotifyIconW needs an HWND
 // that can receive the taskbar callback message and TrackPopupMenu needs a
 // window to anchor the popup to.
 //

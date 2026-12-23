@@ -13,17 +13,17 @@
 # "LSHIFT", "RSHIFT", "LCTRL", "RCTRL", "LALT", "RALT", "HOME", "END",
 # "PAGEUP", "PAGEDOWN", "INSERT", "DELETE", "LWIN", "RWIN", and these media/volume keys (new
 # in v1.0.5): "MEDIA_PLAY_PAUSE", "MEDIA_STOP", "MEDIA_NEXT", "MEDIA_PREV",
-# "VOLUME_MUTE", "VOLUME_DOWN", "VOLUME_UP", and (new in v1.1.0) the mouse:
+# "VOLUME_MUTE", "VOLUME_DOWN", "VOLUME_UP", and (new in v2.0.0) the mouse:
 # "MOUSE_LEFT", "MOUSE_RIGHT", "MOUSE_MIDDLE", "MOUSE_BACK", "MOUSE_FORWARD",
 # "WHEEL_UP", "WHEEL_DOWN", "WHEEL_LEFT", "WHEEL_RIGHT" (one notch per press),
-# and (new in v1.1.0) layer switching, assignable to any key — the analog
+# and (new in v2.0.0) layer switching, assignable to any key — the analog
 # keys, the D-pad, the wheel, middle click and [hypershift] below:
 #   "LAYER1_HOLD" / "LAYER2_HOLD"     - that layer while held
 #   "LAYER1_TOGGLE" / "LAYER2_TOGGLE" - each press switches to that layer, or
 #                                       back to Default if already on it
 #   "LAYER_NEXT"                      - each press: Default -> Layer1 ->
 #                                       Layer2 -> Default ...
-# and (new in v1.1.0) "NONE": the key sends nothing (no modifiers either).
+# and (new in v2.0.0) "NONE": the key sends nothing (no modifiers either).
 # An unrecognized name (typo, wrong case handled automatically but an
 # unknown word is not) falls back to
 # the built-in default for that one entry and prints a warning to
@@ -37,7 +37,7 @@
 # (LAYER1_HOLD: Layer1 while held), so layer2 is stored but inert until some
 # key is given LAYER2_HOLD / LAYER2_TOGGLE / LAYER_NEXT.
 #
-# v1.1.0: an analog key may also send a modifier combination, joined with
+# v2.0.0: an analog key may also send a modifier combination, joined with
 # "+": e.g. key05 = "LCTRL+C" or key06 = "LCTRL+LSHIFT+ESCAPE". Modifiers are
 # LCTRL RCTRL LSHIFT RSHIFT LALT RALT LWIN RWIN (each at most once). Only
 # the [keys.*] sections accept combinations, and a LAYER* name takes none.
@@ -110,10 +110,10 @@ key18 = "PAGEUP"
 key19 = "PAGEDOWN"
 key20 = "INSERT"
 
-# What the physical "Hyper Response" thumb button sends (v1.1.0): any single
+# What the physical "Hyper Response" thumb button sends (v2.0.0): any single
 # key name from the vocabulary above, like the D-pad. The default,
 # "LAYER1_HOLD", is the original behavior (Layer1 while held). Before
-# v1.1.0 this section had mode/switch_style/layer_count/modifier_key; a
+# v2.0.0 this section had mode/switch_style/layer_count/modifier_key; a
 # config.toml that still has those is read as the matching key (momentary ->
 # LAYER1_HOLD, toggle with 2 layers -> LAYER1_TOGGLE, toggle with 3 layers ->
 # LAYER_NEXT, modifier_key mode -> that key), and saving from configui
