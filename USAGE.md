@@ -66,8 +66,9 @@ cargo run --release --bin tartarus_driver    # the tray one
 
 - Opens no console window, so it runs in the background.
 - Also starts configui's web server automatically (no need to launch `configui` separately).
-- Right-click the tray icon for a menu: "Open settings (configui)", a grayed-out "Version: vX.Y.Z" line, "Check for updates (GitHub)", and "Quit". "Open settings" opens the browser where you can edit and save key assignments (applied automatically within about a second, same as normal mode — no restart needed). "Check for updates" just opens the public repo's Releases page in your browser — there's no automatic update check (no background network calls by design). "Quit" performs the same safe shutdown as Ctrl+C (releasing any held key, etc.) before exiting.
+- Double-click the tray icon to open the settings (configui) right away. Right-click it for a menu: "Open settings (configui)", a grayed-out "Version: vX.Y.Z" line, "Check for updates (GitHub)", and "Quit". "Open settings" opens the browser where you can edit and save key assignments (applied automatically within about a second, same as normal mode — no restart needed). "Check for updates" just opens the public repo's Releases page in your browser — there's no automatic update check (no background network calls by design). "Quit" performs the same safe shutdown as Ctrl+C (releasing any held key, etc.) before exiting.
 - No console output — check `logs/run.log` instead.
+- To start it automatically when you sign in to Windows, tick "Start with Windows" at the right of the tab row of the settings page (configui). It takes effect right away (no need to Save) and adds `tartarus_driver.exe tray` from the folder the settings page runs from to your account's startup list (no admin rights needed). Untick it to stop. If you move the folder, untick and tick it again so the new location is used — the page tells you when a copy in another folder is registered. It also shows in Task Manager's Startup apps tab as `TartarusDriver`; turning it off there unticks the box too.
 
 #### Debug emulator (`emulate`), no hardware required
 
@@ -106,9 +107,9 @@ cargo run --release -- configui
 
 Open the URL shown in the console (`http://127.0.0.1:7878/`) in your browser. The page fits on one screen: the top bar has the language switch and the "Save" button (which saves every tab at once), and the row below it has three tabs — "Keys", "Sensitivity" and "Lighting". In a narrow window the editor moves below the picture and the page scrolls; the language switch and "Save" always stay visible. Longer explanations are behind the small "?" buttons. On the "Keys" tab, the "Key Layout" panel shows the 20 analog keys, the D-pad, the wheel, middle-click and the "Hyper" thumb button as a picture laid out roughly like the device, with Default/Layer1/Layer2 tabs above it (the D-pad, wheel and Hyper are shared by every layer). Click a key on the picture and set it in the editor on the right:
 
-- **Modifiers** (every key: the analog keys, the D-pad, the wheel's up / click / down and Hyper): tick Ctrl/Shift/Alt/Win (each with its own Left/Right) to send a combination such as Ctrl+C.
+- **Modifiers** (every key: the analog keys, the D-pad, the wheel's up / click / down and Hyper): tick Ctrl/Shift/Alt/Win to send a combination such as Ctrl+C (always the left-hand modifier key).
 - **Key**: a category dropdown ("Basic", "Media Control", "Mouse" or "Layer Switch") next to the key list. "Mouse" has the buttons (left/right/middle/back/forward) and the wheel (up/down/left/right — one notch per press). "Layer Switch" makes the key switch layers (see section 6); it takes no modifiers.
-- **Press to set**: click it, then press the key — with modifiers, if you want them — on your **regular keyboard**, or click / scroll the **mouse** (a Tartarus key would type its remapped key while the driver runs). Keys Windows takes first (Alt+Tab, Win-key combos, Ctrl+Alt+Del) can't be captured; pick those from the lists.
+- **Press to set**: click it, then press the key — or several keys at once, e.g. W+A+S+D or Ctrl+W+A — on your **regular keyboard** and let go of all of them, or click / scroll the **mouse**. The keys are sent in the order you pressed them; extra keys show as chips under the key list, each with a × to remove it (a Tartarus key would type its remapped key while the driver runs). While it waits, the driver holds on to the whole keyboard, so Alt+F4, Alt+Tab and Win-key combinations can be set too without acting on Windows (it lets go after 30 seconds at most, or as soon as the page stops asking). Win+L and Ctrl+Alt+Del still go to Windows; pick those from the lists.
 
 "Hyper" is set the same way (by default it is "Layer1 while held"). Click "Save" when done.
 
@@ -120,6 +121,17 @@ The page itself has a language switcher (top right, English/日本語). Switchin
 - `configui` is not the driver itself — it's only a config editor. It never reads HID data or sends keystrokes.
 - Saving overwrites `config.toml` wholesale. If `tartarus_driver` is already running, it picks up the change automatically within about a second — no restart needed.
 - It's easiest to close the config page (Ctrl+C) before running the normal driver (running both at once is harmless — `configui` just waits as a web server — but keeping them separate avoids confusion).
+
+#### Presets, and importing from Razer Synapse 4
+
+At the right of the tab row ("Keys" / "Sensitivity" / "Lighting") is a "Preset" pulldown with a "⋯" button (in a narrow window they move to their own row above the tabs). A preset is a whole set of settings — keys, sensitivity and lighting — and the pulldown switches between them; picking one applies it at once. "Save" saves the page into the preset in use. The "⋯" menu has:
+
+- **New preset…** — starts from the settings on screen and is applied right away.
+- **Rename…** / **Delete** — the last preset can't be deleted.
+- **Import…** — a profile exported from Razer Synapse 4 (`.synapse4`), or a preset file exported here (`.tartarus.json`). Every profile in a Synapse file becomes a preset and the first one is applied. From Synapse come the key assignments of the Standard layer (to Default) and the Hypershift layer (to Layer1), shortcuts with Ctrl/Shift/Alt/Win, mouse buttons, "Disable" (to No assignment), and the D-pad and wheel; lighting, sensitivity, Layer2 and the Hyper Response button keep your current settings. Anything that can't come across — macros, Caps Lock (key11's default in Synapse), Hypershift assignments of the D-pad / wheel, … — is listed after the import. The Synapse format isn't documented by Razer; this follows miko2756's fork and hasn't been checked against every Synapse version. Synapse 3 files aren't supported (export them again from Synapse 4).
+- **Export…** — saves the settings on screen as `<name>.tartarus.json` in your Downloads folder, to back up or share. (Exporting to Synapse's own format isn't supported.)
+
+Presets are kept as `presets\<name>.json` next to `config.toml` (`presets\active.txt` remembers which one is in use); the first time, one is made from your current `config.toml`. The driver itself still only reads `config.toml` — applying a preset writes it there. The display language isn't part of a preset.
 
 #### Editing `config.toml` directly
 
@@ -135,13 +147,13 @@ Copy `config.example.toml` to `config.toml` and edit the values. Valid key names
 - Layer switch (new in v1.1.0): `"LAYER1_HOLD"` `"LAYER2_HOLD"` `"LAYER1_TOGGLE"` `"LAYER2_TOGGLE"` `"LAYER_NEXT"` — see section 6
 - No assignment (new in v1.1.0): `"NONE"` — the key does nothing (cannot take modifiers)
 
-**Modifier combinations (every key, new in v1.1.0)**: join modifiers and a key with `+`, e.g. `key05 = "LCTRL+C"` or `key06 = "LCTRL+LSHIFT+ESCAPE"`, and in `[dpad]` / `[wheel]` / `[middle_click]` / `[hypershift]` e.g. `up = "LCTRL+UP"` (each wheel notch then sends Ctrl+↑) or `key = "LCTRL+F13"`. Modifiers are `LCTRL` `RCTRL` `LSHIFT` `RSHIFT` `LALT` `RALT` `LWIN` `RWIN`, each at most once. The modifiers go down first and come up last.
+**Modifier combinations (every key, new in v1.1.0)**: join modifiers and a key with `+`, e.g. `key05 = "LCTRL+C"` or `key06 = "LCTRL+LSHIFT+ESCAPE"`, and in `[dpad]` / `[wheel]` / `[middle_click]` / `[hypershift]` e.g. `up = "LCTRL+UP"` (each wheel notch then sends Ctrl+↑) or `key = "LCTRL+F13"`. Modifiers are `LCTRL` `RCTRL` `LSHIFT` `RSHIFT` `LALT` `RALT` `LWIN` `RWIN`, each at most once (configui always writes the left-hand ones). Several ordinary keys can be combined too, e.g. `"W+A+S+D"` or `"LCTRL+W+A"` (up to 6 besides modifiers, none twice): the modifiers go down first, then the keys in the order written, and they come up in reverse. A `LAYER*` name combines with nothing.
 
 An unrecognized key name falls back to the built-in default for that one key, with a warning in `logs/run.log` (the driver never crashes over this).
 
 ### 4. Adjusting sensitivity (actuation point)
 
-Use configui's "Sensitivity" panel, or `config.toml`'s `[actuation]` section, to change the depth at which a key registers as ON (`t_on`) and OFF (`t_off`) — raw 0-255 values, default `t_on=100`/`t_off=80`. `t_off` must be less than `t_on`; a combination that violates this falls back to the built-in defaults for both. This has no effect on responsiveness (it's just a threshold — the cost of the comparison itself doesn't change).
+Use configui's "Sensitivity" panel, or `config.toml`'s `[actuation]` section, to change the depth at which a key registers as pressed ("Actuation point" on the page, `t_on` in the file) and released ("Release point", `t_off`) — raw 0-255 values, default `t_on=100`/`t_off=80`. `t_off` must be less than `t_on`; a combination that violates this falls back to the built-in defaults for both. This has no effect on responsiveness (it's just a threshold — the cost of the comparison itself doesn't change).
 
 ### 5. Changing lighting (LED)
 
@@ -264,8 +276,9 @@ cargo run --release --bin tartarus_driver    # タスクトレイ版
 
 - コンソール窓を出さないので、バックグラウンドで動かせる。
 - 同時に`configui`のWebサーバーも自動で起動している(別途`configui`を起動する必要はない)。
-- タスクトレイのアイコンを右クリックすると「設定を開く (configui)」「バージョン: vX.Y.Z」(グレー表示、クリック不可)「アップデートを確認 (GitHub)」「終了」のメニューが出る。「設定を開く」でブラウザが開き、そのままキー割り当てを編集・保存できる(通常起動時と同様、約1秒以内に自動反映される。再起動不要)。「アップデートを確認」は公開リポジトリのReleasesページをブラウザで開くだけで、自動での更新チェックは行わない(バックグラウンドでの通信は一切しない設計)。「終了」を選ぶと、Ctrl+Cと同じ安全な終了処理(押しっぱなしキーの解放など)を行ってから終了する。
+- タスクトレイのアイコンをダブルクリックすると、すぐに設定(configui)が開く。右クリックすると「設定を開く (configui)」「バージョン: vX.Y.Z」(グレー表示、クリック不可)「アップデートを確認 (GitHub)」「終了」のメニューが出る。「設定を開く」でブラウザが開き、そのままキー割り当てを編集・保存できる(通常起動時と同様、約1秒以内に自動反映される。再起動不要)。「アップデートを確認」は公開リポジトリのReleasesページをブラウザで開くだけで、自動での更新チェックは行わない(バックグラウンドでの通信は一切しない設計)。「終了」を選ぶと、Ctrl+Cと同じ安全な終了処理(押しっぱなしキーの解放など)を行ってから終了する。
 - ログはコンソールに出ないため`logs/run.log`を確認する。
+- Windows にサインインしたときに自動で起動したいときは、設定画面(configui)のタブの並びの右にある「Windows 起動時に開始」にチェックを付ける。すぐに反映され(「保存」は要らない)、設定画面を動かしているフォルダーの`tartarus_driver.exe tray`が、このアカウントのスタートアップに登録される(管理者権限は要らない)。やめるときはチェックを外す。フォルダーを移動したときは、チェックを外して付け直すと新しい場所に変わる(別のフォルダーの exe が登録されているときは画面に案内が出る)。タスク マネージャーの「スタートアップ アプリ」にも`TartarusDriver`として出て、そこで無効にするとチェックも外れた表示になる。
 
 #### デバッグ用エミュレータ (`emulate`)、実機不要
 
@@ -304,9 +317,9 @@ cargo run --release -- configui
 
 コンソールに表示されるURL(`http://127.0.0.1:7878/`)をブラウザで開く。画面は一画面に収まる作りで、上の帯に言語の切り替えと「保存」ボタン(全タブの内容をまとめて保存)、その下の行に「キー割り当て」「感度」「ライティング」の3つのタブがある。ウィンドウを細くすると、設定欄は図の下に移り、ページ全体がスクロールする(言語の切り替えと「保存」は常に見える)。長い説明は小さな「?」を押したときだけ出る。「キー割り当て」タブの「キー配置」に、20個のアナログキー・十字キー・ホイール・中クリック・親指の「Hyper」ボタンが実機におおよそ似せた配置で並び、上のタブで通常/Layer1/Layer2を切り替える(十字キー・ホイール・Hyper はどのレイヤーでも共通)。図のキーをクリックすると、右の設定欄で変えられる:
 
-- **修飾キー**(すべてのキー。アナログキー・十字キー・ホイールの上/クリック/下・Hyper): Ctrl/Shift/Alt/Win にチェックを入れる(それぞれ左右を選べる)と、Ctrl+C のような組み合わせを送る。
+- **修飾キー**(すべてのキー。アナログキー・十字キー・ホイールの上/クリック/下・Hyper): Ctrl/Shift/Alt/Win にチェックを入れると、Ctrl+C のような組み合わせを送る(修飾キーは常に左側のキーを使う)。
 - **キー**: 「基本」「メディア操作」「マウス」「レイヤー切り替え」のカテゴリ選択の横にキーの一覧がある。「マウス」にはボタン(左・右・中・戻る・進む)とホイール(上・下・左・右。1回押すと1目盛り)がある。「レイヤー切り替え」を選ぶと、そのキーでレイヤーを切り替える(6. を参照)。修飾キーは付けられない。
-- **押して設定**: 押してから、**普通のキーボード**で割り当てたいキーを押すか、**マウス**をクリック/ホイール操作する(修飾キーと一緒でも可)。ドライバ動作中に Tartarus のキーを押すと置き換え後のキーが入るので注意。Alt+Tab、Win キーとの組み合わせ、Ctrl+Alt+Del など Windows が先に受け取るキーは押して設定できないので、一覧から選ぶ。
+- **押して設定**: 押してから、**普通のキーボード**で割り当てたいキーを押して離すか、**マウス**をクリック/ホイール操作する。複数のキーを同時に押すと(例: W+A+S+D、Ctrl+W+A)、すべて離した時点でまとめて割り当て、押した順に送る。2つ目以降のキーはキーの一覧の下に並び、× で外せる。ドライバ動作中に Tartarus のキーを押すと置き換え後のキーが入るので注意。待っている間はドライバーがキーボードの入力をすべて受け取るので、Alt+F4・Alt+Tab・Win キーとの組み合わせも、Windows に反応させずに設定できる(長くても30秒、またはページからの問い合わせが途切れたらすぐに受け付けを終える)。Win+L と Ctrl+Alt+Del は Windows が先に受け取るので、一覧から選ぶ。
 
 「Hyper」も同じように設定する(既定は「押している間 Layer1」)。終わったら「保存」を押す。
 
@@ -318,6 +331,17 @@ cargo run --release -- configui
 - `configui`はドライバ本体ではない。設定画面を出すだけで、HID読み取りやキー送信は一切行わない。
 - 保存すると`config.toml`を丸ごと書き換える。`tartarus_driver`が既に動いている場合、約1秒以内に自動で変更を反映する(再起動は不要)。
 - 設定画面は終了(Ctrl+C)してから、通常起動のドライバを動かす、という順番が分かりやすい(同時に動かしても害はないが、`configui`側は単にWebサーバーとして待機するだけ)。
+
+#### プリセットと、Razer Synapse 4 からの読み込み
+
+タブ(「キー割り当て」「キー感度」「ライティング」)の並びの右端に、「プリセット」の選択欄と「⋯」ボタンがある(ウィンドウが狭いときはタブの上の行に移る)。プリセットは、キー割り当て・キー感度・ライティングをまとめた一式の設定で、選択欄で切り替えるとすぐに反映される。「保存」は、今使っているプリセットに画面の内容を保存する。「⋯」のメニューでは次のことができる。
+
+- **新しいプリセット…** — 今の画面の設定をもとに作り、すぐに使い始める。
+- **名前を変える…** / **削除** — 最後の1つは削除できない。
+- **読み込む…** — Razer Synapse 4 で書き出したプロファイル(`.synapse4`)か、ここで書き出したプリセットのファイル(`.tartarus.json`)を読み込む。Synapse のファイルに入っているプロファイルはそれぞれプリセットになり、最初のものに切り替わる。Synapse から移せるのは、Standard レイヤー(→ 通常レイヤー)と Hypershift レイヤー(→ Layer1)のキーの割り当て、Ctrl/Shift/Alt/Win との組み合わせ、マウスのボタン、「無効」(→ 割り当てなし)、十字キーとホイール。ライティング・キー感度・Layer2・Hyper Response ボタンは今の設定のまま。移せないもの(マクロ、key11 の Synapse での既定の Caps Lock、十字キーやホイールの Hypershift の割り当てなど)は、読み込んだあとに一覧で知らせる。Synapse のファイルの形は Razer が公開していないため、miko2756 さんのフォークの読み込み方に合わせており、すべての Synapse の版で確かめたものではない。Synapse 3 のファイルには対応していない(Synapse 4 で書き出し直す)。
+- **書き出す…** — 今の画面の設定を`<名前>.tartarus.json`としてダウンロード フォルダーに保存する(控えや共有に)。Synapse の形式での書き出しには対応していない。
+
+プリセットは`config.toml`の隣の`presets\<名前>.json`に保存される(使っているものは`presets\active.txt`に記録)。初めて開いたときに、今の`config.toml`から1つ作られる。ドライバー本体が読むのは今までどおり`config.toml`だけで、プリセットを使うとその内容が`config.toml`に書き込まれる。画面の表示言語はプリセットに含まれない。
 
 #### `config.toml`を直接編集する
 
@@ -333,13 +357,13 @@ cargo run --release -- configui
 - レイヤー切り替え(v1.1.0で追加): `"LAYER1_HOLD"` `"LAYER2_HOLD"` `"LAYER1_TOGGLE"` `"LAYER2_TOGGLE"` `"LAYER_NEXT"` — 6. を参照
 - 割り当てなし(v1.1.0で追加): `"NONE"` — 押しても何も起きない(修飾キーは付けられない)
 
-**修飾キーとの組み合わせ(すべてのキー、v1.1.0で追加)**: 修飾キーとキーを`+`でつなぐ。例: `key05 = "LCTRL+C"`、`key06 = "LCTRL+LSHIFT+ESCAPE"`。`[dpad]`・`[wheel]`・`[middle_click]`・`[hypershift]` でも、例えば `up = "LCTRL+UP"`(ホイールなら1目盛り回すごとに Ctrl+↑ を送る)や `key = "LCTRL+F13"` と書ける。修飾キーは`LCTRL` `RCTRL` `LSHIFT` `RSHIFT` `LALT` `RALT` `LWIN` `RWIN`で、それぞれ1回まで。修飾キーを先に押し、最後に離す。
+**修飾キーとの組み合わせ(すべてのキー、v1.1.0で追加)**: 修飾キーとキーを`+`でつなぐ。例: `key05 = "LCTRL+C"`、`key06 = "LCTRL+LSHIFT+ESCAPE"`。`[dpad]`・`[wheel]`・`[middle_click]`・`[hypershift]` でも、例えば `up = "LCTRL+UP"`(ホイールなら1目盛り回すごとに Ctrl+↑ を送る)や `key = "LCTRL+F13"` と書ける。修飾キーは`LCTRL` `RCTRL` `LSHIFT` `RSHIFT` `LALT` `RALT` `LWIN` `RWIN`で、それぞれ1回まで(`configui` は常に左側のキーで書く)。普通のキー同士も組み合わせられる。例: `"W+A+S+D"`、`"LCTRL+W+A"`(修飾キー以外は6個まで、同じキーは1回まで)。修飾キーを先に押し、次に書いた順にキーを押し、離すときは逆の順。`LAYER*` はほかのキーと組み合わせられない。
 
 存在しないキー名を書いた場合、そのキーだけビルトインの既定値にフォールバックし、`logs/run.log`に警告が出る(ドライバが落ちることはない)。
 
 ### 4. 感度(アクチュエーションポイント)を変える
 
-`configui`の「感度」パネル、または`config.toml`の`[actuation]`セクションで、キーがONと判定される深さ(`t_on`)とOFFと判定される深さ(`t_off`)を変更できる(0-255の生値、既定は`t_on=100`/`t_off=80`)。`t_off`は`t_on`より小さい値にする必要があり、この制約に違反する組み合わせは両方ともビルトインの既定値にフォールバックする。反応速度には影響しない(この設定は「どのくらい押し込んだら反応するか」のしきい値であり、判定処理自体の負荷は変わらない)。
+`configui`の「感度」パネル、または`config.toml`の`[actuation]`セクションで、キーを押したと判定する深さ(画面では「押したと判定する深さ」、ファイルでは`t_on`)と離したと判定する深さ(「離したと判定する深さ」、`t_off`)を変更できる(0-255の生値、既定は`t_on=100`/`t_off=80`)。`t_off`は`t_on`より小さい値にする必要があり、この制約に違反する組み合わせは両方ともビルトインの既定値にフォールバックする。反応速度には影響しない(この設定は「どのくらい押し込んだら反応するか」のしきい値であり、判定処理自体の負荷は変わらない)。
 
 ### 5. ライティング(LED)を変える
 

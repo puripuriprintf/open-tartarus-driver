@@ -258,6 +258,47 @@ struct LanguagePayload {
     language: String,
 }
 
+#[derive(Deserialize)]
+struct AutostartPayload {
+    enabled: bool,
+}
+
+// v1.1.0: body of POST /api/presets/{get,save,delete,rename} (presets.rs).
+#[derive(Deserialize)]
+struct PresetRequest {
+    name: String,
+    #[serde(default)]
+    config: Option<ConfigPayload>,
+    #[serde(default)]
+    activate: bool,
+    // save: replace a preset of that name (Save) rather than refuse (New / Import).
+    #[serde(default)]
+    overwrite: bool,
+    #[serde(default)]
+    to: Option<String>,
+}
+
+fn preset_action(action: &str, req: PresetRequest) -> Result<serde_json::Value, String> {
+    use serde_json::json;
+    match action {
+        "get" => {
+            let config = crate::presets::get(&req.name)?;
+            Ok(json!({ "ok": true, "config": config }))
+        }
+        "save" => {
+            let config = req.config.ok_or("設定が送られていません")?;
+            let name = crate::presets::save(&req.name, config, req.activate, req.overwrite)?;
+            if req.activate {
+                println!("configui: プリセット「{name}」を保存して使い始めました。動作中の tartarus_driver は約1秒以内に反映します。");
+            }
+            Ok(json!({ "ok": true, "name": name }))
+        }
+        "delete" => crate::presets::delete(&req.name).map(|_| json!({ "ok": true })),
+        "rename" => crate::presets::rename(&req.name, req.to.as_deref().unwrap_or("")).map(|_| json!({ "ok": true })),
+        _ => Err("不明な操作です".into()),
+    }
+}
+
 // Uses main.rs's shared analog_device_infos() filter, but never calls
 // std::process::exit on failure — that's fine for the normal driver's
 // fail-fast CLI startup, but this runs inside the long-lived configui web
@@ -410,6 +451,65 @@ fn handle_request(request: tiny_http::Request) {
             let json = serde_json::to_string(&live)
                 .unwrap_or_else(|_| "{\"active\":false,\"depths\":[],\"peaks\":[]}".to_string());
             request.respond(json_response(json, 200))
+        }
+        // v1.1.0: "Press to set" through a keyboard hook (keycapture.rs).
+        (Method::Post, "/api/capture/start") => {
+            crate::keycapture::start();
+            request.respond(json_response("{\"ok\":true}".to_string(), 200))
+        }
+        (Method::Post, "/api/capture/stop") => {
+            crate::keycapture::stop();
+            request.respond(json_response("{\"ok\":true}".to_string(), 200))
+        }
+        (Method::Get, "/api/capture/state") => {
+            let json = serde_json::to_string(&crate::keycapture::poll())
+                .unwrap_or_else(|_| "{\"active\":false,\"down\":[],\"order\":[],\"unsupported\":null}".to_string());
+            request.respond(json_response(json, 200))
+        }
+        // v1.1.0: start at Windows sign-in (autostart.rs). Changed at once,
+        // not with Save: it lives in the registry, not in config.toml.
+        (Method::Get, "/api/autostart") => {
+            let json = serde_json::to_string(&crate::autostart::status())
+                .unwrap_or_else(|_| "{\"enabled\":false,\"elsewhere\":false}".to_string());
+            request.respond(json_response(json, 200))
+        }
+        (Method::Post, "/api/autostart") => {
+            let Ok((body, request)) = read_body_or_reject(request) else { return };
+            match serde_json::from_str::<AutostartPayload>(&body) {
+                Ok(p) => match crate::autostart::set(p.enabled) {
+                    Ok(status) => {
+                        println!("configui: Windows 起動時の自動開始を{}にしました", if status.enabled { "オン" } else { "オフ" });
+                        let json = serde_json::to_string(&status).unwrap_or_else(|_| "{}".to_string());
+                        request.respond(json_response(json, 200))
+                    }
+                    Err(e) => {
+                        eprintln!("configui: {e}");
+                        request.respond(json_response(format!("{{\"error\":{:?}}}", e), 500))
+                    }
+                },
+                Err(e) => respond_invalid_json(request, e),
+            }
+        }
+        (Method::Get, "/api/presets") => match crate::presets::list() {
+            Ok(list) => request.respond(json_response(serde_json::to_string(&list).unwrap_or_else(|_| "{}".into()), 200)),
+            Err(e) => {
+                eprintln!("configui: {e}");
+                request.respond(json_response(serde_json::json!({ "ok": false, "error": e }).to_string(), 500))
+            }
+        },
+        (Method::Post, path) if path.starts_with("/api/presets/") => {
+            let action = path["/api/presets/".len()..].to_string();
+            let Ok((body, request)) = read_body_or_reject(request) else { return };
+            match serde_json::from_str::<PresetRequest>(&body) {
+                Ok(req) => match preset_action(&action, req) {
+                    Ok(v) => request.respond(json_response(v.to_string(), 200)),
+                    Err(e) => {
+                        eprintln!("configui: プリセット: {e}");
+                        request.respond(json_response(serde_json::json!({ "ok": false, "error": e }).to_string(), 400))
+                    }
+                },
+                Err(e) => respond_invalid_json(request, e),
+            }
         }
         (Method::Get, "/api/version") => {
             request.respond(json_response(format!("{{\"version\":{:?}}}", crate::VERSION), 200))

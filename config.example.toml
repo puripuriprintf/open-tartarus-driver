@@ -39,9 +39,11 @@
 #
 # v1.1.0: any key may also send a modifier combination, joined with
 # "+": e.g. key05 = "LCTRL+C" or key06 = "LCTRL+LSHIFT+ESCAPE". Modifiers are
-# LCTRL RCTRL LSHIFT RSHIFT LALT RALT LWIN RWIN (each at most once). The
-# [keys.*], [dpad], [wheel], [middle_click] and [hypershift] sections all
-# accept combinations; a LAYER* name takes none.
+# LCTRL RCTRL LSHIFT RSHIFT LALT RALT LWIN RWIN (each at most once). Several
+# ordinary keys can be combined too: key07 = "W+A+S+D" or "LCTRL+W+A" (up
+# to 6 besides modifiers; pressed in the order written, released in
+# reverse). The [keys.*], [dpad], [wheel], [middle_click] and [hypershift]
+# sections all accept combinations; a LAYER* name combines with nothing.
 
 [keys.default]
 key01 = "1"

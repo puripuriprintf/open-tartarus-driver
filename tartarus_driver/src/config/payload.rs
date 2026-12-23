@@ -149,7 +149,7 @@ impl ConfigPayload {
         }
         if self.t_off >= self.t_on {
             return Err(format!(
-                "actuation.t_off ({}) は actuation.t_on ({}) より小さくする必要があります",
+                "感度: 「離したと判定する深さ」({}) は「押したと判定する深さ」({}) より小さくしてください",
                 self.t_off, self.t_on
             ));
         }
@@ -157,14 +157,14 @@ impl ConfigPayload {
             return Err(format!("per_key_t_on/per_key_t_off には{NUM_KEYS}件必要です"));
         }
         for i in 0..NUM_KEYS {
-            let label = format!("actuation.per_key.key{:02}", i + 1);
+            let label = format!("key{:02} の感度", i + 1);
             match (self.per_key_t_on[i], self.per_key_t_off[i]) {
                 (None, None) => {}
                 (Some(on), Some(off)) if off < on => {}
                 (Some(on), Some(off)) => {
-                    return Err(format!("{label}: t_off ({off}) は t_on ({on}) より小さくする必要があります"));
+                    return Err(format!("{label}: 「離したと判定する深さ」({off}) は「押したと判定する深さ」({on}) より小さくしてください"));
                 }
-                _ => return Err(format!("{label}: t_on と t_off は両方指定するか、両方とも空にしてください")),
+                _ => return Err(format!("{label}: 「押したと判定する深さ」と「離したと判定する深さ」は、両方入れるか両方とも空にしてください")),
             }
         }
         if self.lighting_effect != "none" {
@@ -396,7 +396,8 @@ mod tests {
         payload.t_on = 50;
         payload.t_off = 50;
         let err = payload.validate().unwrap_err();
-        assert!(err.contains("actuation"));
+        assert!(err.contains("感度"));
+        assert!(!err.contains("t_on") && !err.contains("t_off"));
 
         payload.t_off = 49;
         assert!(payload.validate().is_ok());

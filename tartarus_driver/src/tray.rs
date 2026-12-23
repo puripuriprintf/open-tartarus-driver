@@ -5,7 +5,10 @@
 // that can receive the taskbar callback message and TrackPopupMenu needs a
 // window to anchor the popup to.
 //
-// Menu: "設定を開く" opens the configui web page (assumed already running —
+// Double-clicking the icon opens the configui web page (v1.1.0); a right
+// click shows the menu. A single left click does nothing.
+//
+// Menu: "設定を開く" (the default item, in bold) opens the configui web page (assumed already running —
 // see run_tray_mode in main.rs, which starts it on its own thread before this
 // one) in the default browser; a disabled "バージョン: vX.Y.Z" line for at-a-
 // glance version info; "アップデートを確認" opens the public repo's Releases
@@ -28,9 +31,10 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyWindow,
     DispatchMessageW, GetCursorPos, GetMessageW, LoadIconW, PostQuitMessage, RegisterClassExW,
-    SetForegroundWindow, TrackPopupMenu, TranslateMessage, HICON, IDI_APPLICATION, MF_DISABLED,
-    MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, SW_SHOWNORMAL, TPM_LEFTALIGN, TPM_RIGHTBUTTON,
-    WM_APP, WM_COMMAND, WM_DESTROY, WM_LBUTTONUP, WM_RBUTTONUP, WNDCLASSEXW, WS_OVERLAPPED,
+    SetForegroundWindow, SetMenuDefaultItem, TrackPopupMenu, TranslateMessage, HICON,
+    IDI_APPLICATION, MF_DISABLED, MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, SW_SHOWNORMAL,
+    TPM_LEFTALIGN, TPM_RIGHTBUTTON, WM_APP, WM_COMMAND, WM_DESTROY, WM_LBUTTONDBLCLK,
+    WM_RBUTTONUP, WNDCLASSEXW, WS_OVERLAPPED,
 };
 
 const WM_TRAYICON: u32 = WM_APP + 1;
@@ -68,7 +72,7 @@ pub fn remove_icon() {
 // published. This project has no auto-update check of its own (no telemetry,
 // no background network calls by design); this menu item just saves the user
 // from having to remember the URL.
-const RELEASES_URL: &str = "https://github.com/ultramonaka/open-tartarus-driver/releases";
+const RELEASES_URL: &str = "https://github.com/puripuriprintf/open-tartarus-driver/releases";
 
 unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match msg {
@@ -76,7 +80,9 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             // Pre-NIM_SETVERSION(4) behavior (which we never opt into): lParam
             // is simply the mouse event code, not packed with anything else.
             let event = lparam.0 as u32;
-            if event == WM_LBUTTONUP || event == WM_RBUTTONUP {
+            if event == WM_LBUTTONDBLCLK {
+                open_settings_page();
+            } else if event == WM_RBUTTONUP {
                 show_context_menu(hwnd);
             }
             LRESULT(0)
@@ -131,6 +137,8 @@ fn show_context_menu(hwnd: HWND) {
             return;
         };
         let _ = AppendMenuW(menu, MF_STRING, IDM_OPEN_SETTINGS, w!("設定を開く (configui)"));
+        // In bold: what double-clicking the icon does.
+        let _ = SetMenuDefaultItem(menu, IDM_OPEN_SETTINGS as u32, 0);
         let version_label = to_wide(&format!("バージョン: v{}", crate::VERSION));
         let _ = AppendMenuW(
             menu,

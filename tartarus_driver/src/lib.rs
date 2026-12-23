@@ -4,12 +4,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
+mod autostart;
 mod config;
 mod configui;
 mod dpad;
 mod emulate;
 mod hypershift;
+mod keycapture;
 mod lighting;
+mod presets;
 mod repeat;
 mod tray;
 mod vkname;
@@ -488,7 +491,8 @@ impl ModifierHolds {
         b.mods | vkname::modifier_index(b.key).map_or(0, |i| 1 << i)
     }
 
-    /// Key events (vk, key_up) to send for pressing `b`: modifiers first.
+    /// Key events (vk, key_up) to send for pressing `b`: modifiers first,
+    /// then its keys in order ("W+A+S+D": W, A, S, D).
     pub(crate) fn press(&mut self, b: KeyBinding) -> Vec<(VIRTUAL_KEY, bool)> {
         let bits = Self::mod_bits(b);
         let mut events = Vec::new();
@@ -500,19 +504,20 @@ impl ModifierHolds {
                 self.counts[i] = self.counts[i].saturating_add(1);
             }
         }
-        if vkname::modifier_index(b.key).is_none() {
-            events.push((b.key, false));
+        for key in b.keys().filter(|k| vkname::modifier_index(*k).is_none()) {
+            events.push((key, false));
         }
         events
     }
 
-    /// Key events to send for releasing `b`: its key first, then modifiers
-    /// (in reverse order) that no other held binding still needs.
+    /// Key events to send for releasing `b`: its keys first (last pressed
+    /// first), then modifiers (in reverse order) that no other held binding
+    /// still needs.
     pub(crate) fn release(&mut self, b: KeyBinding) -> Vec<(VIRTUAL_KEY, bool)> {
         let bits = Self::mod_bits(b);
         let mut events = Vec::new();
-        if vkname::modifier_index(b.key).is_none() {
-            events.push((b.key, true));
+        for key in b.keys().rev().filter(|k| vkname::modifier_index(*k).is_none()) {
+            events.push((key, true));
         }
         for (i, (_, vk)) in vkname::MODIFIERS.iter().enumerate().rev() {
             if bits & (1 << i) != 0 && self.counts[i] > 0 {
@@ -1193,6 +1198,23 @@ mod tests {
         let b = binding_from_name("LCTRL+LSHIFT+C").unwrap();
         assert_eq!(h.press(b), vec![(vk("LCTRL"), false), (vk("LSHIFT"), false), (vk("C"), false)]);
         assert_eq!(h.release(b), vec![(vk("C"), true), (vk("LSHIFT"), true), (vk("LCTRL"), true)]);
+    }
+
+    #[test]
+    fn several_keys_press_in_order_and_release_in_reverse() {
+        let mut h = ModifierHolds::default();
+        let b = binding_from_name("LCTRL+W+A").unwrap();
+        assert_eq!(h.press(b), vec![(VK_LCONTROL, false), (vk("W"), false), (vk("A"), false)]);
+        assert_eq!(h.release(b), vec![(vk("A"), true), (vk("W"), true), (VK_LCONTROL, true)]);
+        let wasd = binding_from_name("W+A+S+D").unwrap();
+        assert_eq!(
+            h.press(wasd),
+            vec![(vk("W"), false), (vk("A"), false), (vk("S"), false), (vk("D"), false)]
+        );
+        assert_eq!(
+            h.release(wasd),
+            vec![(vk("D"), true), (vk("S"), true), (vk("A"), true), (vk("W"), true)]
+        );
     }
 
     #[test]

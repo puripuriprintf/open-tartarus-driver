@@ -264,54 +264,96 @@ pub fn modifier_index(vk: VIRTUAL_KEY) -> Option<usize> {
     MODIFIERS.iter().position(|(_, m)| *m == vk)
 }
 
-/// One analog key's assignment: zero or more modifiers held around one key.
-/// A plain key (the only form before v1.1.0) is just `mods == 0`.
+/// The most non-modifier keys one assignment may hold ("W+A+S+D" is 4).
+pub const MAX_BINDING_KEYS: usize = 6;
+
+/// One key's assignment: zero or more modifiers held around one or more
+/// keys. A plain key (the only form before v1.1.0) is just `mods == 0` with
+/// no extra keys. `key` is the first key; `extra[..n_extra]` are the others,
+/// in the order they are pressed ("W+A+S+D": key W, extra A S D).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct KeyBinding {
     pub mods: u8,
     pub key: VIRTUAL_KEY,
+    pub extra: [VIRTUAL_KEY; MAX_BINDING_KEYS - 1],
+    pub n_extra: u8,
 }
 
 impl KeyBinding {
     pub const fn plain(key: VIRTUAL_KEY) -> Self {
-        KeyBinding { mods: 0, key }
+        KeyBinding { mods: 0, key, extra: [VIRTUAL_KEY(0); MAX_BINDING_KEYS - 1], n_extra: 0 }
+    }
+
+    /// Every key of the binding (not its modifiers), in press order.
+    pub fn keys(&self) -> impl DoubleEndedIterator<Item = VIRTUAL_KEY> + '_ {
+        std::iter::once(self.key).chain(self.extra[..self.n_extra as usize].iter().copied())
     }
 }
 
-/// Parses "KEY" or "MOD+...+KEY" (case-insensitive, spaces around '+'
-/// allowed). Every part before the last must be one of MODIFIERS, each at
-/// most once, and none may repeat the final key. A layer-switch key and NONE
-/// take no modifiers. Returns None otherwise.
+fn modifier_bit(name: &str) -> Option<usize> {
+    let upper = name.to_ascii_uppercase();
+    MODIFIERS.iter().position(|(n, _)| *n == upper)
+}
+
+/// Parses "KEY", "MOD+...+KEY" or, since v1.1.0, several keys at once:
+/// "W+A+S+D", "LCTRL+W+A" (case-insensitive, spaces around '+' allowed).
+/// Parts that are one of MODIFIERS are the modifiers (each at most once) and
+/// the rest are the keys, pressed in the order written (at most
+/// MAX_BINDING_KEYS, none twice). When every part is a modifier, the last one
+/// is the key ("LCTRL+LSHIFT" = Shift held with Ctrl). A layer-switch key and
+/// NONE combine with nothing. Returns None otherwise.
 pub fn binding_from_name(name: &str) -> Option<KeyBinding> {
     let parts: Vec<&str> = name.split('+').map(str::trim).collect();
-    let (key_name, mod_names) = parts.split_last()?;
-    let key = vk_from_name(key_name)?;
-    if !mod_names.is_empty() && (layer_action(key).is_some() || key == VK_NONE) {
+    for p in &parts {
+        vk_from_name(p)?;
+    }
+    let all_mods = parts.iter().all(|p| modifier_bit(p).is_some());
+    let (mod_names, key_names): (Vec<&str>, Vec<&str>) = if all_mods {
+        let (last, rest) = parts.split_last()?;
+        (rest.to_vec(), vec![*last])
+    } else {
+        parts.iter().partition(|p| modifier_bit(p).is_some())
+    };
+    let keys: Vec<VIRTUAL_KEY> = key_names.iter().map(|n| vk_from_name(n)).collect::<Option<_>>()?;
+    if keys.is_empty() || keys.len() > MAX_BINDING_KEYS {
         return None;
+    }
+    if parts.len() > 1 && keys.iter().any(|&k| layer_action(k).is_some() || k == VK_NONE) {
+        return None;
+    }
+    for (i, k) in keys.iter().enumerate() {
+        if keys[..i].contains(k) {
+            return None;
+        }
     }
     let mut mods = 0u8;
     for m in mod_names {
-        let upper = m.to_ascii_uppercase();
-        let i = MODIFIERS.iter().position(|(n, _)| *n == upper)?;
-        if mods & (1 << i) != 0 || MODIFIERS[i].1 == key {
+        let i = modifier_bit(m)?;
+        if mods & (1 << i) != 0 || keys.contains(&MODIFIERS[i].1) {
             return None;
         }
         mods |= 1 << i;
     }
-    Some(KeyBinding { mods, key })
+    let mut b = KeyBinding::plain(keys[0]);
+    b.mods = mods;
+    for &k in &keys[1..] {
+        b.extra[b.n_extra as usize] = k;
+        b.n_extra += 1;
+    }
+    Some(b)
 }
 
-/// Inverse of binding_from_name: modifiers in MODIFIERS order, then the key.
+/// Inverse of binding_from_name: modifiers in MODIFIERS order, then the keys
+/// in press order.
 pub fn binding_to_name(b: KeyBinding) -> String {
-    let mut s = String::new();
-    for (i, (n, _)) in MODIFIERS.iter().enumerate() {
-        if b.mods & (1 << i) != 0 {
-            s.push_str(n);
-            s.push('+');
-        }
-    }
-    s.push_str(&vk_to_name(b.key));
-    s
+    let mut parts: Vec<String> = MODIFIERS
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| b.mods & (1 << i) != 0)
+        .map(|(_, (n, _))| n.to_string())
+        .collect();
+    parts.extend(b.keys().map(vk_to_name));
+    parts.join("+")
 }
 
 #[cfg(test)]
@@ -327,7 +369,30 @@ mod tests {
         // Order and case don't matter on input; output is canonical.
         assert_eq!(binding_to_name(binding_from_name("lshift + lctrl + c").unwrap()), "LCTRL+LSHIFT+C");
         assert_eq!(binding_from_name("C").unwrap(), KeyBinding::plain(vk_from_name("C").unwrap()));
-        for bad in ["", "LCTRL+", "+C", "LCTRL+LCTRL+C", "FOO+C", "A+C", "LCTRL+LCTRL", "LCTRL+NOPE"] {
+        for bad in ["", "LCTRL+", "+C", "LCTRL+LCTRL+C", "FOO+C", "LCTRL+LCTRL", "LCTRL+NOPE"] {
+            assert_eq!(binding_from_name(bad), None, "{bad:?} should be rejected");
+        }
+    }
+
+    #[test]
+    fn several_keys_combine_in_press_order() {
+        for name in ["W+A", "W+A+S+D", "LCTRL+W+A", "LCTRL+LSHIFT+A+B+C+D+E+F", "LSHIFT+MOUSE_LEFT+W"] {
+            let b = binding_from_name(name).unwrap_or_else(|| panic!("{name} should parse"));
+            assert_eq!(binding_to_name(b), name);
+        }
+        let b = binding_from_name("w + a + s + d").unwrap();
+        let keys: Vec<String> = b.keys().map(vk_to_name).collect();
+        assert_eq!(keys, ["W", "A", "S", "D"]);
+        assert_eq!(b.mods, 0);
+        // Modifiers may be written anywhere; they come first in the output.
+        assert_eq!(binding_to_name(binding_from_name("W+LCTRL+A").unwrap()), "LCTRL+W+A");
+        for bad in [
+            "W+W",                     // the same key twice
+            "A+B+C+D+E+F+G",           // more than MAX_BINDING_KEYS keys
+            "W+LAYER1_HOLD",           // a layer switch combines with nothing
+            "NONE+W",
+            "W+A+",                    // empty part
+        ] {
             assert_eq!(binding_from_name(bad), None, "{bad:?} should be rejected");
         }
     }
