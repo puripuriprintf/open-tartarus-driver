@@ -34,6 +34,15 @@ struct KeyOptions {
     media: Vec<String>,
     mouse: Vec<String>,
     layer: Vec<String>,
+    /// v1.1.0: `basic` split into the groups shown after "Keyboard" is
+    /// picked (letters, digits, symbols, ...), in display order.
+    keyboard: Vec<KeyboardGroup>,
+}
+
+#[derive(Serialize)]
+struct KeyboardGroup {
+    id: &'static str,
+    keys: Vec<String>,
 }
 
 // The real payload is at most a few hundred bytes (30ish short key names as
@@ -430,7 +439,16 @@ fn handle_request(request: tiny_http::Request) {
         ),
         (Method::Get, "/api/key-options") => {
             let g = key_names_grouped();
-            let json = serde_json::to_string(&KeyOptions { none: g.none, basic: g.basic, media: g.media, mouse: g.mouse, layer: g.layer })
+            let keyboard =
+                crate::vkname::keyboard_groups().into_iter().map(|(id, keys)| KeyboardGroup { id, keys }).collect();
+            let json = serde_json::to_string(&KeyOptions {
+                none: g.none,
+                basic: g.basic,
+                media: g.media,
+                mouse: g.mouse,
+                layer: g.layer,
+                keyboard,
+            })
                 .unwrap_or_else(|_| "{\"none\":[],\"basic\":[],\"media\":[],\"mouse\":[],\"layer\":[]}".to_string());
             request.respond(json_response(json, 200))
         }

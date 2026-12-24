@@ -481,10 +481,21 @@ fn send_keyboard(vk: VIRTUAL_KEY, key_up: bool) {
 // modifier is counted: it goes down when the first binding using it is
 // pressed and up only when the last one is released. A binding whose own
 // key is a modifier (plain "LCTRL") counts towards it the same way.
+//
+// A symbol ("@", "{", see vkname::SYMBOLS) is turned into the key that types
+// it on the current keyboard layout when pressed, plus the modifiers that
+// needs (Shift for "{"); they're counted like the binding's own modifiers,
+// and the same key is let go on release even if the layout changed meanwhile.
 #[derive(Default)]
 pub(crate) struct ModifierHolds {
     counts: [u8; vkname::MODIFIERS.len()],
+    /// Symbols held now: (symbol, the key sent for it, modifier bits it added).
+    symbols: Vec<(VIRTUAL_KEY, VIRTUAL_KEY, u8)>,
 }
+
+/// What a symbol resolves to: the key that types it and the MODIFIERS bits
+/// it needs, or None if the layout can't type it.
+pub(crate) type SymbolResolver<'a> = &'a dyn Fn(char) -> Option<(VIRTUAL_KEY, u8)>;
 
 impl ModifierHolds {
     // Bits of MODIFIERS this binding holds, its own key included.
@@ -494,8 +505,27 @@ impl ModifierHolds {
 
     /// Key events (vk, key_up) to send for pressing `b`: modifiers first,
     /// then its keys in order ("W+A+S+D": W, A, S, D).
+    #[cfg(test)]
     pub(crate) fn press(&mut self, b: KeyBinding) -> Vec<(VIRTUAL_KEY, bool)> {
-        let bits = Self::mod_bits(b);
+        self.press_with(b, &|_| None)
+    }
+
+    pub(crate) fn press_with(&mut self, b: KeyBinding, resolve: SymbolResolver) -> Vec<(VIRTUAL_KEY, bool)> {
+        let mut bits = Self::mod_bits(b);
+        let mut keys = Vec::new();
+        for key in b.keys().filter(|k| vkname::modifier_index(*k).is_none()) {
+            match vkname::symbol_char(key) {
+                Some(c) => match resolve(c) {
+                    Some((real, need)) => {
+                        bits |= need;
+                        self.symbols.push((key, real, need));
+                        keys.push(real);
+                    }
+                    None => eprintln!("[keys] \"{c}\" can't be typed with the current keyboard layout"),
+                },
+                None => keys.push(key),
+            }
+        }
         let mut events = Vec::new();
         for (i, (_, vk)) in vkname::MODIFIERS.iter().enumerate() {
             if bits & (1 << i) != 0 {
@@ -505,9 +535,7 @@ impl ModifierHolds {
                 self.counts[i] = self.counts[i].saturating_add(1);
             }
         }
-        for key in b.keys().filter(|k| vkname::modifier_index(*k).is_none()) {
-            events.push((key, false));
-        }
+        events.extend(keys.into_iter().map(|k| (k, false)));
         events
     }
 
@@ -515,10 +543,19 @@ impl ModifierHolds {
     /// first), then modifiers (in reverse order) that no other held binding
     /// still needs.
     pub(crate) fn release(&mut self, b: KeyBinding) -> Vec<(VIRTUAL_KEY, bool)> {
-        let bits = Self::mod_bits(b);
+        let mut bits = Self::mod_bits(b);
         let mut events = Vec::new();
         for key in b.keys().rev().filter(|k| vkname::modifier_index(*k).is_none()) {
-            events.push((key, true));
+            if vkname::symbol_char(key).is_some() {
+                // Not held if the layout couldn't type it.
+                if let Some(pos) = self.symbols.iter().rposition(|s| s.0 == key) {
+                    let (_, real, need) = self.symbols.remove(pos);
+                    bits |= need;
+                    events.push((real, true));
+                }
+            } else {
+                events.push((key, true));
+            }
         }
         for (i, (_, vk)) in vkname::MODIFIERS.iter().enumerate().rev() {
             if bits & (1 << i) != 0 && self.counts[i] > 0 {
@@ -532,10 +569,47 @@ impl ModifierHolds {
     }
 }
 
-static MODIFIER_HOLDS: Mutex<ModifierHolds> = Mutex::new(ModifierHolds { counts: [0; vkname::MODIFIERS.len()] });
+static MODIFIER_HOLDS: Mutex<ModifierHolds> =
+    Mutex::new(ModifierHolds { counts: [0; vkname::MODIFIERS.len()], symbols: Vec::new() });
+
+/// The key that types `c` on the keyboard layout of the window in front
+/// (the one that gets the input), and the modifiers it needs.
+fn resolve_symbol(c: char) -> Option<(VIRTUAL_KEY, u8)> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, VkKeyScanExW};
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    let scan = unsafe {
+        let thread = GetWindowThreadProcessId(GetForegroundWindow(), None);
+        VkKeyScanExW(c as u16, GetKeyboardLayout(thread))
+    };
+    symbol_from_scan(scan)
+}
+
+/// VkKeyScanExW's answer -> (key, MODIFIERS bits): its high byte is 1 Shift,
+/// 2 Ctrl, 4 Alt (sent as the left-hand keys); -1 means no key types it.
+fn symbol_from_scan(scan: i16) -> Option<(VIRTUAL_KEY, u8)> {
+    if scan == -1 {
+        return None;
+    }
+    let (vk, state) = ((scan as u16) & 0xFF, ((scan as u16) >> 8) & 0xFF);
+    if state & !0x07 != 0 {
+        return None; // needs a Japanese-input or other layout-specific state
+    }
+    let bit = |name: &str| vkname::MODIFIERS.iter().position(|(n, _)| *n == name).map_or(0, |i| 1u8 << i);
+    let mut bits = 0;
+    if state & 1 != 0 {
+        bits |= bit("LSHIFT");
+    }
+    if state & 2 != 0 {
+        bits |= bit("LCTRL");
+    }
+    if state & 4 != 0 {
+        bits |= bit("LALT");
+    }
+    Some((VIRTUAL_KEY(vk), bits))
+}
 
 pub(crate) fn press_binding(b: KeyBinding) {
-    let events = MODIFIER_HOLDS.lock().map(|mut h| h.press(b)).unwrap_or_else(|_| vec![(b.key, false)]);
+    let events = MODIFIER_HOLDS.lock().map(|mut h| h.press_with(b, &resolve_symbol)).unwrap_or_else(|_| vec![(b.key, false)]);
     for (vk, up) in events {
         send_key(vk, up);
     }
@@ -1277,5 +1351,55 @@ mod tests {
         let a = KeyBinding::plain(vk("A"));
         assert_eq!(h.press(a), vec![(vk("A"), false)]);
         assert_eq!(h.release(a), vec![(vk("A"), true)]);
+    }
+
+    #[test]
+    fn symbols_bring_the_modifiers_their_layout_needs() {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{VK_LSHIFT, VK_OEM_3, VK_OEM_4};
+        // A US-like layout: "{" is Shift+[ (VK_OEM_4), "@" is Shift+2;
+        // a JIS-like one types "@" with its own key (VK_OEM_3).
+        let us = |c: char| match c {
+            '{' => Some((VK_OEM_4, 1 << 2)),
+            '@' => Some((vk("2"), 1 << 2)),
+            _ => None,
+        };
+        let jis = |c: char| (c == '@').then_some((VK_OEM_3, 0));
+        let b = |n: &str| vkname::binding_from_name(n).unwrap();
+
+        let mut h = ModifierHolds::default();
+        assert_eq!(h.press_with(b("{"), &us), vec![(VK_LSHIFT, false), (VK_OEM_4, false)]);
+        assert_eq!(h.release(b("{")), vec![(VK_OEM_4, true), (VK_LSHIFT, true)]);
+        assert_eq!(h.press_with(b("LCTRL+@"), &us), vec![(VK_LCONTROL, false), (VK_LSHIFT, false), (vk("2"), false)]);
+        assert_eq!(h.release(b("LCTRL+@")), vec![(vk("2"), true), (VK_LSHIFT, true), (VK_LCONTROL, true)]);
+        assert_eq!(h.press_with(b("@"), &jis), vec![(VK_OEM_3, false)]);
+        assert_eq!(h.release(b("@")), vec![(VK_OEM_3, true)]);
+
+        // Shift held by another key stays down after the symbol is let go.
+        assert_eq!(h.press_with(b("LSHIFT+A"), &us), vec![(VK_LSHIFT, false), (vk("A"), false)]);
+        assert_eq!(h.press_with(b("{"), &us), vec![(VK_OEM_4, false)]);
+        assert_eq!(h.release(b("{")), vec![(VK_OEM_4, true)]);
+        assert_eq!(h.release(b("LSHIFT+A")), vec![(vk("A"), true), (VK_LSHIFT, true)]);
+
+        // A symbol the layout can't type sends nothing, and nothing on release.
+        assert_eq!(h.press_with(b("~"), &jis), vec![]);
+        assert_eq!(h.release(b("~")), vec![]);
+    }
+
+    /// This PC's layout (read-only): `cargo test -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn print_how_symbols_are_typed_here() {
+        for c in vkname::SYMBOLS.chars() {
+            std::println!("{c:?} -> {:?}", resolve_symbol(c).map(|(k, m)| (format!("{:#04X}", k.0), m)));
+        }
+    }
+
+    #[test]
+    fn vk_key_scan_answers_are_read() {
+        assert_eq!(symbol_from_scan(-1), None);
+        assert_eq!(symbol_from_scan(0x0132), Some((vk("2"), 1 << 2))); // Shift + '2'
+        assert_eq!(symbol_from_scan(0x00C0), Some((VIRTUAL_KEY(0xC0), 0)));
+        assert_eq!(symbol_from_scan(0x0631), Some((vk("1"), (1 << 0) | (1 << 4)))); // Ctrl+Alt (AltGr)
+        assert_eq!(symbol_from_scan(0x0831), None);
     }
 }

@@ -52,21 +52,58 @@ pub struct CaptureState {
     /// A key that has no name in this driver's vocabulary, pressed since the
     /// last poll ("0x1C" for 変換, ...).
     pub unsupported: Option<String>,
+    /// v1.1.0: keys recorded as the symbol they type ("@", "{"), by key
+    /// code, so their release finds the same name.
+    #[serde(skip)]
+    symbol_keys: Vec<(u16, String)>,
 }
+
+/// The symbol a key types on the current layout, with Shift held or not.
+type SymbolOf<'a> = &'a dyn Fn(u16, bool) -> Option<char>;
 
 impl CaptureState {
     const fn new() -> Self {
-        CaptureState { active: false, down: Vec::new(), order: Vec::new(), unsupported: None }
+        CaptureState { active: false, down: Vec::new(), order: Vec::new(), unsupported: None, symbol_keys: Vec::new() }
     }
 
     /// One real key press (`down`) or release, by virtual-key code.
+    #[cfg(test)]
     fn apply(&mut self, vk: u16, down: bool) {
-        let name = crate::vkname::vk_to_name(VIRTUAL_KEY(vk));
+        self.apply_with(vk, down, &|_, _| None);
+    }
+
+    /// Like apply; a key with no name of its own (the symbol keys "@ `",
+    /// "[ {", ...) is recorded as the symbol it types. With Shift held that
+    /// is the shifted symbol ("{"), which already means Shift, so Shift is
+    /// then dropped from the combination.
+    fn apply_with(&mut self, vk: u16, down: bool, symbol_of: SymbolOf) {
+        let mut name = crate::vkname::vk_to_name(VIRTUAL_KEY(vk));
         if name.starts_with("0x") {
-            if down {
-                self.unsupported = Some(name);
+            let held = self.symbol_keys.iter().position(|(k, _)| *k == vk);
+            if !down {
+                if let Some(i) = held {
+                    let (_, symbol) = self.symbol_keys.remove(i);
+                    self.down.retain(|n| *n != symbol);
+                }
+                return;
             }
-            return;
+            if let Some(i) = held {
+                name = self.symbol_keys[i].1.clone(); // auto-repeat
+            } else {
+                let shift = self.down.iter().any(|n| n == "LSHIFT" || n == "RSHIFT");
+                let symbol = symbol_of(vk, shift)
+                    .map(|c| if c == '+' { "PLUS".to_string() } else { c.to_string() })
+                    .filter(|n| crate::vkname::vk_from_name(n).is_some());
+                let Some(symbol) = symbol else {
+                    self.unsupported = Some(name);
+                    return;
+                };
+                if shift {
+                    self.order.retain(|n| n != "LSHIFT" && n != "RSHIFT");
+                }
+                self.symbol_keys.push((vk, symbol.clone()));
+                name = symbol;
+            }
         }
         if down {
             if !self.down.contains(&name) {
@@ -133,12 +170,32 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
         if kb.flags.0 & LLKHF_INJECTED.0 == 0 {
             let down = wparam.0 as u32 == WM_KEYDOWN || wparam.0 as u32 == WM_SYSKEYDOWN;
             if let Ok(mut s) = STATE.lock() {
-                s.apply(kb.vkCode as u16, down);
+                s.apply_with(kb.vkCode as u16, down, &|vk, shift| typed_symbol(vk, kb.scanCode, shift));
             }
         }
         return LRESULT(1); // swallowed: Windows and every app never see it
     }
     unsafe { CallNextHookEx(HHOOK::default(), code, wparam, lparam) }
+}
+
+/// The character `vk` types on the layout of the window in front, with
+/// Shift held or not, without disturbing the keyboard's state (dead keys).
+fn typed_symbol(vk: u16, scan: u32, shift: bool) -> Option<char> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, ToUnicodeEx};
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    let mut state = [0u8; 256];
+    if shift {
+        state[0x10] = 0x80; // VK_SHIFT
+    }
+    let mut buf = [0u16; 4];
+    let n = unsafe {
+        let layout = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), None));
+        ToUnicodeEx(vk as u32, scan, &state, &mut buf, 0x4, layout)
+    };
+    if n != 1 {
+        return None;
+    }
+    char::from_u32(buf[0] as u32).filter(|c| crate::vkname::SYMBOLS.contains(*c))
 }
 
 fn run_hook_thread(generation: u32) {
@@ -180,7 +237,7 @@ fn run_hook_thread(generation: u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::UI::Input::KeyboardAndMouse::{VK_LCONTROL, VK_LWIN, VK_RCONTROL};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{VK_LCONTROL, VK_LSHIFT, VK_LWIN, VK_RCONTROL};
 
     #[test]
     fn records_held_keys_and_press_order() {
@@ -201,6 +258,42 @@ mod tests {
         s.apply(VK_RCONTROL.0, true);
         s.apply(VK_LWIN.0, true);
         assert_eq!(&s.order[3..], ["RCTRL", "LWIN"]);
+    }
+
+    #[test]
+    fn symbol_keys_are_recorded_as_their_symbol() {
+        // A JIS-like layout: the "@ `" key (0xC0) and the "[ {" key (0xDB).
+        let jis = |vk: u16, shift: bool| match (vk, shift) {
+            (0xC0, false) => Some('@'),
+            (0xC0, true) => Some('`'),
+            (0xDB, false) => Some('['),
+            (0xDB, true) => Some('{'),
+            _ => None,
+        };
+        let mut s = CaptureState::new();
+        s.apply_with(VK_LCONTROL.0, true, &jis);
+        s.apply_with(0xC0, true, &jis);
+        s.apply_with(0xC0, true, &jis); // auto-repeat
+        assert_eq!(s.down, ["LCTRL", "@"]);
+        s.apply_with(0xC0, false, &jis);
+        s.apply_with(VK_LCONTROL.0, false, &jis);
+        assert!(s.down.is_empty());
+        assert_eq!(s.order, ["LCTRL", "@"]);
+
+        // Shift+[ is "{": Shift isn't kept on top of it.
+        let mut s = CaptureState::new();
+        s.apply_with(VK_LSHIFT.0, true, &jis);
+        s.apply_with(0xDB, true, &jis);
+        assert_eq!(s.order, ["{"]);
+        s.apply_with(0xDB, false, &jis);
+        s.apply_with(VK_LSHIFT.0, false, &jis);
+        assert!(s.down.is_empty());
+
+        // A key that types no symbol is still reported.
+        let mut s = CaptureState::new();
+        s.apply_with(0xE2, true, &jis);
+        assert_eq!(s.unsupported.as_deref(), Some("0xE2"));
+        assert!(s.order.is_empty());
     }
 
     #[test]

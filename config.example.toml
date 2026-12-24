@@ -11,7 +11,13 @@
 # single letters "A".."Z", "F1".."F24", the arrow keys "LEFT"/"UP"/"RIGHT"/
 # "DOWN", these named keys: "SPACE", "ENTER", "TAB", "ESCAPE", "BACKSPACE",
 # "LSHIFT", "RSHIFT", "LCTRL", "RCTRL", "LALT", "RALT", "HOME", "END",
-# "PAGEUP", "PAGEDOWN", "INSERT", "DELETE", "LWIN", "RWIN", and these media/volume keys (new
+# "PAGEUP", "PAGEDOWN", "INSERT", "DELETE", "LWIN", "RWIN", (new in v1.1.0) symbols
+# written as themselves — "@", "[", "{", "-", "~", ... any of
+# ! " # $ % & ' ( ) * , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~ — and "PLUS" for
+# "+" (typed with the keyboard layout in use, Shift added when needed; write
+# '"' and '\' in single quotes), the numeric keypad (new in v1.1.0) "NUMPAD0".."NUMPAD9",
+# "NUMPAD_PLUS", "NUMPAD_MINUS", "NUMPAD_MULTIPLY", "NUMPAD_DIVIDE", "NUMPAD_DECIMAL",
+# and these media/volume keys (new
 # in v1.0.5): "MEDIA_PLAY_PAUSE", "MEDIA_STOP", "MEDIA_NEXT", "MEDIA_PREV",
 # "VOLUME_MUTE", "VOLUME_DOWN", "VOLUME_UP", and (new in v1.1.0) the mouse:
 # "MOUSE_LEFT", "MOUSE_RIGHT", "MOUSE_MIDDLE", "MOUSE_BACK", "MOUSE_FORWARD",

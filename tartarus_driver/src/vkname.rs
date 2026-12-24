@@ -8,6 +8,10 @@
 // than duplicated in the HTML, so the two can never drift apart).
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{
+    VK_ADD, VK_DECIMAL, VK_DIVIDE, VK_MULTIPLY, VK_NUMPAD0, VK_NUMPAD1, VK_NUMPAD2, VK_NUMPAD3, VK_NUMPAD4,
+    VK_NUMPAD5, VK_NUMPAD6, VK_NUMPAD7, VK_NUMPAD8, VK_NUMPAD9, VK_SUBTRACT,
+};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
     VIRTUAL_KEY, VK_BACK, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_F1, VK_HOME, VK_INSERT,
     VK_LBUTTON, VK_MBUTTON, VK_RBUTTON, VK_XBUTTON1, VK_XBUTTON2, VK_LCONTROL, VK_LEFT, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE,
     VK_MEDIA_PREV_TRACK, VK_MEDIA_STOP, VK_NEXT, VK_PRIOR, VK_RCONTROL, VK_RETURN, VK_RIGHT,
@@ -41,6 +45,26 @@ const KEY_TABLE: &[(&str, VIRTUAL_KEY)] = &[
     ("PAGEDOWN", VK_NEXT),
     ("INSERT", VK_INSERT),
     ("DELETE", VK_DELETE),
+];
+
+// v1.1.0: the numeric keypad, its own keys (a game can tell them from the
+// main row's digits and symbols).
+const NUMPAD_KEY_TABLE: &[(&str, VIRTUAL_KEY)] = &[
+    ("NUMPAD0", VK_NUMPAD0),
+    ("NUMPAD1", VK_NUMPAD1),
+    ("NUMPAD2", VK_NUMPAD2),
+    ("NUMPAD3", VK_NUMPAD3),
+    ("NUMPAD4", VK_NUMPAD4),
+    ("NUMPAD5", VK_NUMPAD5),
+    ("NUMPAD6", VK_NUMPAD6),
+    ("NUMPAD7", VK_NUMPAD7),
+    ("NUMPAD8", VK_NUMPAD8),
+    ("NUMPAD9", VK_NUMPAD9),
+    ("NUMPAD_PLUS", VK_ADD),
+    ("NUMPAD_MINUS", VK_SUBTRACT),
+    ("NUMPAD_MULTIPLY", VK_MULTIPLY),
+    ("NUMPAD_DIVIDE", VK_DIVIDE),
+    ("NUMPAD_DECIMAL", VK_DECIMAL),
 ];
 
 // v1.0.5: media/volume keys, kept in a separate table (not merged into
@@ -158,6 +182,41 @@ const NONE_KEY_TABLE: &[(&str, VIRTUAL_KEY)] = &[("NONE", VK_NONE)];
 
 const NUM_F_KEYS: u16 = 24;
 
+// v1.1.0: symbols typed with the keyboard ("@", "{", "~", ...), named by the
+// character itself ("+" is "PLUS", since "+" joins a combination). Which key
+// types a symbol, and whether Shift is needed, depends on the keyboard
+// layout ("@" is its own key on a Japanese keyboard, Shift+2 on a US one),
+// so a symbol is not a key code: it is kept as SYMBOL_BASE + its character
+// code — above 0xFF, where no real key code is — and resolved against the
+// foreground window's layout when pressed (lib.rs ModifierHolds).
+pub const SYMBOLS: &str = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+pub const SYMBOL_BASE: u16 = 0x100;
+
+/// The character of a symbol "key" (SYMBOL_BASE + character), if `vk` is one.
+pub fn symbol_char(vk: VIRTUAL_KEY) -> Option<char> {
+    let code = vk.0.checked_sub(SYMBOL_BASE)?;
+    let c = char::from_u32(code as u32)?;
+    SYMBOLS.contains(c).then_some(c)
+}
+
+fn symbol_name(c: char) -> String {
+    if c == '+' { "PLUS".to_string() } else { c.to_string() }
+}
+
+fn symbol_from_name(name: &str) -> Option<VIRTUAL_KEY> {
+    let c = if name == "PLUS" {
+        '+'
+    } else {
+        let mut chars = name.chars();
+        let c = chars.next()?;
+        if chars.next().is_some() || c == '+' || !SYMBOLS.contains(c) {
+            return None;
+        }
+        c
+    };
+    Some(VIRTUAL_KEY(SYMBOL_BASE + c as u16))
+}
+
 /// Parses a human-readable key name (case-insensitive) into a VIRTUAL_KEY.
 /// Accepts: single digits "0".."9", single letters "A".."Z", "F1".."F24",
 /// and the names in KEY_TABLE. Returns None for anything else.
@@ -178,8 +237,13 @@ pub fn vk_from_name(name: &str) -> Option<VIRTUAL_KEY> {
         }
     }
 
+    if let Some(vk) = symbol_from_name(&upper) {
+        return Some(vk);
+    }
+
     KEY_TABLE
         .iter()
+        .chain(NUMPAD_KEY_TABLE)
         .chain(MEDIA_KEY_TABLE)
         .chain(MOUSE_KEY_TABLE)
         .chain(LAYER_KEY_TABLE)
@@ -202,8 +266,12 @@ pub fn vk_to_name(vk: VIRTUAL_KEY) -> String {
     if (b'0' as u16..=b'9' as u16).contains(&code) || (b'A' as u16..=b'Z' as u16).contains(&code) {
         return (code as u8 as char).to_string();
     }
+    if let Some(c) = symbol_char(vk) {
+        return symbol_name(c);
+    }
     KEY_TABLE
         .iter()
+        .chain(NUMPAD_KEY_TABLE)
         .chain(MEDIA_KEY_TABLE)
         .chain(MOUSE_KEY_TABLE)
         .chain(LAYER_KEY_TABLE)
@@ -221,7 +289,25 @@ pub fn all_key_names() -> Vec<String> {
     names.extend(('A'..='Z').map(String::from));
     names.extend((1..=NUM_F_KEYS).map(|n| format!("F{n}")));
     names.extend(KEY_TABLE.iter().map(|(n, _)| n.to_string()));
+    names.extend(SYMBOLS.chars().map(symbol_name));
+    names.extend(NUMPAD_KEY_TABLE.iter().map(|(n, _)| n.to_string()));
     names
+}
+
+/// The keyboard keys (all_key_names) split the way configui's picker shows
+/// them once "Keyboard" is chosen: (group id, names), in display order.
+pub fn keyboard_groups() -> Vec<(&'static str, Vec<String>)> {
+    let table = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    vec![
+        ("letters", ('A'..='Z').map(String::from).collect()),
+        ("digits", ('0'..='9').map(String::from).collect()),
+        ("symbols", SYMBOLS.chars().map(symbol_name).collect()),
+        ("modifiers", MODIFIERS.iter().map(|(n, _)| n.to_string()).collect()),
+        ("function", (1..=NUM_F_KEYS).map(|n| format!("F{n}")).collect()),
+        ("numpad", NUMPAD_KEY_TABLE.iter().map(|(n, _)| n.to_string()).collect()),
+        ("navigation", table(&["LEFT", "UP", "RIGHT", "DOWN", "HOME", "END", "PAGEUP", "PAGEDOWN", "INSERT", "DELETE"])),
+        ("other", table(&["SPACE", "ENTER", "TAB", "ESCAPE", "BACKSPACE"])),
+    ]
 }
 
 /// Every name vk_from_name accepts, split into the categories configui.html's
@@ -403,6 +489,45 @@ mod tests {
         assert_eq!(b.mods, 0b101); // LCTRL (bit 0) + LSHIFT (bit 2)
         assert_eq!(modifier_index(VK_LMENU), Some(4));
         assert_eq!(modifier_index(VK_SPACE), None);
+    }
+
+    #[test]
+    fn symbols_round_trip() {
+        assert_eq!(SYMBOLS.chars().count(), 32);
+        for c in SYMBOLS.chars() {
+            let name = if c == '+' { "PLUS".to_string() } else { c.to_string() };
+            let vk = vk_from_name(&name).unwrap_or_else(|| panic!("{name} should parse"));
+            assert_eq!(symbol_char(vk), Some(c));
+            assert_eq!(vk_to_name(vk), name);
+        }
+        assert_eq!(vk_from_name("+"), None); // "PLUS" instead
+        assert_eq!(vk_from_name("plus"), vk_from_name("PLUS"));
+        assert_eq!(symbol_char(VIRTUAL_KEY(b'A' as u16)), None);
+        assert_eq!(symbol_char(VIRTUAL_KEY(SYMBOL_BASE + b'a' as u16)), None);
+        for name in ["LCTRL+@", "LSHIFT+[", "PLUS", "LCTRL+PLUS", "W+~", "\\", "\""] {
+            let b = binding_from_name(name).unwrap_or_else(|| panic!("{name} should parse"));
+            assert_eq!(binding_to_name(b), name);
+        }
+    }
+
+    #[test]
+    fn numpad_keys_round_trip_and_differ_from_the_main_row() {
+        for (name, vk) in NUMPAD_KEY_TABLE {
+            assert_eq!(vk_from_name(name), Some(*vk));
+            assert_eq!(vk_to_name(*vk), *name);
+        }
+        assert_ne!(vk_from_name("NUMPAD1"), vk_from_name("1"));
+        assert_ne!(vk_from_name("NUMPAD_PLUS"), vk_from_name("PLUS"));
+        assert_eq!(binding_to_name(binding_from_name("lctrl+numpad_plus").unwrap()), "LCTRL+NUMPAD_PLUS");
+    }
+
+    #[test]
+    fn keyboard_groups_cover_every_keyboard_key_once() {
+        let mut grouped: Vec<String> = keyboard_groups().into_iter().flat_map(|(_, names)| names).collect();
+        let mut all = all_key_names();
+        grouped.sort();
+        all.sort();
+        assert_eq!(grouped, all);
     }
 
     #[test]

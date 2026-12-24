@@ -90,6 +90,11 @@
     flex: 1 1 auto;
     min-width: 0;
   }
+  .key-picker .key-sub {
+    flex: 0 0 auto;
+    width: 8.5rem;
+  }
+  .key-picker .key-sub[hidden] { display: none; }
   th.layer-col-unreachable,
   td.layer-col-unreachable {
     opacity: 0.4;
@@ -436,7 +441,18 @@
   table td, table th { height: 2.5rem; }
   #save-btn { width: 7rem; padding-left: 0; padding-right: 0; }
   #language-select { width: 7rem; }
-  #status { flex: 0 1 10rem; width: 10rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: 0.82rem; }
+  /* v1.1.0: messages float at the bottom right, in full (they used to be cut
+     off in a narrow slot of the top bar). Click one to close it. */
+  #status {
+    position: fixed; right: 1rem; bottom: 1rem; z-index: 45;
+    max-width: min(34rem, calc(100vw - 2rem)); padding: 0.6rem 0.95rem;
+    background: var(--panel); color: var(--text); border: 1px solid var(--border); border-left-width: 4px;
+    border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+    font-size: 0.88rem; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; text-align: left; cursor: pointer;
+  }
+  #status:empty { display: none; }
+  #status.ok { color: var(--ok); border-left-color: var(--ok); }
+  #status.err { color: var(--err); border-left-color: var(--err); }
   .top-actions { flex-shrink: 0; min-width: 0; }
   .top-actions > select, .top-actions > button { flex-shrink: 0; }
   /* v1.1.0: the presets, at the right of the tab row */
@@ -535,7 +551,6 @@
   }
   @media (max-width: 640px) {
     .topbar .version-tag { display: none; }
-    #status { flex-basis: 0; }
     main { padding: 0 0.6rem 0.6rem; }
     .main-tabs { width: calc(100% - 1.2rem - var(--gutter, 0px)); margin-top: 0.6rem; padding-left: 0.4rem; }
   }
@@ -853,7 +868,15 @@ const I18N = {
     thDefaultLayer: "Default Layer",
     thLayer1: "Layer1",
     thLayer2: "Layer2",
-    catBasic: "Basic",
+    catBasic: "Keyboard",
+    grpLetters: "Letters",
+    grpDigits: "Digits",
+    grpSymbols: "Symbols",
+    grpModifiers: "Modifiers",
+    grpFunction: "Function keys",
+    grpNumpad: "Numpad",
+    grpNavigation: "Arrows / editing",
+    grpOther: "Other",
     catMedia: "Media Control",
     catMouse: "Mouse",
     catNone: "No Assignment",
@@ -941,7 +964,7 @@ const I18N = {
     dlgImportedActive: "\"{name}\" is now in use.",
     dlgImportedAll: " Every assignment came across.",
     dlgImportedExcept: " Every assignment came across except:",
-    dlgImportedKept: "Lighting, sensitivity, Layer2 and the Hyper Response button were kept from your current settings.",
+    dlgImportedKept: "Lighting, sensitivity and Layer2 were kept from your current settings, and so was the Hyper Response button unless the file assigns it.",
     quoteName: "\"{name}\"",
     listSep: ", ",
     statusPresetSwitched: "Now using \"{name}\".",
@@ -960,7 +983,7 @@ const I18N = {
     impBadModifier: "it uses a modifier this driver can't hold",
     impNoSuchMouse: "the mouse action \"{action}\" isn't supported",
     impUnsupportedType: "\"{type}\" actions (macros, profile switching, …) aren't supported",
-    impSingleNoLayers: "the D-pad and the wheel work the same on every layer here, so its Hypershift assignment was left out",
+    impSingleNoLayers: "the D-pad, the wheel and Hyper Response work the same on every layer here, so its Hypershift assignment was left out",
     impNoControl: "this control has no counterpart here",
     impCapsLock: "key11 is Caps Lock by default in Synapse, which this driver can't send; it kept its current assignment",
     impHyperSet: "Hyper Response was set to \"Layer1 while held\" so the Hypershift assignments can be used",
@@ -997,7 +1020,6 @@ const I18N = {
     dlgWinusbOffText: "The D-pad, the Hyper Response button and the wheel go back to their normal behavior (arrows, Alt, scrolling), and Razer Synapse can find the Tartarus Pro again. Windows asks for administrator rights.",
     dlgWinusbOn: "Turn on",
     dlgWinusbOff: "Turn off",
-    statusAutostartElsewhere: "A copy in another folder starts with Windows (hover for details).",
     statusSaving: "Saving...",
     statusSaved: "Saved. Applies automatically within ~1s if tartarus_driver is running.",
     statusErrorPrefix: "Error: ",
@@ -1046,7 +1068,15 @@ const I18N = {
     thDefaultLayer: "通常レイヤー",
     thLayer1: "Layer1",
     thLayer2: "Layer2",
-    catBasic: "基本",
+    catBasic: "キーボード",
+    grpLetters: "英字",
+    grpDigits: "数字",
+    grpSymbols: "記号",
+    grpModifiers: "修飾キー",
+    grpFunction: "ファンクションキー",
+    grpNumpad: "テンキー",
+    grpNavigation: "矢印・編集",
+    grpOther: "その他",
     catMedia: "メディア操作",
     catMouse: "マウス",
     catNone: "割り当てなし",
@@ -1134,7 +1164,7 @@ const I18N = {
     dlgImportedActive: "「{name}」を使い始めました。",
     dlgImportedAll: "割り当てはすべて移せました。",
     dlgImportedExcept: "次のもの以外の割り当てを移しました。",
-    dlgImportedKept: "ライティング、キー感度、Layer2、Hyper Response ボタンは、今の設定のままです。",
+    dlgImportedKept: "ライティング、キー感度、Layer2 は今の設定のままです。Hyper Response ボタンも、ファイルで割り当てていなければ今の設定のままです。",
     quoteName: "「{name}」",
     listSep: "",
     statusPresetSwitched: "「{name}」に切り替えました。",
@@ -1153,7 +1183,7 @@ const I18N = {
     impBadModifier: "このドライバーでは使えない修飾キーを使っています",
     impNoSuchMouse: "マウスの操作「{action}」には対応していません",
     impUnsupportedType: "「{type}」の割り当て(マクロ、プロファイルの切り替えなど)には対応していません",
-    impSingleNoLayers: "十字キーとホイールはレイヤーで分けられないため、Hypershift の割り当ては使いませんでした",
+    impSingleNoLayers: "十字キー・ホイール・Hyper Response はレイヤーで分けられないため、Hypershift の割り当ては使いませんでした",
     impNoControl: "ここには対応する操作部がありません",
     impCapsLock: "key11 は Synapse では Caps Lock ですが、このドライバーでは送れないため、今の割り当てのままにしました",
     impHyperSet: "Hypershift の割り当てを使えるよう、Hyper Response を「Layer1 ホールド」にしました",
@@ -1190,7 +1220,6 @@ const I18N = {
     dlgWinusbOffText: "十字キー・Hyper Response・ホイールは普通の動き（矢印キー・Alt・スクロール）に戻り、Razer Synapse で認識できるようになります。Windows の管理者の確認が出ます。",
     dlgWinusbOn: "入れる",
     dlgWinusbOff: "外す",
-    statusAutostartElsewhere: "別のフォルダーの exe が自動で起動します(詳しくはマウスを重ねてください)。",
     statusSaving: "保存中...",
     statusSaved: "保存しました。tartarus_driverが動いていれば約1秒以内に自動反映されます。",
     statusErrorPrefix: "エラー: ",
@@ -1250,15 +1279,39 @@ function categoryOf(value) {
   return KEY_CATEGORIES.media.includes(value) ? 'media' : 'basic';
 }
 
+// v1.1.0: "Keyboard" is split into groups (letters, digits, symbols, ...),
+// as the driver lists them in key-options' `keyboard`. An older driver
+// without it gets one group with every keyboard key.
+const KEYBOARD_GROUP_LABELS = {
+  letters: 'grpLetters', digits: 'grpDigits', symbols: 'grpSymbols', modifiers: 'grpModifiers',
+  function: 'grpFunction', numpad: 'grpNumpad', navigation: 'grpNavigation', other: 'grpOther',
+};
+function keyboardGroups() {
+  const groups = KEY_CATEGORIES.keyboard;
+  return groups && groups.length ? groups : [{ id: 'other', keys: KEY_CATEGORIES.basic || [] }];
+}
+function keyboardGroupOf(value) {
+  const groups = keyboardGroups();
+  const hit = groups.find(g => g.keys.includes(value));
+  return (hit || groups[0]).id;
+}
+// The list a key-value <select> shows: a category's, or for "Keyboard" the
+// chosen group's.
+function keyList(category, group) {
+  if (category !== 'basic') return KEY_CATEGORIES[category] || [];
+  const g = keyboardGroups().find(x => x.id === group) || keyboardGroups()[0];
+  return g.keys;
+}
+
 // Fills a key-value <select> from one category's list, pre-selecting
 // currentValue if given and present. If currentValue is given but absent
 // from the list (either it's genuinely unrecognized, or the user just
 // switched category and the old value doesn't exist in the new one), adds a
 // defensive "(unknown key)" option instead of silently substituting the
 // first entry — same behavior makeSelect had before the category split.
-function fillKeyValueOptions(valSelect, category, currentValue) {
+function fillKeyValueOptions(valSelect, category, currentValue, group) {
   valSelect.replaceChildren();
-  const list = KEY_CATEGORIES[category] || [];
+  const list = keyList(category, group);
   for (const name of list) {
     const opt = document.createElement('option');
     opt.value = name;
@@ -1278,9 +1331,11 @@ function fillKeyValueOptions(valSelect, category, currentValue) {
   }
 }
 
-// Two-level key picker (v1.0.5): a small category <select> ("Basic" / "Media
-// Control") next to a value <select> populated from that category's list —
-// #{idPrefix}-cat and #{idPrefix}-val. Choosing a different category
+// Two-level key picker (v1.0.5): a small category <select> ("Keyboard" /
+// "Media Control" / ...) next to a value <select> populated from that
+// category's list — #{idPrefix}-cat and #{idPrefix}-val. Since v1.1.0
+// "Keyboard" has a third <select> between them, #{idPrefix}-sub, for its
+// groups (letters, digits, symbols, ...). Choosing a different category
 // repopulates the value select from scratch (defaulting to that category's
 // first entry, since the previous value generally won't exist in the new
 // category's list).
@@ -1314,16 +1369,39 @@ function makeKeyPicker(idPrefix, currentValue) {
   catSelect.append(catNone, catBasic, catMedia, catMouse, catLayer);
   catSelect.value = categoryOf(currentValue);
 
+  // Shown only for "Keyboard": which group of keys the list on the right shows.
+  const subSelect = document.createElement('select');
+  subSelect.className = 'key-sub';
+  subSelect.id = idPrefix + '-sub';
+  for (const g of keyboardGroups()) {
+    const opt = document.createElement('option');
+    opt.value = g.id;
+    const label = KEYBOARD_GROUP_LABELS[g.id];
+    if (label) {
+      opt.dataset.i18n = label;
+      opt.textContent = I18N[currentLang][label];
+    } else {
+      opt.textContent = g.id;
+    }
+    subSelect.appendChild(opt);
+  }
+  subSelect.value = keyboardGroupOf(currentValue);
+  subSelect.hidden = catSelect.value !== 'basic';
+
   const valSelect = document.createElement('select');
   valSelect.className = 'key-val';
   valSelect.id = idPrefix + '-val';
-  fillKeyValueOptions(valSelect, catSelect.value, currentValue);
+  fillKeyValueOptions(valSelect, catSelect.value, currentValue, subSelect.value);
 
   catSelect.addEventListener('change', () => {
-    fillKeyValueOptions(valSelect, catSelect.value, null);
+    subSelect.hidden = catSelect.value !== 'basic';
+    fillKeyValueOptions(valSelect, catSelect.value, null, subSelect.value);
+  });
+  subSelect.addEventListener('change', () => {
+    fillKeyValueOptions(valSelect, catSelect.value, null, subSelect.value);
   });
 
-  wrap.append(catSelect, valSelect);
+  wrap.append(catSelect, subSelect, valSelect);
   return wrap;
 }
 
@@ -1527,6 +1605,14 @@ function formatBinding(mods, key, extra = []) {
   const sorted = MOD_ORDER.filter(m => mods.includes(m) && m !== key);
   return [...sorted, key, ...extra.filter((k, i) => k !== key && extra.indexOf(k) === i)].join('+');
 }
+// "NUMPAD7" -> prefix + "7", "NUMPAD_PLUS" -> prefix + "+", ...
+function numpadLabels(prefix) {
+  const out = {};
+  for (let d = 0; d <= 9; d++) out['NUMPAD' + d] = prefix + d;
+  Object.assign(out, { NUMPAD_PLUS: prefix + '+', NUMPAD_MINUS: prefix + '-', NUMPAD_MULTIPLY: prefix + '*',
+    NUMPAD_DIVIDE: prefix + '/', NUMPAD_DECIMAL: prefix + '.' });
+  return out;
+}
 // Display names for config key names, per language. The config file keeps
 // the raw names (e.g. MEDIA_PLAY_PAUSE); only what the page shows changes.
 // Names not listed (A-Z, 0-9, F1-F24, ...) are shown as is.
@@ -1546,6 +1632,8 @@ const KEY_LABELS = {
     LAYER1_TOGGLE: 'Toggle Layer1 on each press', LAYER2_TOGGLE: 'Toggle Layer2 on each press',
     LAYER_NEXT: 'Next layer on each press',
     NONE: 'No assignment',
+    PLUS: '+',
+    ...numpadLabels('Numpad '),
   },
   ja: {
     LEFT: '← 左', UP: '↑ 上', RIGHT: '→ 右', DOWN: '↓ 下',
@@ -1562,6 +1650,8 @@ const KEY_LABELS = {
     LAYER1_TOGGLE: '押すたびに Layer1 に切替', LAYER2_TOGGLE: '押すたびに Layer2 に切替',
     LAYER_NEXT: '押すたびに次のレイヤー',
     NONE: '割り当てなし',
+    PLUS: '+',
+    ...numpadLabels('テンキー '),
   },
 };
 // Modifiers inside a combination are shown without the left/right word for
@@ -1579,6 +1669,7 @@ const KEY_SHORT_LABELS = {
     MOUSE_BACK: 'Back', MOUSE_FORWARD: 'Forward',
     LAYER1_HOLD: 'Hold Layer1', LAYER2_HOLD: 'Hold Layer2', LAYER1_TOGGLE: 'Toggle Layer1',
     LAYER2_TOGGLE: 'Toggle Layer2', LAYER_NEXT: 'Next Layer', NONE: '—',
+    ...numpadLabels('Num'),
   },
   ja: {
     LEFT: '←', UP: '↑', RIGHT: '→', DOWN: '↓', BACKSPACE: 'BS', PAGEUP: 'PgUp', PAGEDOWN: 'PgDn',
@@ -1586,6 +1677,7 @@ const KEY_SHORT_LABELS = {
     MOUSE_BACK: '戻る', MOUSE_FORWARD: '進む',
     LAYER1_HOLD: 'Layer1 ホールド', LAYER2_HOLD: 'Layer2 ホールド', LAYER1_TOGGLE: 'Layer1 切替',
     LAYER2_TOGGLE: 'Layer2 切替', LAYER_NEXT: '次のレイヤー', NONE: '—',
+    ...numpadLabels('Num'),
   },
 };
 function keyLabel(name, short) {
@@ -2677,7 +2769,22 @@ const SYN_KEY_ALIAS = {
   PLAY_PAUSE: 'MEDIA_PLAY_PAUSE', MEDIA_PLAY: 'MEDIA_PLAY_PAUSE', MEDIA_PLAY_PAUSE: 'MEDIA_PLAY_PAUSE',
   NEXT_TRACK: 'MEDIA_NEXT', PREV_TRACK: 'MEDIA_PREV', PREVIOUS_TRACK: 'MEDIA_PREV', STOP: 'MEDIA_STOP', MEDIA_STOP: 'MEDIA_STOP',
   MUTE: 'VOLUME_MUTE', VOLUME_MUTE: 'VOLUME_MUTE', VOLUME_UP: 'VOLUME_UP', VOLUME_DOWN: 'VOLUME_DOWN',
+  // Symbol keys, by the US-keyboard symbol they're named after ("HYPEN" is
+  // Synapse's own spelling).
+  SEMICOLON: ';', HYPEN: '-', HYPHEN: '-', MINUS: '-', DASH: '-', EQUAL: '=', EQUALS: '=', COMMA: ',',
+  PERIOD: '.', DOT: '.', FULL_STOP: '.', SLASH: '/', FORWARD_SLASH: '/', BACKSLASH: '\\', BACK_SLASH: '\\',
+  LEFT_BRACKET: '[', OPEN_BRACKET: '[', LEFT_SQUARE_BRACKET: '[', RIGHT_BRACKET: ']', CLOSE_BRACKET: ']',
+  RIGHT_SQUARE_BRACKET: ']', APOSTROPHE: "'", QUOTE: "'", SINGLE_QUOTE: "'", GRAVE: '`', GRAVE_ACCENT: '`',
+  BACKTICK: '`', BACK_QUOTE: '`', TILDE: '`',
+  // The numeric keypad.
+  NUMPAD_PLUS: 'NUMPAD_PLUS', NUMPAD_ADD: 'NUMPAD_PLUS', NUMPAD_DASH: 'NUMPAD_MINUS', NUMPAD_MINUS: 'NUMPAD_MINUS',
+  NUMPAD_SUBTRACT: 'NUMPAD_MINUS', NUMPAD_HYPEN: 'NUMPAD_MINUS', NUMPAD_ASTERISK: 'NUMPAD_MULTIPLY',
+  NUMPAD_MULTIPLY: 'NUMPAD_MULTIPLY', NUMPAD_STAR: 'NUMPAD_MULTIPLY', NUMPAD_SLASH: 'NUMPAD_DIVIDE',
+  NUMPAD_DIVIDE: 'NUMPAD_DIVIDE', NUMPAD_PERIOD: 'NUMPAD_DECIMAL', NUMPAD_DOT: 'NUMPAD_DECIMAL',
+  NUMPAD_DECIMAL: 'NUMPAD_DECIMAL', NUMPAD_DEL: 'NUMPAD_DECIMAL', NUMPAD_ENTER: 'ENTER',
 };
+// The Hyper Response thumb button, named after the Alt it sends by default.
+const SYN_HYPER_INPUTS = ['KEY_LEFT_ALT', 'KEY_ALT', 'HYPER_RESPONSE', 'KEY_HYPERSHIFT'];
 // Modifiers are always the left-hand key, as everywhere on this page.
 const SYN_MOD = {
   LEFT_CTRL: 'LCTRL', RIGHT_CTRL: 'LCTRL', CTRL: 'LCTRL', CONTROL: 'LCTRL',
@@ -2699,8 +2806,8 @@ const SYN_MOUSE = [
 ];
 function synKeyName(k) {
   const s = String(k || '').toUpperCase().replace(/^KEY_/, '');
-  const m = /^(?:NUMPAD_?|NUM_?)?(\d)$/.exec(s);
-  const n = m ? m[1] : (SYN_KEY_ALIAS[s] || s);
+  const pad = /^(?:NUMPAD|NUM|KP)_?(\d)$/.exec(s);
+  const n = pad ? 'NUMPAD' + pad[1] : (SYN_KEY_ALIAS[s] || s);
   return [...KEY_CATEGORIES.basic, ...KEY_CATEGORIES.media].includes(n) ? n : null;
 }
 function synMouseName(a) {
@@ -2728,6 +2835,7 @@ function synapseToConfig(profile, base) {
   const km = keymaps.find(k => k.guid === profile.activeKeymapId) || keymaps[0];
   if (keymaps.length > 1) notes.push(tf('impKeymaps', { count: keymaps.length, name: (km && km.name) || '?' }));
   const mappings = [...(profile.mappings || []), ...((km && km.mappings) || [])];
+  let hyperFromFile = false;
 
   for (const m of mappings) {
     const id = m.inputID;
@@ -2736,13 +2844,16 @@ function synapseToConfig(profile, base) {
     const type = String(o.outputType || '');
     const keyIndex = SYN_INPUTS.indexOf(id);
     const single = SYN_SINGLE[id];
+    const hyper = SYN_HYPER_INPUTS.includes(String(id).toUpperCase());
     const where = (keyIndex >= 0 ? keyLabel(keyIndex)
-      : single ? t(SINGLE_SLOTS.find(s => s.id === single[1]).label) : String(id)) + (hs ? t('impHypershiftSuffix') : '');
+      : single ? t(SINGLE_SLOTS.find(s => s.id === single[1]).label)
+      : hyper ? t('panelHyper') : String(id)) + (hs ? t('impHypershiftSuffix') : '');
 
     // What Synapse makes it do: 'DEFAULT', a key name / combination, or null.
     let val = null, why = '';
     if (type === 'defaultGroup' || type === '') val = 'DEFAULT';
     else if (/disable/i.test(type)) val = 'NONE';
+    else if (/hyper\s*shift/i.test(type)) val = 'LAYER1_HOLD'; // Synapse's Hypershift = Layer1 here
     else if (type === 'keyboardGroup') {
       const kg = o.keyboardGroup || {};
       if (!kg.key) val = 'DEFAULT';
@@ -2775,6 +2886,17 @@ function synapseToConfig(profile, base) {
       }
       out[single[0]] = val === 'DEFAULT' ? single[2] : val || out[single[0]];
       if (!val) notes.push(`${where}: ${why}`);
+    } else if (hyper) {
+      // Synapse's default for it is plain Alt; that, or no assignment in
+      // the file, keeps the page's own setting.
+      if (hs) {
+        if (val !== 'DEFAULT') notes.push(`${where}: ${t('impSingleNoLayers')}`);
+      } else if (val && val !== 'DEFAULT') {
+        out.hypershift_key = val;
+        hyperFromFile = true;
+      } else if (!val) {
+        notes.push(`${where}: ${why}`);
+      }
     } else if (val !== 'DEFAULT') {
       notes.push(`${where}: ${t('impNoControl')}`);
     }
@@ -2783,7 +2905,7 @@ function synapseToConfig(profile, base) {
   // Synapse's Hyper button is "Hypershift while held": keep the page's own
   // setting unless it wouldn't reach Layer1 at all.
   const usesLayer1 = out.keys_layer1.some((v, i) => v !== out.keys_default[i]);
-  if (usesLayer1 && !configReaches(out, 1)) {
+  if (usesLayer1 && !hyperFromFile && !configReaches(out, 1)) {
     out.hypershift_key = 'LAYER1_HOLD';
     notes.push(t('impHyperSet'));
   }
@@ -2868,7 +2990,7 @@ async function loadAutostart() {
   renderAutostart();
   if (autostartState.enabled && autostartState.elsewhere) {
     const status = document.getElementById('status');
-    status.textContent = I18N[currentLang].statusAutostartElsewhere;
+    status.textContent = I18N[currentLang].autostartElsewhereHint;
     status.title = I18N[currentLang].autostartElsewhereHint;
     status.className = 'err';
     status.dataset.from = 'autostart';
@@ -3032,6 +3154,25 @@ document.getElementById('winusb-btn').addEventListener('click', async () => {
   }
   renderWinusb();
 });
+// v1.1.0: the message box (#status) closes when clicked; messages other
+// than errors also close by themselves after a while.
+{
+  const status = document.getElementById('status');
+  let timer = null;
+  const close = () => {
+    status.textContent = '';
+    status.title = '';
+    status.className = '';
+    delete status.dataset.from;
+  };
+  status.addEventListener('click', close);
+  new MutationObserver(() => {
+    clearTimeout(timer);
+    const text = status.textContent;
+    if (!text || status.classList.contains('err')) return;
+    timer = setTimeout(() => { if (status.textContent === text && !status.classList.contains('err')) close(); }, 8000);
+  }).observe(status, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+}
 // v1.1.0: top tabs (Keys / Sensitivity / Lighting / Settings), remembered per browser.
 function setMainTab(name) {
   document.querySelectorAll('.section').forEach(sec => sec.classList.toggle('active', sec.dataset.section === name));
