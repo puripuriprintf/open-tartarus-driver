@@ -263,6 +263,12 @@ struct AutostartPayload {
     enabled: bool,
 }
 
+// v1.1.0: body of POST /api/winusb (winusb_setup.rs).
+#[derive(Deserialize)]
+struct WinUsbRequest {
+    enabled: bool,
+}
+
 // v1.1.0: body of POST /api/presets/{get,save,delete,rename} (presets.rs).
 #[derive(Deserialize)]
 struct PresetRequest {
@@ -487,6 +493,32 @@ fn handle_request(request: tiny_http::Request) {
                         request.respond(json_response(format!("{{\"error\":{:?}}}", e), 500))
                     }
                 },
+                Err(e) => respond_invalid_json(request, e),
+            }
+        }
+        // v1.1.0: WinUSB on/off (winusb_setup.rs). Runs the setup/removal
+        // script elevated in the background; the page polls GET for the result.
+        (Method::Get, "/api/winusb") => {
+            let json = serde_json::to_string(&crate::winusb_setup::status()).unwrap_or_else(|_| "{}".to_string());
+            request.respond(json_response(json, 200))
+        }
+        (Method::Post, "/api/winusb") => {
+            let Ok((body, request)) = read_body_or_reject(request) else { return };
+            match serde_json::from_str::<WinUsbRequest>(&body) {
+                Ok(p) => {
+                    let action =
+                        if p.enabled { crate::winusb_setup::Action::Install } else { crate::winusb_setup::Action::Remove };
+                    match crate::winusb_setup::start(action) {
+                        Ok(status) => request.respond(json_response(
+                            serde_json::to_string(&status).unwrap_or_else(|_| "{}".to_string()),
+                            200,
+                        )),
+                        Err(e) => {
+                            eprintln!("configui: {e}");
+                            request.respond(json_response(serde_json::json!({ "error": e }).to_string(), 409))
+                        }
+                    }
+                }
                 Err(e) => respond_invalid_json(request, e),
             }
         }

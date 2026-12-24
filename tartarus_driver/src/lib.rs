@@ -17,6 +17,7 @@ mod repeat;
 mod tray;
 mod vkname;
 mod winusb;
+mod winusb_setup;
 use vkname::KeyBinding;
 use windows::Win32::Foundation::BOOL;
 use windows::Win32::System::Console::{FreeConsole, SetConsoleCtrlHandler};
@@ -832,6 +833,8 @@ fn run_tray_mode() {
     unsafe {
         let _ = FreeConsole();
     }
+    // A WinUSB change made from the settings page reconnects this copy.
+    winusb_setup::RECONNECTS_ITSELF.store(true, Ordering::SeqCst);
 
     // Started by an automatic reconnect: wait for the old copy to finish
     // exiting, so the keypad, the WinUSB interfaces and the settings port
@@ -889,8 +892,33 @@ fn run_tray_mode() {
         println!("Previous copy has exited; reconnecting.");
     }
 
+    // Restarted to turn WinUSB on or off (winusb_setup.rs): this copy never
+    // opens the keypad, so Windows can switch the interfaces' drivers at
+    // once. The settings page and the tray icon stay up meanwhile; then a
+    // normal copy takes over.
+    let winusb_action = args
+        .iter()
+        .position(|a| a == "--winusb")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|a| winusb_setup::Action::from_arg(a));
+    if let Some(action) = winusb_action {
+        winusb_setup::mark_busy(action);
+    }
+    // ...and the copy after it is told how that went, for the settings page.
+    if let Some(done) = args.iter().position(|a| a == "--winusb-done").and_then(|i| args.get(i + 1)) {
+        winusb_setup::remember(done);
+    }
+
     std::thread::spawn(configui::run_configui_server);
     tray::spawn_tray_icon_thread();
+
+    if let Some(action) = winusb_action {
+        winusb_setup::run_now(action);
+        // Leave the settings page a moment to read the result.
+        std::thread::sleep(Duration::from_secs(2));
+        let done = winusb_setup::last_as_arg().unwrap_or_default();
+        restart_tray_copy(&["--winusb-done", &done]);
+    }
 
     // The keypad may not be plugged in (or ready yet, right after a wake or
     // a replug): wait for it instead of exiting. The tray icon and the
@@ -904,6 +932,9 @@ fn run_tray_mode() {
         }
         if SHUTDOWN_REQUESTED.load(Ordering::SeqCst) {
             return;
+        }
+        if let Some(action) = winusb_setup::handover() {
+            restart_tray_copy(&["--winusb", action.as_arg()]);
         }
         if !announced {
             println!("Waiting for the Tartarus Pro to be plugged in...");
@@ -922,6 +953,18 @@ fn run_tray_mode() {
     run_driver(true, 0);
 
     if RESTART_REQUESTED.load(Ordering::SeqCst) && !SHUTDOWN_REQUESTED.load(Ordering::SeqCst) {
+        match winusb_setup::handover() {
+            Some(action) => restart_tray_copy(&["--winusb", action.as_arg()]),
+            None => restart_tray_copy(&[]),
+        }
+    }
+}
+
+/// Starts a fresh tray copy that takes over once this one has exited (it
+/// waits for this pid), then ends this process at once. `extra` is added to
+/// its arguments.
+fn restart_tray_copy(extra: &[&str]) -> ! {
+    {
         tray::remove_icon();
         match std::env::current_exe() {
             Ok(exe) => {
@@ -929,6 +972,7 @@ fn run_tray_mode() {
                 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
                 let spawned = std::process::Command::new(exe)
                     .args(["tray", "--after", &std::process::id().to_string()])
+                    .args(extra)
                     .current_dir(app_root())
                     .creation_flags(CREATE_NO_WINDOW)
                     // This process has no console, so its standard handles

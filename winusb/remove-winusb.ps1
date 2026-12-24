@@ -5,12 +5,14 @@ param([string]$LogPath = "$env:TEMP\tartarus-winusb-remove.log")
 $ErrorActionPreference = 'Continue'
 Start-Transcript -Path $LogPath -Force | Out-Null
 
-$published = @()
-$current = $null
-foreach ($line in (pnputil /enum-drivers)) {
-    if ($line -match '^\s*Published Name:\s*(\S+)') { $current = $Matches[1] }
-    elseif ($line -match '^\s*Original Name:\s*tartarus_winusb\.inf') { $published += $current }
-}
+# Find the installed copies (oemNN.inf) by their content: pnputil's own
+# listing is translated into the Windows display language, so its labels
+# can't be relied on.
+$marker = 'Tartarus Pro wheel + control (WinUSB)'
+$published = @(Get-ChildItem (Join-Path $env:windir 'INF') -Filter 'oem*.inf' -ErrorAction SilentlyContinue |
+    Where-Object { Select-String -LiteralPath $_.FullName -SimpleMatch -Quiet $marker } |
+    ForEach-Object { $_.Name })
+if ($published.Count -eq 0) { Write-Host "No WinUSB driver package of open-tartarus-driver is installed." }
 foreach ($oem in $published) {
     Write-Host "Removing driver package $oem..."
     pnputil /delete-driver $oem /uninstall /force
@@ -32,3 +34,4 @@ foreach ($store in 'Root', 'TrustedPublisher', 'My') {
 }
 Write-Host "Done." -ForegroundColor Green
 Stop-Transcript | Out-Null
+exit 0

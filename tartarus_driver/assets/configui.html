@@ -439,7 +439,7 @@
   #status { flex: 0 1 10rem; width: 10rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: 0.82rem; }
   .top-actions { flex-shrink: 0; min-width: 0; }
   .top-actions > select, .top-actions > button { flex-shrink: 0; }
-  /* v1.1.0: "Start with Windows" and the presets, at the right of the tab row */
+  /* v1.1.0: the presets, at the right of the tab row */
   .tab-tools { margin-left: auto; display: flex; align-items: center; gap: 0.9rem; padding: 0 0.1rem 0.3rem 1rem; flex: 0 0 auto; }
   .preset-tools { display: flex; align-items: center; gap: 0.4rem; }
   /* Narrow window: the tools get their own row above the tabs. */
@@ -472,9 +472,23 @@
   .modal-row { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
   .modal-row button { min-width: 6rem; }
   .modal-row button.danger { background: var(--err); color: #fff; }
-  .autostart { display: flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; white-space: nowrap; flex-shrink: 0; cursor: pointer; }
-  .autostart[hidden] { display: none; }
-  .autostart input { margin: 0; width: 1rem; height: 1rem; }
+  /* v1.1.0: Settings tab */
+  .settings-panel .light-group h2 { margin-bottom: 0.6rem; }
+  .setting-check { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.95rem; cursor: pointer; }
+  .setting-check[hidden] { display: none; }
+  .setting-check input { margin: 0; width: 1.05rem; height: 1.05rem; }
+  .setting-note { color: var(--muted); font-size: 0.85rem; margin: 0.55rem 0 0; max-width: 46rem; line-height: 1.55; }
+  .setting-note[hidden] { display: none; }
+  .setting-note.warn, .setting-note.err { color: var(--err); }
+  .setting-note.ok { color: var(--ok); }
+  .setting-note code { font-size: 0.8rem; word-break: break-all; }
+  .winusb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
+  .winusb-state { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.95rem; font-weight: 600; }
+  .winusb-state::before { content: ""; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--muted); }
+  .winusb-state.on::before { background: var(--ok); }
+  .winusb-state.warn::before { background: var(--err); }
+  .winusb-state.busy::before { background: var(--accent); }
+  #winusb-btn { width: auto; min-width: 9.5rem; padding: 0 1rem; }
   .layer-tabs button { width: 8.5rem; padding-left: 0; padding-right: 0; }
   .view-switch button { width: 6.5rem; padding-left: 0; padding-right: 0; }
   .hs-row h2 { width: 10.5rem; overflow: hidden; text-overflow: ellipsis; }
@@ -547,8 +561,8 @@
     <button type="button" data-main-tab="keys" data-i18n="tabKeys">Keys</button>
     <button type="button" data-main-tab="sensitivity" data-i18n="tabSensitivity">Sensitivity</button>
     <button type="button" data-main-tab="lighting" data-i18n="tabLighting">Lighting</button>
+    <button type="button" data-main-tab="settings" data-i18n="tabSettings">Settings</button>
     <div class="tab-tools">
-      <label class="autostart" id="autostart-label" hidden><input type="checkbox" id="autostart-check"><span data-i18n="autostartLabel">Start with Windows</span></label>
       <div class="preset-tools" id="preset-tools" hidden>
         <span class="preset-label" data-i18n="presetLabel">Preset</span>
         <select id="preset-select"></select>
@@ -774,6 +788,27 @@
       </div>
     </div>
   </section>
+
+  <!-- ===== Settings tab (v1.1.0): applied at once, not with Save ===== -->
+  <section class="section" data-section="settings">
+    <div class="panel settings-panel">
+      <div class="light-group">
+        <h2 data-i18n="panelStartup">Startup</h2>
+        <label class="setting-check" id="autostart-label" hidden><input type="checkbox" id="autostart-check"><span data-i18n="autostartLabel">Start with Windows</span></label>
+        <p class="setting-note" id="autostart-note" data-i18n="autostartHint"></p>
+        <p class="setting-note warn" id="autostart-elsewhere" data-i18n="autostartElsewhereHint" hidden></p>
+      </div>
+      <div class="light-group" id="winusb-group" hidden>
+        <h2 data-i18n="panelWinusb">WinUSB (D-pad, Hyper Response, wheel)</h2>
+        <div class="winusb-row">
+          <span class="winusb-state" id="winusb-state"></span>
+          <button type="button" id="winusb-btn"></button>
+        </div>
+        <p class="setting-note" id="winusb-msg" hidden></p>
+        <p class="setting-note" data-i18n-html="winusbAboutHtml"></p>
+      </div>
+    </div>
+  </section>
   </main>
 
 <script>
@@ -784,6 +819,7 @@ const I18N = {
     tabKeys: "Keys",
     tabSensitivity: "Sensitivity",
     tabLighting: "Lighting",
+    tabSettings: "Settings",
     panelLayout: "Key Layout",
     viewLayout: "Layout",
     viewTable: "Table",
@@ -931,6 +967,36 @@ const I18N = {
     autostartLabel: "Start with Windows",
     autostartHint: "Starts tartarus_driver.exe in the tray when you sign in to Windows. Takes effect right away; no need to Save.",
     autostartElsewhereHint: "A tartarus_driver.exe in another folder is set to start with Windows. Untick and tick this again to use the one in this folder instead.",
+    panelStartup: "Startup",
+    panelWinusb: "WinUSB (D-pad, Hyper Response, wheel)",
+    winusbOn: "On",
+    winusbOff: "Off",
+    winusbPartial: "Only half set up",
+    winusbNotConnected: "Tartarus Pro isn't connected",
+    winusbBusyInstall: "Setting up…",
+    winusbBusyRemove: "Removing…",
+    winusbBtnInstall: "Turn WinUSB on",
+    winusbBtnRemove: "Turn WinUSB off",
+    winusbBtnRetry: "Set up again",
+    winusbAboutHtml: "With WinUSB on, this driver can remap the D-pad, the Hyper Response button and the wheel.<br>While it is on, <b>Razer Synapse can't find the Tartarus Pro, even with this driver stopped</b>. Turn it off to use Synapse.<br>Windows asks for administrator rights each time. Takes effect right away; no need to Save.",
+    winusbNoScripts: "The winusb folder isn't next to tartarus_driver.exe, so this can't be changed here.",
+    winusbConnectFirst: "Plug in the Tartarus Pro to change this.",
+    winusbWaitUac: "Please allow the administrator prompt from Windows.",
+    winusbDoneInstallAuto: "WinUSB is on. The driver is reconnecting to the keypad (a few seconds).",
+    winusbDoneInstallManual: "WinUSB is on. If the driver is running, restart it.",
+    winusbDoneRemoveAuto: "WinUSB is off. Razer Synapse can find the Tartarus Pro again. The driver is reconnecting to the keypad (a few seconds).",
+    winusbDoneRemoveManual: "WinUSB is off. Razer Synapse can find the Tartarus Pro again. If the driver is running, restart it.",
+    winusbCancelled: "The administrator prompt was declined, so nothing changed.",
+    winusbUnchanged: "The switch didn't finish. Unplugging and replugging the keypad, or restarting Windows, may help. If tartarus_driver_console.exe is running, close it and try again.",
+    winusbFailed: "Couldn't run the script: ",
+    winusbLog: "Log: ",
+    winusbLostTrack: "No answer from the driver. Reload this page to see the current state.",
+    dlgWinusbOnTitle: "Turn WinUSB on?",
+    dlgWinusbOnText: "The D-pad, the Hyper Response button and the wheel can then be remapped. Razer Synapse won't find the Tartarus Pro until you turn it off again. Windows asks for administrator rights.",
+    dlgWinusbOffTitle: "Turn WinUSB off?",
+    dlgWinusbOffText: "The D-pad, the Hyper Response button and the wheel go back to their normal behavior (arrows, Alt, scrolling), and Razer Synapse can find the Tartarus Pro again. Windows asks for administrator rights.",
+    dlgWinusbOn: "Turn on",
+    dlgWinusbOff: "Turn off",
     statusAutostartElsewhere: "A copy in another folder starts with Windows (hover for details).",
     statusSaving: "Saving...",
     statusSaved: "Saved. Applies automatically within ~1s if tartarus_driver is running.",
@@ -946,6 +1012,7 @@ const I18N = {
     tabKeys: "キー割り当て",
     tabSensitivity: "キー感度",
     tabLighting: "ライティング",
+    tabSettings: "設定",
     panelLayout: "キー配置",
     viewLayout: "レイアウト",
     viewTable: "テーブル",
@@ -1093,6 +1160,36 @@ const I18N = {
     autostartLabel: "Windows 起動時に開始",
     autostartHint: "Windows にサインインしたときに、tartarus_driver.exe をトレイで起動します。切り替えるとすぐに反映され、「保存」は要りません。",
     autostartElsewhereHint: "別のフォルダーにある tartarus_driver.exe が自動で起動するよう登録されています。チェックを外して付け直すと、このフォルダーの exe に変わります。",
+    panelStartup: "起動",
+    panelWinusb: "WinUSB（十字キー・Hyper Response・ホイール）",
+    winusbOn: "オン",
+    winusbOff: "オフ",
+    winusbPartial: "途中までしか入っていません",
+    winusbNotConnected: "Tartarus Pro がつながっていません",
+    winusbBusyInstall: "入れています…",
+    winusbBusyRemove: "外しています…",
+    winusbBtnInstall: "WinUSB を入れる",
+    winusbBtnRemove: "WinUSB を外す",
+    winusbBtnRetry: "入れ直す",
+    winusbAboutHtml: "WinUSB を入れると、このドライバーで十字キー・Hyper Response・ホイールの割り当てを変えられます。<br>入れている間は、<b>このドライバーを止めていても Razer Synapse が Tartarus Pro を認識しません</b>。Synapse を使うときは外してください。<br>切り替えるたびに Windows の管理者の確認が出ます。すぐに反映され、「保存」は要りません。",
+    winusbNoScripts: "tartarus_driver.exe と同じ場所に winusb フォルダーがないため、ここでは切り替えられません。",
+    winusbConnectFirst: "切り替えるには Tartarus Pro をつないでください。",
+    winusbWaitUac: "Windows の管理者の確認で「はい」を選んでください。",
+    winusbDoneInstallAuto: "WinUSB を入れました。ドライバーがキーパッドにつなぎ直しています（数秒かかります）。",
+    winusbDoneInstallManual: "WinUSB を入れました。ドライバーを動かしている場合は、起動し直してください。",
+    winusbDoneRemoveAuto: "WinUSB を外しました。Razer Synapse で認識できるようになります。ドライバーはキーパッドにつなぎ直しています（数秒かかります）。",
+    winusbDoneRemoveManual: "WinUSB を外しました。Razer Synapse で認識できるようになります。ドライバーを動かしている場合は、起動し直してください。",
+    winusbCancelled: "管理者の確認が取り消されたため、変更しませんでした。",
+    winusbUnchanged: "切り替えが終わりませんでした。キーパッドを抜き差しするか、Windows を再起動すると直ることがあります。tartarus_driver_console.exe を動かしている場合は、閉じてからやり直してください。",
+    winusbFailed: "スクリプトを実行できませんでした: ",
+    winusbLog: "ログ: ",
+    winusbLostTrack: "ドライバーから返事がありません。このページを読み込み直すと、今の状態がわかります。",
+    dlgWinusbOnTitle: "WinUSB を入れますか？",
+    dlgWinusbOnText: "十字キー・Hyper Response・ホイールの割り当てを変えられるようになります。外すまでは Razer Synapse が Tartarus Pro を認識しません。Windows の管理者の確認が出ます。",
+    dlgWinusbOffTitle: "WinUSB を外しますか？",
+    dlgWinusbOffText: "十字キー・Hyper Response・ホイールは普通の動き（矢印キー・Alt・スクロール）に戻り、Razer Synapse で認識できるようになります。Windows の管理者の確認が出ます。",
+    dlgWinusbOn: "入れる",
+    dlgWinusbOff: "外す",
     statusAutostartElsewhere: "別のフォルダーの exe が自動で起動します(詳しくはマウスを重ねてください)。",
     statusSaving: "保存中...",
     statusSaved: "保存しました。tartarus_driverが動いていれば約1秒以内に自動反映されます。",
@@ -1120,6 +1217,7 @@ function applyLanguage(lang) {
   });
   document.getElementById('language-select').value = lang;
   renderAutostart();
+  renderWinusb();
   renderPresetSelect();
   updateCalibButtonText();
   if (state.analog.length) {
@@ -1247,6 +1345,7 @@ async function init() {
   KEY_CATEGORIES = options;
   applyLanguage(config.language || 'en');
   loadAutostart();
+  loadWinusb();
   if (versionInfo && versionInfo.version) {
     document.getElementById('version-tag').textContent = 'v' + versionInfo.version;
   }
@@ -2754,10 +2853,9 @@ let autostartState = null;
 function renderAutostart() {
   if (!autostartState) return;
   const label = document.getElementById('autostart-label');
-  const T = I18N[currentLang];
   label.hidden = false;
   document.getElementById('autostart-check').checked = autostartState.enabled;
-  label.title = autostartState.elsewhere ? T.autostartElsewhereHint : T.autostartHint;
+  document.getElementById('autostart-elsewhere').hidden = !(autostartState.enabled && autostartState.elsewhere);
 }
 async function loadAutostart() {
   try {
@@ -2810,17 +2908,142 @@ document.getElementById('autostart-check').addEventListener('change', async (e) 
     renderAutostart();
   }
 });
-// v1.1.0: top tabs (Keys / Sensitivity / Lighting), remembered per browser.
+// v1.1.0: WinUSB on/off (Settings tab). The driver runs the setup/removal
+// script elevated in the background; this page polls for the result. In tray
+// mode the driver then restarts itself to reconnect, so the page may lose
+// the server for a few seconds: polling just carries on.
+let winusbState = null;
+let winusbMsg = null; // { key, cls, detail, log }
+let winusbTimer = null;
+function renderWinusb() {
+  const s = winusbState;
+  const group = document.getElementById('winusb-group');
+  if (!s) { group.hidden = true; return; }
+  group.hidden = false;
+  const state = document.getElementById('winusb-state');
+  const btn = document.getElementById('winusb-btn');
+  let text, cls = '';
+  if (s.busy) { text = t(s.busy === 'install' ? 'winusbBusyInstall' : 'winusbBusyRemove'); cls = 'busy'; }
+  else if (!s.connected) text = t('winusbNotConnected');
+  else if (s.installed) { text = t('winusbOn'); cls = 'on'; }
+  else if (s.partial) { text = t('winusbPartial'); cls = 'warn'; }
+  else text = t('winusbOff');
+  state.textContent = text;
+  state.className = 'winusb-state ' + cls;
+  btn.textContent = t(s.installed ? 'winusbBtnRemove' : s.partial ? 'winusbBtnRetry' : 'winusbBtnInstall');
+  btn.disabled = !!s.busy || !s.connected || !s.scripts;
+  btn.classList.toggle('secondary', !!s.installed);
+  const msg = document.getElementById('winusb-msg');
+  let m = winusbMsg;
+  if (!m && !s.scripts) m = { key: 'winusbNoScripts', cls: 'warn' };
+  else if (!m && !s.connected) m = { key: 'winusbConnectFirst', cls: '' };
+  msg.hidden = !m;
+  if (!m) return;
+  msg.className = 'setting-note ' + (m.cls || '');
+  msg.textContent = t(m.key) + (m.detail ? (m.key === 'winusbFailed' ? '' : ' ') + m.detail : '');
+  if (m.log) {
+    msg.append(h('br'), t('winusbLog'), h('code', { text: m.log }));
+  }
+}
+async function loadWinusb() {
+  // While the driver hands over to a fresh copy, a request can go
+  // unanswered: give up on it after a few seconds and ask again.
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 4000);
+  try {
+    const res = await fetch('/api/winusb', { cache: 'no-store', signal: abort.signal });
+    if (!res.ok) return false;
+    winusbState = await res.json();
+  } catch (e) {
+    return false; // the server is restarting, or an older driver
+  } finally {
+    clearTimeout(timer);
+  }
+  renderWinusb();
+  return true;
+}
+function winusbResultMessage(last, restart) {
+  const auto = restart === 'auto';
+  switch (last.outcome) {
+    case 'ok':
+      return { key: last.action === 'install' ? (auto ? 'winusbDoneInstallAuto' : 'winusbDoneInstallManual')
+                                              : (auto ? 'winusbDoneRemoveAuto' : 'winusbDoneRemoveManual'), cls: 'ok' };
+    case 'cancelled': return { key: 'winusbCancelled', cls: '' };
+    case 'unchanged': return { key: 'winusbUnchanged', cls: 'err', detail: last.detail, log: last.log };
+    default: return { key: 'winusbFailed', cls: 'err', detail: last.detail };
+  }
+}
+// Polls until the driver answers that it is no longer busy (or 3 min, time
+// enough to answer the administrator prompt). In tray mode the driver
+// restarts on the way, so the request may fail for a while; and if the page
+// missed the result, whether the state is now as asked tells it.
+function pollWinusb(want) {
+  clearTimeout(winusbTimer);
+  const started = Date.now();
+  const tick = async () => {
+    const ok = await loadWinusb();
+    if (ok && winusbState && !winusbState.busy) {
+      const s = winusbState;
+      const reached = want ? s.installed : (s.connected && !s.installed && !s.partial);
+      const last = s.last && s.last.action === (want ? 'install' : 'remove') ? s.last
+        : { action: want ? 'install' : 'remove', outcome: reached ? 'ok' : 'unchanged', detail: '', log: '' };
+      winusbMsg = winusbResultMessage(last, s.restart);
+      renderWinusb();
+      return;
+    }
+    if (Date.now() - started > 180000) {
+      winusbMsg = { key: 'winusbLostTrack', cls: 'err' };
+      await loadWinusb();
+      if (winusbState) winusbState.busy = null;
+      renderWinusb();
+      return;
+    }
+    winusbTimer = setTimeout(tick, 1000);
+  };
+  winusbTimer = setTimeout(tick, 800);
+}
+document.getElementById('winusb-btn').addEventListener('click', async () => {
+  const s = winusbState;
+  if (!s || s.busy) return;
+  const enable = !s.installed;
+  const okd = await ask({
+    title: t(enable ? 'dlgWinusbOnTitle' : 'dlgWinusbOffTitle'),
+    text: t(enable ? 'dlgWinusbOnText' : 'dlgWinusbOffText'),
+    ok: t(enable ? 'dlgWinusbOn' : 'dlgWinusbOff'),
+    danger: !enable,
+  });
+  if (!okd) return;
+  try {
+    const res = await fetch('/api/winusb', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: enable }),
+    });
+    const body = await res.json();
+    if (!res.ok || body.error) {
+      winusbMsg = { key: 'winusbFailed', cls: 'err', detail: body.error || ('HTTP ' + res.status) };
+    } else {
+      winusbState = body;
+      winusbMsg = { key: 'winusbWaitUac', cls: '' };
+      pollWinusb(enable);
+    }
+  } catch (err) {
+    winusbMsg = { key: 'winusbFailed', cls: 'err', detail: String(err) };
+  }
+  renderWinusb();
+});
+// v1.1.0: top tabs (Keys / Sensitivity / Lighting / Settings), remembered per browser.
 function setMainTab(name) {
   document.querySelectorAll('.section').forEach(sec => sec.classList.toggle('active', sec.dataset.section === name));
   document.querySelectorAll('#main-tabs button[data-main-tab]').forEach(b => b.classList.toggle('active', b.dataset.mainTab === name));
   localStorage.setItem('tartarusConfigTab', name);
   if (name === 'keys') fitDeviceLabels();
+  if (name === 'settings' && !(winusbState && winusbState.busy)) loadWinusb();
 }
 document.querySelectorAll('#main-tabs button[data-main-tab]').forEach(b => {
   b.addEventListener('click', () => setMainTab(b.dataset.mainTab));
 });
-setMainTab(['keys', 'sensitivity', 'lighting'].includes(localStorage.getItem('tartarusConfigTab'))
+setMainTab(['keys', 'sensitivity', 'lighting', 'settings'].includes(localStorage.getItem('tartarusConfigTab'))
   ? localStorage.getItem('tartarusConfigTab') : 'keys');
 // Only one "?" help bubble open at a time; clicking elsewhere closes it.
 document.addEventListener('click', (e) => {

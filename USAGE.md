@@ -10,7 +10,7 @@
 ### 1. Prerequisites
 
 - Razer Synapse must **not be running**. Right-click its tray icon and quit (its background services can stay running, that's fine). If Synapse is running at the same time, it independently injects its own key bindings for the same input, causing double input.
-- To remap the D-pad, the Hyper Response thumb button, the wheel and the wheel click, run `winusb\setup-winusb.bat` once (needs administrator rights; see "Extra setup step: WinUSB" in `README.md`). Without it, those keep their normal Windows behavior (arrows, Alt, scrolling) and everything else (the analog keys, layer switching from other keys) still works fine. Since v1.1.0 the Interception driver is no longer used.
+- To remap the D-pad, the Hyper Response thumb button, the wheel and the wheel click, turn WinUSB on once — on the Settings tab of the settings page (configui), or by running `winusb\setup-winusb.bat` (needs administrator rights; see "Extra setup step: WinUSB" in `README.md`). While it is on, Razer Synapse can't find the keypad, even with this driver stopped; turn it off there again to use Synapse. Without it, those keep their normal Windows behavior (arrows, Alt, scrolling) and everything else (the analog keys, layer switching from other keys) still works fine. Since v1.1.0 the Interception driver is no longer used.
 
 ### 1.5 Folder layout
 
@@ -20,7 +20,7 @@ Everything is resolved relative to wherever `tartarus_driver.exe` itself is — 
 your-folder\
 ├── tartarus_driver.exe          ← the driver: double-click to run it from the system tray (no console window)
 ├── tartarus_driver_console.exe  ← the same driver in a console window, showing the input log
-├── winusb\                ← setup-winusb.bat / remove-winusb.bat (one-time WinUSB setup, see README.md)
+├── winusb\                ← setup-winusb.bat / remove-winusb.bat (WinUSB on/off; also from configui's Settings tab, see README.md)
 ├── config.toml            ← optional; created by configui, or copy config.example.toml and edit it
 ├── config.example.toml
 └── logs\
@@ -68,7 +68,7 @@ cargo run --release --bin tartarus_driver    # the tray one
 - Also starts configui's web server automatically (no need to launch `configui` separately).
 - Double-click the tray icon to open the settings (configui) right away. Right-click it for a menu: "Open settings (configui)", a grayed-out "Version: vX.Y.Z" line, "Check for updates (GitHub)", and "Quit". "Open settings" opens the browser where you can edit and save key assignments (applied automatically within about a second, same as normal mode — no restart needed). "Check for updates" just opens the public repo's Releases page in your browser — there's no automatic update check (no background network calls by design). "Quit" performs the same safe shutdown as Ctrl+C (releasing any held key, etc.) before exiting.
 - No console output — check `logs/run.log` instead.
-- To start it automatically when you sign in to Windows, tick "Start with Windows" at the right of the tab row of the settings page (configui). It takes effect right away (no need to Save) and adds `tartarus_driver.exe tray` from the folder the settings page runs from to your account's startup list (no admin rights needed). Untick it to stop. If you move the folder, untick and tick it again so the new location is used — the page tells you when a copy in another folder is registered. It also shows in Task Manager's Startup apps tab as `TartarusDriver`; turning it off there unticks the box too.
+- To start it automatically when you sign in to Windows, tick "Start with Windows" on the Settings tab of the settings page (configui). It takes effect right away (no need to Save) and adds `tartarus_driver.exe tray` from the folder the settings page runs from to your account's startup list (no admin rights needed). Untick it to stop. If you move the folder, untick and tick it again so the new location is used — the page tells you when a copy in another folder is registered. It also shows in Task Manager's Startup apps tab as `TartarusDriver`; turning it off there unticks the box too.
 
 #### Debug emulator (`emulate`), no hardware required
 
@@ -124,7 +124,7 @@ The page itself has a language switcher (top right, English/日本語). Switchin
 
 #### Presets, and importing from Razer Synapse 4
 
-At the right of the tab row ("Keys" / "Sensitivity" / "Lighting") is a "Preset" pulldown with a "⋯" button (in a narrow window they move to their own row above the tabs). A preset is a whole set of settings — keys, sensitivity and lighting — and the pulldown switches between them; picking one applies it at once. "Save" saves the page into the preset in use. The "⋯" menu has:
+At the right of the tab row ("Keys" / "Sensitivity" / "Lighting" / "Settings") is a "Preset" pulldown with a "⋯" button (in a narrow window they move to their own row above the tabs). A preset is a whole set of settings — keys, sensitivity and lighting — and the pulldown switches between them; picking one applies it at once. "Save" saves the page into the preset in use. The "⋯" menu has:
 
 - **New preset…** — starts from the settings on screen and is applied right away.
 - **Rename…** / **Delete** — the last preset can't be deleted.
@@ -203,7 +203,8 @@ Some games ignore this driver's input entirely, or refuse to launch while it's r
 |---|---|
 | Analog keys do nothing | Confirm Synapse's GUI is really closed (`Get-Process \| Where ProcessName -match 'Razer\|Synapse'` should show no GUI-looking process). Unplugging/replugging the device can also help |
 | Analog keys work in Notepad/most apps but not in one specific game | Likely that game's anti-cheat blocking synthetic input — see section 7 above. Not fixable from this driver's side |
-| D-pad/thumb button/wheel act as plain arrow keys/Alt/scroll (not remapped) | Check the startup log for `WARNING: WinUSB isn't set up` or a `[winusb] not in use (...)` line. Run `winusb\setup-winusb.bat` (as administrator) with the keypad plugged in, then restart the driver. Its log is `%TEMP%\tartarus-winusb-setup.log` |
+| D-pad/thumb button/wheel act as plain arrow keys/Alt/scroll (not remapped) | Check the startup log for `WARNING: WinUSB isn't set up` or a `[winusb] not in use (...)` line. With the keypad plugged in, press "Turn WinUSB on" on configui's Settings tab (or run `winusb\setup-winusb.bat` as administrator, then restart the driver). Its log is `%TEMP%\tartarus-winusb-setup.log` |
+| Razer Synapse doesn't find the Tartarus Pro, even with this driver stopped | WinUSB is on: while it is, Windows doesn't see the keypad's D-pad/wheel interfaces as a keyboard and mouse, and Synapse can't find it. Press "Turn WinUSB off" on configui's Settings tab (or run `winusb\remove-winusb.bat`). Turn it on again to remap the D-pad/thumb button/wheel with this driver |
 | The keypad stops working after the PC wakes from sleep, or after unplugging it | In `tray` mode it reconnects on its own within a few seconds (`logs\run.log` shows `Reconnecting to the keypad: ...`; the log from before the reconnect is kept as `logs\run-before-restart.log`). When started from a console, start it again |
 | Held keys repeat too fast/slow | Repeat follows Windows' keyboard settings (Control Panel > Keyboard: "Repeat delay" / "Repeat rate"), like a real keyboard |
 | Saved in `configui` but nothing changed | Wait ~1s — the running driver picks up `config.toml` changes automatically. Check `logs/run.log` for `config.toml reloaded` (or a `WARNING: ... keeping the previous settings` if the file has a syntax error) |
@@ -220,7 +221,7 @@ Some games ignore this driver's input entirely, or refuse to launch while it's r
 ### 1. 前提条件
 
 - Razer Synapseは**起動していないこと**。タスクトレイのアイコンを右クリックして終了しておく(バックグラウンドサービス自体は残っていて問題ない)。同時に動いていると、Synapse自身も同じ入力に対して独自のキー割り当てを注入するため、二重入力になる。
-- 十字キー・Hyper Response(親指ボタン)・ホイール・ホイールクリックの割り当てを変えるには、`winusb\setup-winusb.bat` を1回だけ実行する(管理者権限が必要。`README.md`の「追加のセットアップ: WinUSB」を参照)。実行しなくても、それらが Windows の普通の動き(矢印キー・Alt・スクロール)のままになるだけで、それ以外の機能(アナログキー、ほかのキーでのレイヤー切り替え)は問題なく動く。v1.1.0 から Interception ドライバーは使わない。
+- 十字キー・Hyper Response(親指ボタン)・ホイール・ホイールクリックの割り当てを変えるには、WinUSB を1回入れる。設定画面(configui)の「設定」タブから入れるか、`winusb\setup-winusb.bat` を実行する(管理者権限が必要。`README.md`の「追加のセットアップ: WinUSB」を参照)。入れている間は、このドライバーを止めていても Razer Synapse がキーパッドを認識しない。Synapse を使うときは同じところで外す。入れなくても、それらが Windows の普通の動き(矢印キー・Alt・スクロール)のままになるだけで、それ以外の機能(アナログキー、ほかのキーでのレイヤー切り替え)は問題なく動く。v1.1.0 から Interception ドライバーは使わない。
 
 ### 1.5 フォルダ構成
 
@@ -230,7 +231,7 @@ Some games ignore this driver's input entirely, or refuse to launch while it's r
 好きなフォルダ\
 ├── tartarus_driver.exe          ← 本体。ダブルクリックするとコンソール窓を出さずにタスクトレイで動く
 ├── tartarus_driver_console.exe  ← 同じ本体を、入力ログを表示するコンソール窓つきで動かす版
-├── winusb\                ← setup-winusb.bat / remove-winusb.bat(初回だけの WinUSB セットアップ。README.md参照)
+├── winusb\                ← setup-winusb.bat / remove-winusb.bat(WinUSB を入れる・外す。configui の「設定」タブからもできる。README.md参照)
 ├── config.toml            ← 任意。configuiで作成するか、config.example.tomlをコピーして編集
 ├── config.example.toml
 └── logs\
@@ -278,7 +279,7 @@ cargo run --release --bin tartarus_driver    # タスクトレイ版
 - 同時に`configui`のWebサーバーも自動で起動している(別途`configui`を起動する必要はない)。
 - タスクトレイのアイコンをダブルクリックすると、すぐに設定(configui)が開く。右クリックすると「設定を開く (configui)」「バージョン: vX.Y.Z」(グレー表示、クリック不可)「アップデートを確認 (GitHub)」「終了」のメニューが出る。「設定を開く」でブラウザが開き、そのままキー割り当てを編集・保存できる(通常起動時と同様、約1秒以内に自動反映される。再起動不要)。「アップデートを確認」は公開リポジトリのReleasesページをブラウザで開くだけで、自動での更新チェックは行わない(バックグラウンドでの通信は一切しない設計)。「終了」を選ぶと、Ctrl+Cと同じ安全な終了処理(押しっぱなしキーの解放など)を行ってから終了する。
 - ログはコンソールに出ないため`logs/run.log`を確認する。
-- Windows にサインインしたときに自動で起動したいときは、設定画面(configui)のタブの並びの右にある「Windows 起動時に開始」にチェックを付ける。すぐに反映され(「保存」は要らない)、設定画面を動かしているフォルダーの`tartarus_driver.exe tray`が、このアカウントのスタートアップに登録される(管理者権限は要らない)。やめるときはチェックを外す。フォルダーを移動したときは、チェックを外して付け直すと新しい場所に変わる(別のフォルダーの exe が登録されているときは画面に案内が出る)。タスク マネージャーの「スタートアップ アプリ」にも`TartarusDriver`として出て、そこで無効にするとチェックも外れた表示になる。
+- Windows にサインインしたときに自動で起動したいときは、設定画面(configui)の「設定」タブにある「Windows 起動時に開始」にチェックを付ける。すぐに反映され(「保存」は要らない)、設定画面を動かしているフォルダーの`tartarus_driver.exe tray`が、このアカウントのスタートアップに登録される(管理者権限は要らない)。やめるときはチェックを外す。フォルダーを移動したときは、チェックを外して付け直すと新しい場所に変わる(別のフォルダーの exe が登録されているときは画面に案内が出る)。タスク マネージャーの「スタートアップ アプリ」にも`TartarusDriver`として出て、そこで無効にするとチェックも外れた表示になる。
 
 #### デバッグ用エミュレータ (`emulate`)、実機不要
 
@@ -334,7 +335,7 @@ cargo run --release -- configui
 
 #### プリセットと、Razer Synapse 4 からの読み込み
 
-タブ(「キー割り当て」「キー感度」「ライティング」)の並びの右端に、「プリセット」の選択欄と「⋯」ボタンがある(ウィンドウが狭いときはタブの上の行に移る)。プリセットは、キー割り当て・キー感度・ライティングをまとめた一式の設定で、選択欄で切り替えるとすぐに反映される。「保存」は、今使っているプリセットに画面の内容を保存する。「⋯」のメニューでは次のことができる。
+タブ(「キー割り当て」「キー感度」「ライティング」「設定」)の並びの右端に、「プリセット」の選択欄と「⋯」ボタンがある(ウィンドウが狭いときはタブの上の行に移る)。プリセットは、キー割り当て・キー感度・ライティングをまとめた一式の設定で、選択欄で切り替えるとすぐに反映される。「保存」は、今使っているプリセットに画面の内容を保存する。「⋯」のメニューでは次のことができる。
 
 - **新しいプリセット…** — 今の画面の設定をもとに作り、すぐに使い始める。
 - **名前を変える…** / **削除** — 最後の1つは削除できない。
@@ -413,7 +414,8 @@ key = "LAYER1_HOLD"   # 既定: 押している間 Layer1(もとからの動き)
 |---|---|
 | アナログキーが何も反応しない | Synapseのタスクトレイアイコンが本当に閉じているか確認(`Get-Process \| Where ProcessName -match 'Razer\|Synapse'`でGUIプロセスが出ないこと)。デバイスの抜き差しも有効な場合がある |
 | メモ帳など大抵のアプリでは動くが特定のゲームだけ反応しない | そのゲームのアンチチートが合成入力をブロックしている可能性が高い — 上記7を参照。本ドライバ側での解決策は無い |
-| 十字キー/親指ボタン/ホイールが普通の矢印キー・Alt・スクロールのまま(割り当てが効かない) | 起動時ログに`WARNING: WinUSB isn't set up`や`[winusb] not in use (...)`が出ていないか確認。キーパッドを接続した状態で`winusb\setup-winusb.bat`を(管理者で)実行し、ドライバを起動し直す。セットアップのログは`%TEMP%\tartarus-winusb-setup.log` |
+| 十字キー/親指ボタン/ホイールが普通の矢印キー・Alt・スクロールのまま(割り当てが効かない) | 起動時ログに`WARNING: WinUSB isn't set up`や`[winusb] not in use (...)`が出ていないか確認。キーパッドを接続した状態で、configui の「設定」タブの「WinUSB を入れる」を押す(または`winusb\setup-winusb.bat`を管理者で実行し、ドライバを起動し直す)。セットアップのログは`%TEMP%\tartarus-winusb-setup.log` |
+| このドライバーを止めていても Razer Synapse が Tartarus Pro を認識しない | WinUSB が入っている。入れている間は、十字キー・ホイールのインターフェースを Windows がキーボード・マウスとして扱わないため、Synapse が見つけられない。configui の「設定」タブの「WinUSB を外す」を押す(または`winusb\remove-winusb.bat`を実行する)。このドライバーで十字キー・親指ボタン・ホイールの割り当てを変えるときは、また入れる |
 | スリープからの復帰後や、キーパッドを抜き差ししたあとに効かなくなる | `tray`モードなら数秒で自動でつなぎ直す(`logs\run.log`に`Reconnecting to the keypad: ...`が出る。つなぎ直す前のログは`logs\run-before-restart.log`に残る)。コンソールから起動した場合は起動し直す |
 | 押したままのキーのリピートが速すぎる/遅すぎる | リピートは普通のキーボードと同じく、Windows のキーボード設定(コントロールパネル > キーボード の「表示までの待ち時間」「表示の間隔」)に従う |
 | `configui`で保存したのに反映されない | 約1秒待つ — 動作中のドライバは`config.toml`の変更を自動で拾う。`logs/run.log`に`config.toml reloaded`(構文エラーがある場合は`WARNING: ... keeping the previous settings`)が出ているか確認 |
