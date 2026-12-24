@@ -129,11 +129,14 @@ pub struct DriverConfig {
 
 pub struct ConfiguiSettings {
     pub language: String,
+    /// Which configui page is served: "new" (v1.1.0) or "classic" (the
+    /// page before it). Only set by hand in config.toml; every save keeps it.
+    pub ui: String,
 }
 
 impl Default for ConfiguiSettings {
     fn default() -> Self {
-        ConfiguiSettings { language: "en".to_string() }
+        ConfiguiSettings { language: "en".to_string(), ui: "new".to_string() }
     }
 }
 

@@ -22,6 +22,8 @@ use tiny_http::{Header, Method, Response, Server};
 
 const PORT: u16 = 7878;
 const ASSET_HTML: &str = include_str!("../assets/configui.html");
+// The page before v1.1.0's redesign, served with [configui] ui = "classic".
+const CLASSIC_HTML: &str = include_str!("../assets/configui_classic.html");
 
 // Body of GET /api/key-options — the two categories configui.html's key
 // picker offers (v1.0.5). Split at the source (vkname::key_names_grouped())
@@ -249,6 +251,27 @@ pub(crate) fn input_muted() -> bool {
 // forever in the background.
 const CALIBRATION_MAX_DURATION: Duration = Duration::from_secs(10 * 60);
 
+// The page asks for the depths many times a second while it shows them. When
+// it stops asking (the browser was closed or crashed, the computer slept)
+// the measurement ends after this long, and the keypad's input comes back.
+const CALIBRATION_POLL_TIMEOUT: Duration = Duration::from_secs(5);
+static CALIBRATION_LAST_POLL: Mutex<Option<Instant>> = Mutex::new(None);
+
+fn note_calibration_poll() {
+    if let Ok(mut last) = CALIBRATION_LAST_POLL.lock() {
+        *last = Some(Instant::now());
+    }
+}
+
+/// Whether the page has stopped asking for the depths: no poll for longer
+/// than `timeout`.
+fn calibration_poll_lapsed(last_poll: Option<Instant>, now: Instant, timeout: Duration) -> bool {
+    match last_poll {
+        Some(at) => now.saturating_duration_since(at) > timeout,
+        None => true,
+    }
+}
+
 #[derive(Serialize)]
 struct CalibrationLive {
     active: bool,
@@ -384,6 +407,11 @@ fn run_calibration_thread() {
     );
     let mut buf = [0u8; 64];
     while CALIBRATION_ACTIVE.load(Ordering::SeqCst) && start.elapsed() < CALIBRATION_MAX_DURATION {
+        let last_poll = CALIBRATION_LAST_POLL.lock().map(|l| *l).unwrap_or(None);
+        if calibration_poll_lapsed(last_poll, Instant::now(), CALIBRATION_POLL_TIMEOUT) {
+            println!("[calibration] The page stopped asking for the depths; ending the measurement.");
+            break;
+        }
         for (_interface, device) in &devices {
             if let Ok(len) = device.read(&mut buf)
                 && len > NUM_KEYS
@@ -454,7 +482,7 @@ fn handle_request(request: tiny_http::Request) {
 
     let result = match (method, url.as_str()) {
         (Method::Get, "/") => request.respond(
-            Response::from_string(ASSET_HTML)
+            Response::from_string(if crate::cfg().configui.ui == "classic" { CLASSIC_HTML } else { ASSET_HTML })
                 .with_header(header("Content-Type", "text/html; charset=utf-8")),
         ),
         (Method::Get, "/api/key-options") => {
@@ -473,6 +501,7 @@ fn handle_request(request: tiny_http::Request) {
             request.respond(json_response(json, 200))
         }
         (Method::Post, "/api/calibration/start") => {
+            note_calibration_poll();
             if CALIBRATION_ACTIVE.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
                 std::thread::spawn(run_calibration_thread);
             }
@@ -483,6 +512,7 @@ fn handle_request(request: tiny_http::Request) {
             request.respond(json_response("{\"ok\":true}".to_string(), 200))
         }
         (Method::Get, "/api/calibration/live") => {
+            note_calibration_poll();
             let depths = CALIBRATION_DEPTHS.lock().map(|d| *d).unwrap_or([0; NUM_KEYS]);
             // Hand out the peaks since the last poll and start over from the
             // current depths.
@@ -649,6 +679,16 @@ mod tests {
         assert_eq!(v2, serde_json::json!({"model": "v2", "name": "Tartarus V2", "analog": false, "experimental": true}));
         let none = serde_json::to_value(DeviceInfo::of(None)).unwrap();
         assert_eq!(none, serde_json::json!({"model": null, "name": null, "analog": true, "experimental": false}));
+    }
+
+    #[test]
+    fn the_measurement_ends_once_the_page_stops_asking() {
+        let now = Instant::now();
+        let timeout = Duration::from_secs(5);
+        assert!(!calibration_poll_lapsed(Some(now), now, timeout));
+        assert!(!calibration_poll_lapsed(Some(now), now + Duration::from_secs(5), timeout));
+        assert!(calibration_poll_lapsed(Some(now), now + Duration::from_millis(5001), timeout));
+        assert!(calibration_poll_lapsed(None, now, timeout));
     }
 
     #[test]

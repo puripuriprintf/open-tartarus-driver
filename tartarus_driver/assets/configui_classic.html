@@ -1,0 +1,3477 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tartarus series Key Remap Settings</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f5f7;
+    --panel: #ffffff;
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --border: #d8d8dc;
+    --accent: #0071e3;
+    --accent-text: #ffffff;
+    --ok: #1e8e3e;
+    --err: #d93025;
+    /* Depth gauges while the key counts as pressed (Sensitivity tab). */
+    --pressed: #82d95b;
+    --pressed-line: #2e7d32;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e;
+      --panel: #2c2c2e;
+      --text: #f5f5f7;
+      --muted: #9a9aa0;
+      --border: #48484a;
+      --accent: #409cff;
+      --accent-text: #0b0b0c;
+      --pressed: #82d95b;
+      --pressed-line: #2e7d32;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 2rem 1.5rem 4rem;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", "Yu Gothic UI", system-ui, sans-serif;
+    line-height: 1.5;
+  }
+  .titlebar { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .title-group { display: flex; align-items: baseline; gap: 0.5rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 0.25rem; }
+  .version-tag { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+  .device-tag { font-size: 0.78rem; font-weight: 600; color: var(--accent); border: 1px solid currentColor; border-radius: 999px; padding: 0.05rem 0.55rem; white-space: nowrap; cursor: help; }
+  .sub { color: var(--muted); margin: 0 0 1.5rem; font-size: 0.9rem; }
+  #language-select {
+    padding: 0.3rem 0.5rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    font-size: 0.85rem;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    max-width: 900px;
+    margin: 0 auto 1.5rem;
+  }
+  .panel h2 { font-size: 1.05rem; margin: 0 0 1rem; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 0.35rem 0.5rem; font-size: 0.92rem; }
+  th { color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); }
+  tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+  td:first-child { color: var(--muted); width: 4.5rem; font-variant-numeric: tabular-nums; }
+  select {
+    width: 100%;
+    padding: 0.3rem 0.4rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.92rem;
+  }
+  .key-picker {
+    display: flex;
+    gap: 0.3rem;
+  }
+  .key-picker .key-cat {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 6.5rem;
+  }
+  .key-picker .key-val {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .key-picker .key-sub {
+    flex: 0 0 auto;
+    width: 8.5rem;
+  }
+  .key-picker .key-sub[hidden] { display: none; }
+  th.layer-col-unreachable,
+  td.layer-col-unreachable {
+    opacity: 0.4;
+    background-image: repeating-linear-gradient(45deg, var(--border) 0, var(--border) 1px, transparent 1px, transparent 7px);
+  }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .panel-head h2 { margin: 0; }
+  .view-switch { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .view-switch button { border-radius: 0; background: var(--bg); color: var(--text); padding: 0.35rem 0.9rem; font-size: 0.85rem; }
+  .view-switch button.active { background: var(--accent); color: var(--accent-text); }
+  #analog-table { table-layout: fixed; width: 100%; }
+  #analog-table col.c-key { width: 5.5rem; }
+  #analog-table col.c-mods { width: 34rem; }
+  #analog-table { min-width: 62rem; }
+  #analog-table .key-picker { max-width: 26rem; }
+  #table-view h3 { font-size: 0.98rem; margin: 1.5rem 0 0.75rem; }
+  /* v1.1.0: device layout */
+  .layer-tabs { display: flex; gap: 0.4rem; margin-bottom: 1rem; flex-wrap: wrap; }
+  .layer-tabs button {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    font-weight: 600;
+    padding: 0.4rem 1.1rem;
+  }
+  .layer-tabs button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .layer-tabs button.layer-col-unreachable {
+    opacity: 0.45;
+    background-image: repeating-linear-gradient(45deg, var(--border) 0, var(--border) 1px, transparent 1px, transparent 7px);
+  }
+  /* Room for the selected key's glow (.dkey.selected box-shadow 3px + border):
+     keys at the picture's edge would otherwise have it clipped by overflow. */
+  .device-wrap { overflow-x: auto; padding: 5px; }
+  .device {
+    position: relative;
+    width: 490px;
+    height: 474px;
+    margin: 0 auto;
+  }
+  .dkey {
+    position: absolute;
+    width: 64px;
+    height: 64px;
+    padding: 4px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-weight: 600;
+    font-size: 0.78rem;
+    line-height: 1.15;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    overflow: hidden;
+    word-break: break-all;
+    text-align: center;
+  }
+  .dkey:hover { border-color: var(--accent); }
+  .dkey .num { color: var(--muted); font-size: 0.68rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dkey .val { display: block; max-width: 100%; white-space: normal; word-break: normal; overflow-wrap: anywhere; }
+  /* Japanese wraps between phrases ("次の / レイヤー"), not in the middle of a word. */
+  :lang(ja) .dkey .val { word-break: auto-phrase; }
+  .dkey.selected { border: 2px solid var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .dkey.wheel { width: 76px; height: 40px; border-radius: 6px; }
+  .dkey.dpad { width: 54px; height: 54px; }
+  .dkey.hyper { width: 64px; height: 64px; border-radius: 50%; }
+  .dkey.key20 { width: 120px; height: 64px; border-radius: 14px; }
+  .wheel-box {
+    position: absolute;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+  }
+  .wheel-title { position: absolute; width: 114px; text-align: center; color: var(--muted); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+  .wheel-marker { position: absolute; width: 14px; height: 14px; color: var(--text); pointer-events: none; }
+  .wheel-marker svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+  .editor { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: 1rem; }
+  .editor h3 { font-size: 0.98rem; margin: 0 0 0.75rem; }
+  .editor-row { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.7rem; flex-wrap: wrap; }
+  .editor-row > .row-label { color: var(--muted); font-size: 0.85rem; min-width: 5.5rem; }
+  .mod-item { display: inline-flex; align-items: center; gap: 0.25rem; margin-right: 0.5rem; }
+  /* Table view: the D-pad, the wheel and Hyper take modifiers, so each of
+     their keys gets a full row (modifiers, then the key) instead of a grid cell. */
+  #table-dpad, #table-wheel, #table-hyper { grid-template-columns: 1fr; }
+  #table-dpad .field > div, #table-wheel .field > div, #table-hyper .field > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0; }
+  .table-single-mods { display: inline-flex; flex-wrap: wrap; align-items: center; margin-right: 0.5rem; }
+  .field .table-single-mods label { display: inline; font-size: inherit; color: inherit; margin: 0; }
+  /* Extra keys of a multi-key assignment ("W+A+S+D"): removable chips
+     after the key picker. */
+  .extra-keys { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.35rem; }
+  .extra-keys:empty { display: none; }
+  .extra-key { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.1rem 0.2rem 0.1rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); font-size: 0.85rem; }
+  .extra-key button { padding: 0 0.35rem; font-size: 0.85rem; line-height: 1.2; background: transparent; color: var(--muted); }
+  .extra-key button:hover { color: var(--err); }
+  #editor-key-slot { flex: 1 1 18rem; max-width: 26rem; }
+  button.secondary { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 0.4rem 1rem; font-size: 0.88rem; }
+  button.capturing { background: var(--err); color: #fff; }
+  #capture-status { font-size: 0.88rem; }
+  #capture-status.err { color: var(--err); }
+  .grid4 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 1rem;
+  }
+  /* The layer indicator's lamp checkboxes, in a row as tall as an input. */
+.lamp-checks { display: flex; gap: 0.7rem; align-items: center; min-height: 2.1rem; }
+.field .lamp-checks label { display: flex; align-items: center; gap: 0.25rem; margin: 0; font-size: 0.9rem; color: var(--text); white-space: nowrap; }
+.field .lamp-checks input { width: auto; margin: 0; }
+/* Lighting tab: LED and the layer indicator in one panel, fields packed left. */
+  .light-group + .light-group { border-top: 1px solid var(--border); margin-top: 1.1rem; padding-top: 1rem; }
+  .light-group h2 { margin-bottom: 0.7rem; }
+  .light-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1.25rem; }
+  .light-row .field { width: 11rem; }
+  .light-row .field.slider-field { width: 17rem; }
+  .light-row .field.lamp-field { width: auto; }
+  .light-row .field select, .light-row .field input:not([type="checkbox"]) { width: 100%; }
+  .light-row .field.check label { display: flex; align-items: center; height: 2.1rem; margin: 0; color: var(--text); font-size: 0.9rem; }
+  .light-row details.help { margin-bottom: 0.35rem; }
+  .field label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.3rem; }
+  input[type="number"] {
+    width: 100%;
+    padding: 0.3rem 0.4rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.92rem;
+  }
+  .hint { color: var(--muted); font-size: 0.85rem; margin: 0.75rem 0 0; }
+  .calib-row { display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0; }
+  /* The Layout / Table switch sits at the panel's top right in both tabs,
+     pinned to the top so a taller row beside it can't move it. */
+  .panel-head:has(> .view-switch) { flex-wrap: nowrap; align-items: flex-start; }
+  .panel-head:has(> .view-switch) > :first-child { flex: 1 1 auto; min-width: 0; }
+  .panel-head > .view-switch { flex: 0 0 auto; margin-left: auto; }
+  .panel-head.sens-head { margin-bottom: 0; }
+  /* Sensitivity layout view: depth fill from the bottom, t_on / t_off lines. */
+  .device.sens-device { width: 408px; height: 280px; }
+  .sens-device .dkey { justify-content: flex-start; padding-top: 6px; }
+  /* The labels sit above the fill and the threshold lines, on their own
+     backdrop so a line through them doesn't make them hard to read. */
+  .sens-device .dkey > .num, .sens-device .dkey > .val { position: relative; z-index: 2; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--bg) 85%, transparent); }
+  .sens-device .dkey .val { white-space: nowrap; padding: 0 2px; font-size: 0.7rem; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sens-device .dkey.override .val { color: var(--accent); }
+  .sens-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: color-mix(in srgb, var(--accent) 35%, transparent); pointer-events: none; }
+  .sens-line { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid var(--accent); pointer-events: none; z-index: 1; }
+  .sens-line.off { border-top: 2px dashed var(--muted); }
+  /* While a key counts as pressed, its fill and edge turn green, as do the
+     depth bars of the editor and the table (.depth-bar.pressed). */
+  .sens-device .dkey.pressed { border-color: var(--pressed); box-shadow: inset 0 0 0 1px var(--pressed); }
+  .sens-device .dkey.selected.pressed { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 0 0 1px var(--pressed); }
+  .sens-device .dkey.pressed .sens-fill { background: var(--pressed); }
+  .sens-device .dkey.pressed .sens-line.on { border-top-color: var(--pressed-line); }
+  #sens-editor input[type="number"] { width: 6rem; }
+  .check-label { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
+  .check-label input { width: 1.1rem; height: 1.1rem; margin: 0; }
+  .sens-legend { margin-top: 0.4rem; }
+  .calib-row button { padding: 0.4rem 1rem; font-size: 0.85rem; }
+  td input[type="number"] { width: 4.5rem; }
+  /* v1.1.0: a slider beside the number boxes with a wide range (addSlider). */
+  .num-slider { display: inline-flex; align-items: center; gap: 0.5rem; }
+  .num-slider input[type="range"] { width: 8rem; height: 2.1rem; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .num-slider input[type="range"]:disabled { cursor: default; opacity: 0.45; }
+  #sens-editor .num-slider input[type="range"] { width: 9rem; }
+  td .num-slider input[type="range"] { width: 6.5rem; }
+  .light-row .field .num-slider { display: flex; width: 100%; }
+  .light-row .field .num-slider input[type="range"] { flex: 1 1 auto; width: auto; min-width: 0; }
+  .light-row .field .num-slider input[type="number"] { flex: 0 0 auto; width: 4.5rem; }
+  /* v1.1.0: page text can't be drag-selected; text boxes still can. */
+  body { -webkit-user-select: none; user-select: none; }
+  input, textarea { -webkit-user-select: text; user-select: text; }
+  td input[type="checkbox"], .table-single-mods input[type="checkbox"] { width: 1.1rem; height: 1.1rem; }
+  .depth-bar-wrap {
+    position: relative;
+    display: inline-block;
+    vertical-align: middle;
+    width: 90px;
+    height: 0.85rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-right: 0.4rem;
+  }
+  .depth-bar {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 0%;
+    background: var(--accent);
+  }
+  .depth-bar.pressed { background: var(--pressed); }
+  .actions {
+    max-width: 900px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    position: sticky;
+    bottom: 0;
+    background: var(--bg);
+    padding: 1rem 0;
+  }
+  button {
+    appearance: none;
+    border: none;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--accent-text);
+    font-size: 0.95rem;
+    font-weight: 600;
+    padding: 0.6rem 1.4rem;
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.5; cursor: default; }
+  #status { font-size: 0.9rem; }
+  #status.ok { color: var(--ok); }
+  #status.err { color: var(--err); }
+
+  /* v1.1.0: one-screen layout — top bar + tabs, sections fill the window */
+  html, body { height: 100%; }
+  body {
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.6rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    flex-wrap: wrap;
+  }
+  .topbar h1 { font-size: 1.15rem; margin: 0; }
+  .topbar .title-group { align-items: center; }
+  /* Folder-style tabs sitting on top of the settings panel, lined up with
+     its left edge (same width rule as .section inside main's padding). */
+  .main-tabs {
+    display: flex;
+    /* The tabs sit on the panel's top edge, even beside the taller preset tools. */
+    align-items: flex-end;
+    gap: 0.25rem;
+    flex: 0 0 auto;
+    position: relative;
+    z-index: 1;
+    /* --gutter: main's reserved scrollbar width (set from JS), so the tabs
+       stay lined up with the panel below, which is centred in what's left. */
+    width: min(1180px, calc(100% - 2.5rem - var(--gutter, 0px)));
+    margin: 0.9rem auto -1px;
+    left: calc(var(--gutter, 0px) / -2);
+    padding: 0 0 0 0.75rem;
+    box-sizing: border-box;
+    overflow-x: auto;
+  }
+  .main-tabs button {
+    flex: 0 0 auto;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    padding: 0.4rem 1rem;
+  }
+  .main-tabs button:hover { color: var(--text); }
+  .main-tabs button.active {
+    background: var(--panel);
+    color: var(--text);
+    border-color: var(--border);
+    box-shadow: inset 0 2px 0 var(--accent);
+  }
+  .top-actions { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; }
+  .top-actions button { padding: 0.45rem 1.3rem; }
+  main { flex: 1 1 auto; min-height: 0; padding: 0 1.25rem 0.9rem; overflow: auto;
+    /* Room for the scrollbar is kept even when it isn't shown, so the
+       Layout / Table switch doesn't move when one tab scrolls and another
+       doesn't. */
+    scrollbar-gutter: stable; }
+  .section { display: none; height: 100%; flex-direction: column; gap: 0.9rem; max-width: 1180px; margin: 0 auto; }
+  .section.active { display: flex; }
+  .section .panel { margin: 0; max-width: none; padding: 0.9rem 1.2rem; }
+  .panel.grow { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .hs-row { display: flex; align-items: center; gap: 0.6rem 1.2rem; flex-wrap: wrap; }
+  .hs-row h2 { margin: 0 0.4rem 0 0; }
+  .field.inline { display: flex; align-items: center; gap: 0.45rem; }
+  .field.inline label { margin: 0; white-space: nowrap; }
+  .field.inline select, .field.inline input { width: auto; }
+  .field.inline input[type="number"] { width: 5rem; }
+  .panel-head { margin-bottom: 0.6rem; }
+  .layer-tabs { margin-bottom: 0; align-items: center; }
+  .layout-grid { display: flex; gap: 1.5rem; align-items: flex-start; flex: 1 1 auto; min-height: 0; }
+  .layout-grid .device-wrap { flex: 0 0 auto; }
+  .layout-grid .device { margin: 0; }
+  .layout-grid .editor { flex: 1 1 20rem; min-width: 18rem; border-top: none; margin-top: 0; padding: 0 0 0 1.5rem; border-left: 1px solid var(--border); }
+  .layout-grid #editor-key-slot { max-width: none; }
+  #capture-status { min-height: 1.3rem; font-size: 0.88rem; }
+  .scroll-area { flex: 1 1 auto; min-height: 0; overflow: auto; }
+  .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 0.9rem; align-items: start; }
+  .calib-row { margin: 0.75rem 0; }
+  details.help { display: inline-block; position: relative; }
+  details.help > summary {
+    list-style: none;
+    cursor: pointer;
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+  }
+  details.help > summary::-webkit-details-marker { display: none; }
+  details.help[open] > summary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  details.help > .hint {
+    position: absolute;
+    z-index: 10;
+    top: 1.7rem;
+    left: 0;
+    width: min(32rem, 80vw);
+    margin: 0;
+    padding: 0.75rem 0.9rem;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+    font-weight: 400;
+  }
+  .top-actions details.help > .hint { left: auto; right: 0; }
+  /* Sizes never depend on the display language: fixed widths, no wrapping. */
+  button, label, h1, h2, h3, th, .num { white-space: nowrap; }
+  .topbar { flex-wrap: nowrap; flex: 0 0 3.4rem; height: 3.4rem; padding-top: 0; padding-bottom: 0; }
+  .topbar > * { flex-shrink: 0; }
+  .topbar .title-group { flex: 1 1 auto; min-width: 0; }
+  .topbar h1 { flex: 0 1 auto; min-width: 0; font-size: 1.1rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
+  .topbar .title-group > :not(h1) { flex-shrink: 0; }
+  .main-tabs button { width: 7.5rem; }
+  /* Same control heights whatever the language/font fallback */
+  button, select, input[type="number"], input[type="color"] { height: 2.1rem; line-height: 1.2; box-sizing: border-box; }
+  .layer-tabs button, .view-switch button, .main-tabs button, .top-actions button { padding-top: 0; padding-bottom: 0; }
+  .hs-row, .calib-row, .editor-row { min-height: 2.1rem; }
+  table td, table th { height: 2.5rem; }
+  #save-btn { width: 7rem; padding-left: 0; padding-right: 0; }
+  #language-select { width: 7rem; }
+  /* v1.1.0: messages float at the bottom right, in full (they used to be cut
+     off in a narrow slot of the top bar). Click one to close it. */
+  #status {
+    position: fixed; right: 1rem; bottom: 1rem; z-index: 45;
+    max-width: min(34rem, calc(100vw - 2rem)); padding: 0.6rem 0.95rem;
+    background: var(--panel); color: var(--text); border: 1px solid var(--border); border-left-width: 4px;
+    border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+    font-size: 0.88rem; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; text-align: left; cursor: pointer;
+  }
+  #status:empty { display: none; }
+  #status.ok { color: var(--ok); border-left-color: var(--ok); }
+  #status.err { color: var(--err); border-left-color: var(--err); }
+  .top-actions { flex-shrink: 0; min-width: 0; }
+  .top-actions > select, .top-actions > button { flex-shrink: 0; }
+  /* v1.1.0: the presets, at the right of the tab row */
+  .tab-tools { margin-left: auto; display: flex; align-items: center; gap: 0.9rem; padding: 0 0.1rem 0.3rem 1rem; flex: 0 0 auto; }
+  .preset-tools { display: flex; align-items: center; gap: 0.4rem; }
+  /* Narrow window: the tools get their own row above the tabs. */
+  @media (max-width: 1060px) {
+    .main-tabs { flex-wrap: wrap; overflow: visible; }
+    .tab-tools { order: -1; flex: 1 0 100%; justify-content: flex-end; padding: 0 0 0.45rem; }
+  }
+  @media (max-width: 560px) {
+    .preset-label { display: none; }
+    .preset-tools #preset-select { width: 9rem; }
+  }
+  .preset-tools[hidden] { display: none; }
+  .preset-label { font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
+  #preset-select { width: 12rem; padding: 0.3rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 0.85rem; }
+  .main-tabs .tab-tools button { width: auto; border: 1px solid var(--border); border-radius: 6px; padding: 0 0.7rem; color: var(--text); background: var(--panel); font-size: 1rem; line-height: 1; }
+  .main-tabs .tab-tools button:hover { border-color: var(--accent); }
+  .menu { position: fixed; z-index: 40; min-width: 16rem; max-width: 22rem; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 0.3rem; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
+  .menu[hidden] { display: none; }
+  .menu button { display: block; width: 100%; height: auto; text-align: left; white-space: normal; background: none; color: var(--text); border-radius: 6px; padding: 0.45rem 0.7rem; font-size: 0.88rem; font-weight: 600; }
+  .menu button:hover:not(:disabled) { background: var(--bg); }
+  .menu button.danger { color: var(--err); }
+  .menu button small { display: block; color: var(--muted); font-size: 0.76rem; font-weight: 400; margin-top: 0.1rem; }
+  .menu hr { border: 0; border-top: 1px solid var(--border); margin: 0.3rem 0.2rem; }
+  .modal-back { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.45); display: grid; place-items: center; }
+  .modal { width: min(30rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 1.2rem 1.4rem; box-shadow: 0 20px 60px rgba(0,0,0,0.35); }
+  .modal h3 { margin: 0 0 0.6rem; font-size: 1.05rem; white-space: normal; }
+  .modal p { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.9rem; }
+  .modal ul { margin: 0 0 0.6rem; padding-left: 1.2rem; color: var(--muted); font-size: 0.84rem; max-height: 14rem; overflow: auto; }
+  .modal .dlg-input { width: 100%; height: 2.1rem; padding: 0.3rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.95rem; }
+  .modal-row { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
+  .modal-row button { min-width: 6rem; }
+  .modal-row button.danger { background: var(--err); color: #fff; }
+  /* v1.1.0: Settings tab */
+  .settings-panel .light-group h2 { margin-bottom: 0.6rem; }
+  .setting-check { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.95rem; cursor: pointer; }
+  .setting-check[hidden] { display: none; }
+  .setting-check input { margin: 0; width: 1.05rem; height: 1.05rem; }
+  .setting-note { color: var(--muted); font-size: 0.85rem; margin: 0.55rem 0 0; max-width: 46rem; line-height: 1.55; }
+  .setting-note[hidden] { display: none; }
+  .setting-note.warn, .setting-note.err { color: var(--err); }
+  .setting-note b.alert { color: var(--err); }
+  .setting-note.ok { color: var(--ok); }
+  .setting-note code { font-size: 0.8rem; word-break: break-all; }
+  .winusb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
+  .winusb-state { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.95rem; font-weight: 600; }
+  .winusb-state::before { content: ""; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--muted); }
+  .winusb-state.on::before { background: var(--ok); }
+  .winusb-state.warn::before { background: var(--err); }
+  .winusb-state.busy::before { background: var(--accent); }
+  #winusb-btn { width: auto; min-width: 9.5rem; padding: 0 1rem; }
+  .layer-tabs button { width: 8.5rem; padding-left: 0; padding-right: 0; }
+  .view-switch button { width: 6.5rem; padding-left: 0; padding-right: 0; }
+  .hs-row h2 { width: 10.5rem; overflow: hidden; text-overflow: ellipsis; }
+  .field.inline label { width: 6.5rem; text-align: right; overflow: hidden; text-overflow: ellipsis; }
+  /* The Sensitivity row: heading and labels as wide as their text, so t_on
+     and t_off sit right after it (and wrap neatly in a narrow window)
+     instead of being pushed apart by fixed widths. */
+  .sens-row .field.inline label { width: auto; text-align: left; }
+  .row-label { width: 6rem; min-width: 6rem !important; }
+  .mod-item { margin-right: 1rem !important; }
+  .key-picker .key-cat { width: 9.5rem; min-width: 9.5rem; }
+  /* Same width as the key category list it lines up with; wider only while waiting. */
+  #capture-btn { width: auto; min-width: 9.5rem; }
+  #capture-cancel-btn { width: 7rem; }
+  #calib-toggle-btn { width: 15rem; }
+  .editor h3 { overflow: hidden; text-overflow: ellipsis; }
+  /* Sensitivity table: fixed columns so live depth numbers never shift the layout */
+  #perkey-table { table-layout: fixed; width: 100%; }
+  #perkey-table td, #perkey-table th { overflow: hidden; text-overflow: ellipsis; }
+  #perkey-table .depth-num, #perkey-table td { font-variant-numeric: tabular-nums; }
+  .depth-num { display: inline-block; width: 3ch; text-align: right; }
+  /* Narrow windows: the editor moves below the picture and the page scrolls
+     as a whole instead of squeezing the panels. */
+  @media (max-width: 1040px) {
+    .section { height: auto; }
+    .panel.grow { flex: 0 0 auto; }
+    .scroll-area { overflow: visible; overflow-x: auto; }
+    .layout-grid { flex-direction: column; gap: 1rem; }
+    .layout-grid .editor { width: 100%; min-width: 0; box-sizing: border-box; border-left: none; padding: 1rem 0 0; border-top: 1px solid var(--border); }
+    /* Table view: each key on two lines (modifiers, then the key). */
+    #analog-table { min-width: 0; }
+    #analog-table colgroup, #analog-table thead { display: none; }
+    #analog-table, #analog-table tbody { display: block; }
+    #analog-table tr { display: grid; grid-template-columns: 5.5rem 1fr; border-bottom: 1px solid var(--border); padding: 0.3rem 0; }
+    #analog-table td { height: auto; border: none; padding: 0.2rem 0.4rem; }
+    #analog-table td:first-child { grid-row: span 2; align-self: center; }
+    #analog-table .key-picker { max-width: 26rem; }
+    /* Sensitivity table: narrower columns. */
+    #perkey-table col:nth-child(1) { width: 4.5rem !important; }
+    #perkey-table col:nth-child(2) { width: 9rem !important; }
+    #perkey-table col:nth-child(3) { width: 4.5rem !important; }
+    #perkey-table col:nth-child(4) { width: 5.5rem !important; }
+    #perkey-table col:nth-child(5), #perkey-table col:nth-child(6) { width: 6rem !important; }
+  }
+  @media (max-width: 640px) {
+    .topbar .version-tag { display: none; }
+    main { padding: 0 0.6rem 0.6rem; }
+    .main-tabs { width: calc(100% - 1.2rem - var(--gutter, 0px)); margin-top: 0.6rem; padding-left: 0.4rem; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="title-group">
+      <h1 data-i18n="pageTitle">Tartarus series Key Remap Settings</h1>
+      <span id="version-tag" class="version-tag"></span>
+      <span id="device-tag" class="device-tag" hidden></span>
+      <details class="help"><summary>?</summary><p class="hint" data-i18n-html="subtitleHtml"></p></details>
+    </div>
+    <div class="top-actions">
+      <span id="status"></span>
+      <select id="language-select">
+        <option value="en">English</option>
+        <option value="ja">日本語</option>
+      </select>
+      <button id="save-btn" data-i18n="btnSave">Save</button>
+    </div>
+  </header>
+  <nav class="main-tabs" id="main-tabs">
+    <button type="button" data-main-tab="keys" data-i18n="tabKeys">Keys</button>
+    <button type="button" data-main-tab="sensitivity" data-i18n="tabSensitivity">Sensitivity</button>
+    <button type="button" data-main-tab="lighting" data-i18n="tabLighting">Lighting</button>
+    <button type="button" data-main-tab="settings" data-i18n="tabSettings">Settings</button>
+    <div class="tab-tools">
+      <div class="preset-tools" id="preset-tools" hidden>
+        <span class="preset-label" data-i18n="presetLabel">Preset</span>
+        <select id="preset-select"></select>
+        <button type="button" id="preset-menu-btn" class="secondary" aria-haspopup="true">⋯</button>
+      </div>
+    </div>
+  </nav>
+  <div class="menu" id="preset-menu" hidden>
+    <button type="button" data-act="new"><span data-i18n="menuNew">New preset…</span><small data-i18n="menuNewSub"></small></button>
+    <button type="button" data-act="rename"><span data-i18n="menuRename">Rename…</span></button>
+    <button type="button" data-act="delete" class="danger"><span data-i18n="menuDelete">Delete</span></button>
+    <hr>
+    <button type="button" data-act="import"><span data-i18n="menuImport">Import…</span><small data-i18n="menuImportSub"></small></button>
+    <button type="button" data-act="export"><span data-i18n="menuExport">Export…</span><small data-i18n="menuExportSub"></small></button>
+  </div>
+  <input type="file" id="import-file" accept=".synapse4,.json" hidden>
+
+  <main>
+  <!-- ===== Keys tab ===== -->
+  <section class="section" data-section="keys">
+    <div class="panel grow" id="layout-panel">
+      <div class="panel-head">
+        <div class="layer-tabs" id="layer-tabs">
+          <button type="button" data-tab-layer="0" data-i18n="thDefaultLayer">Default</button>
+          <button type="button" data-tab-layer="1" data-layer="1" data-i18n="thLayer1">Layer1</button>
+          <button type="button" data-tab-layer="2" data-layer="2" data-i18n="thLayer2">Layer2</button>
+          <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintLayoutHtml"></p></details>
+        </div>
+        <div class="view-switch" id="view-switch">
+          <button type="button" data-view="layout" data-i18n="viewLayout">Layout</button>
+          <button type="button" data-view="table" data-i18n="viewTable">Table</button>
+        </div>
+      </div>
+
+      <div id="layout-view" class="layout-grid">
+        <div class="device-wrap"><div class="device" id="device"></div></div>
+        <div class="editor" id="editor">
+          <h3 id="editor-title"></h3>
+          <div class="editor-row" id="editor-mods-row">
+            <span class="row-label" data-i18n="labelModifiers">Modifiers</span>
+            <span id="editor-mods"></span>
+          </div>
+          <div class="editor-row">
+            <span class="row-label" data-i18n="labelKey">Key</span>
+            <div id="editor-key-slot"></div>
+          </div>
+          <div class="editor-row">
+            <!-- Empty label: the button lines up with the key category list above. -->
+            <span class="row-label" aria-hidden="true"></span>
+            <button type="button" class="secondary" id="capture-btn" data-i18n="btnCapture">Press a key to set</button>
+            <button type="button" class="secondary" id="capture-cancel-btn" data-i18n="btnCancel" style="display:none">Cancel</button>
+            <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintCaptureHtml"></p></details>
+          </div>
+          <div id="capture-status"></div>
+        </div>
+      </div>
+
+      <!-- The pre-v1.1.0 table view, kept as an alternative. Built from `state`. -->
+      <div id="table-view" class="scroll-area" style="display:none">
+        <table id="analog-table">
+          <colgroup><col class="c-key"><col class="c-mods"><col></colgroup>
+          <thead>
+            <tr>
+              <th data-i18n="thKey">Key</th>
+              <th data-i18n="labelModifiers">Modifiers</th>
+              <th data-i18n="thAssignment">Assigned Key</th>
+            </tr>
+          </thead>
+          <tbody id="analog-body"></tbody>
+        </table>
+        <p class="hint" data-i18n-html="hintTableHtml"></p>
+        <h3 data-i18n="panelDpad">D-pad</h3>
+        <div class="grid4" id="table-dpad"></div>
+        <h3 data-i18n="panelWheel">Wheel / Middle Click</h3>
+        <div class="grid4" id="table-wheel"></div>
+        <h3 data-i18n="panelHyper">Hyper Response</h3>
+        <div class="grid4" id="table-hyper"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Sensitivity tab ===== -->
+  <section class="section" data-section="sensitivity">
+    <div class="panel grow">
+      <div class="panel-head sens-head">
+      <div class="hs-row sens-row">
+        <div class="field inline">
+          <label data-i18n="labelTOn">Actuation point</label>
+          <input type="number" id="t-on" min="1" max="255">
+        </div>
+        <div class="field inline">
+          <label data-i18n="labelTOff">Release point</label>
+          <input type="number" id="t-off" min="0" max="254">
+        </div>
+        <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintSensitivityHtml"></p></details>
+      </div>
+        <!-- Same place as the Keys tab's switch, so it doesn't jump when
+             switching tabs. -->
+        <div class="view-switch" id="sens-view-switch">
+          <button type="button" data-sens-view="layout" data-i18n="viewLayout">Layout</button>
+          <button type="button" data-sens-view="table" data-i18n="viewTable">Table</button>
+        </div>
+      </div>
+
+      <div class="calib-row">
+        <button id="calib-toggle-btn" type="button" data-i18n="btnCalibStart">Start Calibration</button>
+        <span id="calib-status" class="hint" style="margin:0;"></span>
+        <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintCalibrationHtml"></p></details>
+      </div>
+
+      <!-- Layout view: the analog keys as on the device, each showing its
+           thresholds and (while measuring) its live depth. Reads and writes the
+           same inputs as the table below, which stay the source of truth. -->
+      <div id="sens-layout-view" class="layout-grid">
+        <div class="device-wrap"><div class="device sens-device" id="sens-device"></div></div>
+        <div class="editor" id="sens-editor">
+          <h3 id="sens-editor-title"></h3>
+          <div class="editor-row">
+            <span class="row-label" data-i18n="thCurrent">Current</span>
+            <span class="depth-bar-wrap"><span class="depth-bar" id="sens-ed-bar"></span></span>
+            <span class="depth-num" id="sens-ed-num">0</span>
+          </div>
+          <div class="editor-row">
+            <span class="row-label" data-i18n="thObservedMax">Max seen</span>
+            <span class="depth-num" id="sens-ed-max">0</span>
+          </div>
+          <div class="editor-row">
+            <label class="check-label"><input type="checkbox" id="sens-ed-enable"><span data-i18n="labelPerKeyOverride">Use its own thresholds</span></label>
+          </div>
+          <div class="editor-row">
+            <span class="row-label" data-i18n="thTOn">Actuation point</span>
+            <input type="number" id="sens-ed-ton" min="1" max="255">
+          </div>
+          <div class="editor-row">
+            <span class="row-label" data-i18n="thTOff">Release point</span>
+            <input type="number" id="sens-ed-toff" min="0" max="254">
+          </div>
+          <p class="hint sens-legend" data-i18n-html="hintSensLayoutHtml"></p>
+        </div>
+      </div>
+
+      <div class="scroll-area" id="sens-table-view" style="display:none">
+        <table id="perkey-table">
+          <colgroup>
+            <col style="width:6rem"><col style="width:12rem"><col style="width:8rem">
+            <col style="width:9rem"><col style="width:12rem"><col style="width:12rem">
+          </colgroup>
+          <thead>
+            <tr>
+              <th data-i18n="thKey">Key</th>
+              <th data-i18n="thCurrent">Current</th>
+              <th data-i18n="thObservedMax">Observed Max</th>
+              <th data-i18n="thOverride">Override</th>
+              <th data-i18n="thTOn">Actuation point</th>
+              <th data-i18n="thTOff">Release point</th>
+            </tr>
+          </thead>
+          <tbody id="perkey-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Lighting tab ===== -->
+  <section class="section" data-section="lighting">
+    <div class="panel light-panel">
+      <div class="light-group">
+        <h2 data-i18n="panelLighting">Lighting (LED)</h2>
+        <div class="light-row">
+          <div class="field">
+            <label data-i18n="labelEffect">Effect</label>
+            <select id="lighting-effect">
+              <option value="none" data-i18n="optEffectNone">Don't change</option>
+              <option value="off" data-i18n="optEffectOff">Off</option>
+              <option value="static" data-i18n="optEffectStatic">Static</option>
+              <option value="breathing" data-i18n="optEffectBreathing">Breathing</option>
+              <option value="spectrum" data-i18n="optEffectSpectrum">Spectrum</option>
+              <option value="wave" data-i18n="optEffectWave">Wave</option>
+              <option value="reactive" data-i18n="optEffectReactive">Reactive</option>
+            </select>
+          </div>
+          <div class="field" id="lighting-color-field">
+            <label data-i18n="labelColor">Color</label>
+            <input type="color" id="lighting-color">
+          </div>
+          <div class="field slider-field" id="lighting-brightness-field">
+            <label data-i18n="labelBrightness">Brightness (0-255)</label>
+            <input type="number" id="lighting-brightness" min="0" max="255">
+          </div>
+          <div class="field" id="lighting-direction-field">
+            <label data-i18n="labelDirection">Direction</label>
+            <select id="lighting-direction">
+              <option value="left" data-i18n="optDirLeft">Left</option>
+              <option value="right" data-i18n="optDirRight">Right</option>
+            </select>
+          </div>
+          <div class="field" id="lighting-speed-field">
+            <label data-i18n="labelSpeed">Speed (1-4)</label>
+            <input type="number" id="lighting-speed" min="1" max="4">
+          </div>
+          <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintLightingHtml"></p></details>
+        </div>
+      </div>
+      <div class="light-group">
+        <h2 data-i18n="panelLayerIndicator">Layer Indicator</h2>
+        <div class="light-row">
+          <div class="field check">
+            <label>
+              <input type="checkbox" id="layer-indicator-enabled" style="width:auto;margin-right:0.4rem;">
+              <span data-i18n="labelLayerIndicatorEnable">Enable</span>
+            </label>
+          </div>
+          <div class="field" id="layer-indicator-mode-field">
+            <label data-i18n="labelIndicatorMode">Show it on</label>
+            <select id="layer-indicator-mode">
+              <option value="lamp" data-i18n="optIndicatorLamp">Side lamps</option>
+              <option value="keys" data-i18n="optIndicatorKeys">Key lighting</option>
+              <option value="both" data-i18n="optIndicatorBoth">Both</option>
+            </select>
+          </div>
+          <div class="field lamp-field" id="layer-indicator-lamps0-field">
+            <label data-i18n="labelLayer0Lamps">Default layer lamps</label>
+            <div class="lamp-checks" id="layer-indicator-lamps0">
+              <label><input type="checkbox" value="orange"><span data-i18n="optLampOrange">Orange</span></label>
+              <label><input type="checkbox" value="green"><span data-i18n="optLampGreen">Green</span></label>
+              <label><input type="checkbox" value="blue"><span data-i18n="optLampBlue">Blue</span></label>
+            </div>
+          </div>
+          <div class="field lamp-field" id="layer-indicator-lamps1-field">
+            <label data-i18n="labelLayer1Lamps">Layer1 lamps</label>
+            <div class="lamp-checks" id="layer-indicator-lamps1">
+              <label><input type="checkbox" value="orange"><span data-i18n="optLampOrange">Orange</span></label>
+              <label><input type="checkbox" value="green"><span data-i18n="optLampGreen">Green</span></label>
+              <label><input type="checkbox" value="blue"><span data-i18n="optLampBlue">Blue</span></label>
+            </div>
+          </div>
+          <div class="field lamp-field" id="layer-indicator-lamps2-field">
+            <label data-i18n="labelLayer2Lamps">Layer2 lamps</label>
+            <div class="lamp-checks" id="layer-indicator-lamps2">
+              <label><input type="checkbox" value="orange"><span data-i18n="optLampOrange">Orange</span></label>
+              <label><input type="checkbox" value="green"><span data-i18n="optLampGreen">Green</span></label>
+              <label><input type="checkbox" value="blue"><span data-i18n="optLampBlue">Blue</span></label>
+            </div>
+          </div>
+          <div class="field" id="layer-indicator-layer1-field">
+            <label data-i18n="labelLayer1Color">Layer1 color</label>
+            <input type="color" id="layer-indicator-layer1">
+          </div>
+          <div class="field" id="layer-indicator-layer2-field">
+            <label data-i18n="labelLayer2Color">Layer2 color</label>
+            <input type="color" id="layer-indicator-layer2">
+          </div>
+          <div class="field" id="layer-indicator-color-field" style="display:none">
+            <label data-i18n="labelColor">Color</label>
+            <select id="layer-indicator-color">
+              <option value="red" data-i18n="optColorRed">Red</option>
+              <option value="green" data-i18n="optColorGreen">Green</option>
+              <option value="blue" data-i18n="optColorBlue">Blue</option>
+            </select>
+          </div>
+          <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintLayerIndicatorHtml"></p></details>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Settings tab (v1.1.0): applied at once, not with Save ===== -->
+  <section class="section" data-section="settings">
+    <div class="panel settings-panel">
+      <div class="light-group">
+        <h2 data-i18n="panelStartup">Startup</h2>
+        <label class="setting-check" id="autostart-label" hidden><input type="checkbox" id="autostart-check"><span data-i18n="autostartLabel">Start with Windows</span></label>
+        <p class="setting-note" id="autostart-note" data-i18n="autostartHint"></p>
+        <p class="setting-note warn" id="autostart-elsewhere" data-i18n="autostartElsewhereHint" hidden></p>
+      </div>
+      <div class="light-group" id="winusb-group" hidden>
+        <h2 data-i18n="panelWinusb">WinUSB (D-pad, Hyper Response, wheel)</h2>
+        <div class="winusb-row">
+          <span class="winusb-state" id="winusb-state"></span>
+          <button type="button" id="winusb-btn"></button>
+        </div>
+        <p class="setting-note" id="winusb-msg" hidden></p>
+        <p class="setting-note" data-i18n-html="winusbAboutHtml"></p>
+      </div>
+    </div>
+  </section>
+  </main>
+
+<script>
+const I18N = {
+  en: {
+    pageTitle: "Tartarus series Key Remap Settings",
+    deviceTag: "Tartarus Pro",
+    deviceTagTitle: "The keypad plugged in.",
+    panelAnalog: "Analog Keys (20 keys)",
+    tabKeys: "Keys",
+    tabSensitivity: "Sensitivity",
+    tabLighting: "Lighting",
+    tabSettings: "Settings",
+    panelLayout: "Key Layout",
+    viewLayout: "Layout",
+    viewTable: "Table",
+    panelDpad: "D-pad",
+    panelWheel: "Wheel / Middle Click",
+    hintTableHtml: 'The same settings as the layout view, as a table. The tabs above choose the layer it shows.',
+    hintLayoutHtml: 'Click a key to change what it does, on the right.<br>The tabs above switch the layer of keys 01–20 (the D-pad, wheel and Hyper are the same on every layer).<br>Layers are switched by keys given a "Layer Switch" item. A layer no key can switch to has a hatched tab.',
+    labelModifiers: "Modifiers",
+    labelKey: "Key",
+    modCtrl: "Ctrl",
+    modShift: "Shift",
+    modAlt: "Alt",
+    modWin: "Win",
+    removeKey: "Remove this key",
+    captureTimedOut: "Stopped waiting for keys (timed out).",
+    capturePressing: "Pressing: ",
+    captureTooMany: "Up to 6 keys besides modifiers; the first 6 were kept: ",
+    btnCapture: "Press to set",
+    btnCapturing: "Waiting for input…",
+    btnCancel: "Cancel",
+    captureWaiting: "Press the key(s) on your regular keyboard — several at once for a combination — then let go of all of them. Or click / scroll the mouse.",
+    captureUnsupported: "This key can't be assigned: ",
+    captureDone: "Set: ",
+    hintCaptureHtml: 'Click it, then use your <b>regular keyboard or mouse</b>: that key, click or scroll is assigned.<br>• Keys pressed together become a combination (e.g. W+A+S+D, Ctrl+C). It\'s set once you let go of all of them.<br>• While it waits, Alt+F4 and Win-key shortcuts don\'t reach Windows (it stops after 30 s). Pick Win+L and Ctrl+Alt+Del from the lists.<br>• "Layer Switch" items are picked from the lists.',
+    editorAnalogTitle: "key{n} ({layer})",
+    editorDpadTitle: "D-pad: {dir}",
+    editorWheelTitle: "Wheel: {what}",
+    subtitleHtml: '"Save" applies the settings. If the driver is running, they take effect within about a second (no restart needed).',
+    thKey: "Key",
+    thAssignment: "Assigned Key",
+    thDefaultLayer: "Default Layer",
+    thLayer1: "Layer1",
+    thLayer2: "Layer2",
+    catBasic: "Keyboard",
+    grpLetters: "Letters",
+    grpDigits: "Digits",
+    grpSymbols: "Symbols",
+    grpModifiers: "Modifiers",
+    grpFunction: "Function keys",
+    grpNumpad: "Numpad",
+    grpNavigation: "Arrows / editing",
+    grpOther: "Other",
+    catMedia: "Media Control",
+    catMouse: "Mouse",
+    catNone: "No Assignment",
+    deviceWheel: "Wheel",
+    catLayer: "Layer Switch",
+    panelHyper: "Hyper Response",
+    editorHyperTitle: "Hyper Response (thumb button)",
+    labelTOn: "Actuation point",
+    labelTOff: "Release point",
+    hintSensitivityHtml: 'Key depth goes from 0 (not pressed) to 255 (pressed all the way).<br>• Pressed down to the <b>Actuation point</b>, a key counts as pressed.<br>• Back above the <b>Release point</b>, it counts as released. Keep it lower than the Actuation point.<br>Lower values react to a lighter touch.',
+    btnCalibStart: "Start Calibration",
+    btnCalibStop: "Stop Calibration",
+    thCurrent: "Current",
+    thObservedMax: "Max seen",
+    thOverride: "Per-key",
+    labelPerKeyOverride: "Use its own thresholds for this key",
+    hintSensLayoutHtml: 'Each key shows its <b>Actuation point / Release point</b> (in color if set for that key alone).<br>While measuring, the fill is how deep it is pressed, the <b>solid line</b> the Actuation point and the <b>dashed line</b> the Release point. A key turns <b>green</b> while it counts as pressed.',
+    thTOn: "Actuation point",
+    thTOff: "Release point",
+    hintCalibrationHtml: 'Click it, then press keys on the Tartarus: the current depth and the deepest so far are shown. Use them to choose the values.<br>While measuring, the Tartarus types nothing.',
+    labelLeft: "Left",
+    labelUp: "Up",
+    labelRight: "Right",
+    labelDown: "Down",
+    labelWheelUp: "Wheel Up",
+    labelWheelDown: "Wheel Down",
+    labelMiddleClick: "Middle Click",
+    panelLighting: "Lighting (LED)",
+    labelEffect: "Effect",
+    optEffectNone: "Don't change",
+    optEffectOff: "Off",
+    optEffectStatic: "Static",
+    optEffectBreathing: "Breathing",
+    optEffectSpectrum: "Spectrum",
+    optEffectWave: "Wave",
+    optEffectReactive: "Reactive",
+    labelColor: "Color",
+    labelBrightness: "Brightness (0-255)",
+    labelDirection: "Direction",
+    optDirLeft: "Left",
+    optDirRight: "Right",
+    labelSpeed: "Speed (1-4)",
+    hintLightingHtml: '"Don\'t change" leaves the keypad\'s lighting as it is.<br>Anything else is set each time the driver starts.<br>If it doesn\'t light up as expected, see <code>logs\\run.log</code>.',
+    panelLayerIndicator: "Layer Indicator",
+    labelLayerIndicatorEnable: "Enable",
+    optColorRed: "Red",
+    optColorGreen: "Green",
+    optColorBlue: "Blue",
+    labelIndicatorMode: "Show it on",
+    optIndicatorLamp: "Side lamps",
+    optIndicatorKeys: "Key lighting",
+    optIndicatorBoth: "Both",
+    labelLayer0Lamps: "Default layer lamps",
+    labelLayer1Lamps: "Layer1 lamps",
+    labelLayer2Lamps: "Layer2 lamps",
+    optLampOrange: "Orange",
+    optLampGreen: "Green",
+    optLampBlue: "Blue",
+    labelLayer1Color: "Layer1 key color",
+    labelLayer2Color: "Layer2 key color",
+    hintLayerIndicatorHtml: 'When on, the keypad shows which layer is in use.<br><b>Side lamps</b>: the lamps ticked for the layer in use (orange, green, blue, on the side of the keypad) light, Default included; all go out when the driver quits.<br><b>Key lighting</b>: the keys light in the color chosen for that layer; back on Default they return to the Lighting setting (spectrum when that is "Don\'t change").',
+    btnSave: "Save",
+    presetLabel: "Preset",
+    presetNone: "(none picked)",
+    presetSelectHint: "Switch preset. Picking one applies it right away.",
+    presetMenuHint: "Preset options",
+    menuNew: "New preset…",
+    menuNewSub: "Starts from the settings on screen",
+    menuRename: "Rename…",
+    menuDelete: "Delete",
+    menuImport: "Import…",
+    menuImportSub: "A Razer Synapse 4 export (.synapse4) or a preset file",
+    menuExport: "Export…",
+    menuExportSub: "Save the settings on screen to a file, to back up or share",
+    presetImportedName: "Imported",
+    presetCopyName: "{name} copy",
+    presetDefaultBase: "Preset",
+    dlgOk: "OK",
+    dlgCancel: "Cancel",
+    dlgDiscardTitle: "Discard unsaved changes?",
+    dlgDiscardOk: "Discard and continue",
+    dlgDiscardSwitch: "Your changes to \"{name}\" haven't been saved.",
+    dlgDiscardImport: "Importing switches to the imported preset, and changes not saved yet are lost.",
+    dlgNewTitle: "New preset",
+    dlgNewText: "It starts from the settings on screen, and is applied right away.",
+    dlgCreate: "Create",
+    dlgRenameTitle: "Rename preset",
+    dlgRename: "Rename",
+    dlgDeleteTitle: "Delete \"{name}\"?",
+    dlgDeleteText: "This can't be undone. Export it first if you may want it back.",
+    dlgDelete: "Delete",
+    dlgFailedTitle: "That didn't work",
+    dlgImportFailedTitle: "Couldn't import that file",
+    dlgImportedTitle: "Imported \"{name}\"",
+    dlgImportedManyTitle: "Imported {count} presets",
+    dlgImportedAdded: "Added {names}. ",
+    dlgImportedActive: "\"{name}\" is now in use.",
+    dlgImportedAll: " Every assignment came across.",
+    dlgImportedExcept: " Every assignment came across except:",
+    dlgImportedKept: "Lighting, sensitivity and Layer2 were kept from your current settings, and so was the Hyper Response button unless the file assigns it.",
+    quoteName: "\"{name}\"",
+    listSep: ", ",
+    statusPresetSwitched: "Now using \"{name}\".",
+    statusPresetCreated: "Created \"{name}\".",
+    statusPresetRenamed: "Renamed to \"{name}\".",
+    statusPresetDeleted: "Deleted \"{name}\". Now using \"{next}\".",
+    statusExported: "Exported to {file} (in your Downloads folder).",
+    statusImported: "Imported. Now using \"{name}\".",
+    impSynapse3: "This is a Razer Synapse 3 file. Open the profile in Synapse 4, export it again and import the new .synapse4 file.",
+    impUnknownFile: "This file isn't a Synapse 4 export (.synapse4) or a preset file (.tartarus.json).",
+    impNoProfiles: "No profiles could be read from this Synapse file.",
+    impOtherDevice: "This export is for \"{device}\", not the keypad plugged in, so the keys may not line up.",
+    impKeymaps: "The profile has {count} keymaps; only \"{name}\" was imported.",
+    impHypershiftSuffix: " (Hypershift)",
+    impNoSuchKey: "{key} isn't a key this driver can send",
+    impBadModifier: "it uses a modifier this driver can't hold",
+    impNoSuchMouse: "the mouse action \"{action}\" isn't supported",
+    impUnsupportedType: "\"{type}\" actions (macros, profile switching, …) aren't supported",
+    impSingleNoLayers: "the D-pad, the wheel and Hyper Response work the same on every layer here, so its Hypershift assignment was left out",
+    impNoControl: "this control has no counterpart here",
+    impCapsLock: "key11 is Caps Lock by default in Synapse, which this driver can't send; it kept its current assignment",
+    impHyperSet: "Hyper Response was set to \"Layer1 while held\" so the Hypershift assignments can be used",
+    autostartLabel: "Start with Windows",
+    autostartHint: "Starts tartarus_driver.exe in the tray when you sign in to Windows. Takes effect right away; no need to Save.",
+    autostartElsewhereHint: "A tartarus_driver.exe in another folder is set to start with Windows. Untick and tick this again to use the one in this folder instead.",
+    panelStartup: "Startup",
+    panelWinusb: "WinUSB (D-pad, Hyper Response, wheel)",
+    winusbOn: "On",
+    winusbOff: "Off",
+    winusbPartial: "Only half set up",
+    winusbNotConnected: "Tartarus series isn't connected",
+    winusbBusyInstall: "Setting up…",
+    winusbBusyRemove: "Removing…",
+    winusbBtnInstall: "Turn WinUSB on",
+    winusbBtnRemove: "Turn WinUSB off",
+    winusbBtnRetry: "Set up again",
+    winusbAboutHtml: "With WinUSB on, this driver can remap the D-pad, the Hyper Response button and the wheel.<br>While it is on, <b class='alert'>Razer Synapse can't find the Tartarus series, even with this driver stopped</b>. Turn it off to use Synapse.<br>Windows asks for administrator rights each time. Takes effect right away; no need to Save.",
+    winusbNoScripts: "The winusb folder isn't next to tartarus_driver.exe, so this can't be changed here.",
+    winusbConnectFirst: "Plug in the Tartarus series to change this.",
+    winusbWaitUac: "Please allow the administrator prompt from Windows.",
+    winusbDoneInstallAuto: "WinUSB is on. The driver is reconnecting to the keypad (a few seconds).",
+    winusbDoneInstallManual: "WinUSB is on. If the driver is running, restart it.",
+    winusbDoneRemoveAuto: "WinUSB is off. Razer Synapse can find the Tartarus series again. The driver is reconnecting to the keypad (a few seconds).",
+    winusbDoneRemoveManual: "WinUSB is off. Razer Synapse can find the Tartarus series again. If the driver is running, restart it.",
+    winusbCancelled: "The administrator prompt was declined, so nothing changed.",
+    winusbUnchanged: "The switch didn't finish. Unplugging and replugging the keypad, or restarting Windows, may help. If tartarus_driver_console.exe is running, close it and try again.",
+    winusbFailed: "Couldn't run the script: ",
+    winusbLog: "Log: ",
+    winusbLostTrack: "No answer from the driver. Reload this page to see the current state.",
+    dlgWinusbOnTitle: "Turn WinUSB on?",
+    dlgWinusbOnText: "The D-pad, the Hyper Response button and the wheel can then be remapped. Razer Synapse won't find the Tartarus series until you turn it off again. Windows asks for administrator rights.",
+    dlgWinusbOffTitle: "Turn WinUSB off?",
+    dlgWinusbOffText: "The D-pad, the Hyper Response button and the wheel go back to their normal behavior (arrows, Alt, scrolling), and Razer Synapse can find the Tartarus series again. Windows asks for administrator rights.",
+    dlgWinusbOn: "Turn on",
+    dlgWinusbOff: "Turn off",
+    statusSaving: "Saving...",
+    statusSaved: "Saved. Applies automatically within ~1s if tartarus_driver is running.",
+    statusErrorPrefix: "Error: ",
+    statusNetworkErrorPrefix: "Network error: ",
+    calibPromptPressKeys: "Try pressing keys... (they type nothing while measuring)",
+    calibTimeoutMsg: "(auto-stopped due to timeout)",
+    unknownKeySuffix: "(unknown key)",
+  },
+  ja: {
+    pageTitle: "Tartarus series キーリマップ設定",
+    deviceTag: "Tartarus Pro",
+    deviceTagTitle: "つながっているキーパッドです。",
+    panelAnalog: "アナログキー (20キー)",
+    tabKeys: "キー割り当て",
+    tabSensitivity: "キー感度",
+    tabLighting: "ライティング",
+    tabSettings: "設定",
+    panelLayout: "キー配置",
+    viewLayout: "レイアウト",
+    viewTable: "テーブル",
+    panelDpad: "十字キー (D-pad)",
+    panelWheel: "ホイール / 中クリック",
+    hintTableHtml: 'レイアウト表示と同じ設定を、表で編集できます。上のタブで表示するレイヤーを選びます。',
+    hintLayoutHtml: 'キーをクリックすると、右側で割り当てを変えられます。<br>上のタブで、01〜20 のキーのレイヤーを切り替えます(十字キー・ホイール・Hyper はどのレイヤーでも同じ)。<br>レイヤーは「レイヤー切り替え」を割り当てたキーで切り替わります。どのキーからも切り替えられないレイヤーは、タブが斜線になります。',
+    labelModifiers: "修飾キー",
+    labelKey: "キー",
+    modCtrl: "Ctrl",
+    modShift: "Shift",
+    modAlt: "Alt",
+    modWin: "Win",
+    removeKey: "このキーを外す",
+    captureTimedOut: "時間切れのため、キーの受け付けを終えました。",
+    capturePressing: "押しているキー: ",
+    captureTooMany: "修飾キー以外は6個までなので、最初の6個にしました: ",
+    btnCapture: "押して設定",
+    btnCapturing: "入力を待っています…",
+    btnCancel: "取り消し",
+    captureWaiting: "普通のキーボードで割り当てたいキーを押し(同時に何個でも可)、すべて離すと決まります。マウスのクリック・ホイールでも設定できます。",
+    captureUnsupported: "このキーは割り当てられません: ",
+    captureDone: "設定しました: ",
+    hintCaptureHtml: '押したあと、<b>普通のキーボードかマウス</b>で操作すると、そのキー・クリック・ホイールが割り当てられます。<br>・同時に押すと組み合わせになります(例: W+A+S+D、Ctrl+C)。すべて離すと決まります。<br>・待っている間は、Alt+F4 や Win キーの操作も Windows に届きません(30秒で終わります)。Win+L と Ctrl+Alt+Del は選択欄から選んでください。<br>・「レイヤー切り替え」は選択欄から選びます。',
+    editorAnalogTitle: "key{n} の設定({layer})",
+    editorDpadTitle: "十字キー: {dir}",
+    editorWheelTitle: "ホイール: {what}",
+    subtitleHtml: '「保存」を押すと設定が反映されます。ドライバーが動いていれば、約1秒で切り替わります(再起動は要りません)。',
+    thKey: "キー",
+    thAssignment: "割り当てるキー",
+    thDefaultLayer: "通常レイヤー",
+    thLayer1: "Layer1",
+    thLayer2: "Layer2",
+    catBasic: "キーボード",
+    grpLetters: "英字",
+    grpDigits: "数字",
+    grpSymbols: "記号",
+    grpModifiers: "修飾キー",
+    grpFunction: "ファンクションキー",
+    grpNumpad: "テンキー",
+    grpNavigation: "矢印・編集",
+    grpOther: "その他",
+    catMedia: "メディア操作",
+    catMouse: "マウス",
+    catNone: "割り当てなし",
+    deviceWheel: "ホイール",
+    catLayer: "レイヤー切り替え",
+    panelHyper: "Hyper Response",
+    editorHyperTitle: "Hyper Response(親指のボタン)",
+    labelTOn: "押したと判定する深さ",
+    labelTOff: "離したと判定する深さ",
+    hintSensitivityHtml: 'キーの深さは 0(押していない)〜255(奥まで押した)で表します。<br>・<b>「押したと判定する深さ」</b>まで押すと、押したことになります。<br>・<b>「離したと判定する深さ」</b>より戻すと、離したことになります。こちらは「押したと判定する深さ」より小さくしてください。<br>値を小さくするほど、軽く押すだけで反応します。',
+    btnCalibStart: "押し込みの深さを測る",
+    btnCalibStop: "測るのをやめる",
+    thCurrent: "いまの深さ",
+    thObservedMax: "最大値",
+    thOverride: "キーごと",
+    labelPerKeyOverride: "このキーだけ個別に設定する",
+    hintSensLayoutHtml: '各キーの数字は<b>「押したと判定 / 離したと判定」</b>の深さです(色付きは、そのキーだけ個別に設定しているもの)。<br>測っている間は、塗りが今の深さ、<b>実線</b>が「押したと判定する深さ」、<b>点線</b>が「離したと判定する深さ」です。押したと判定されると<b>緑</b>になります。',
+    thTOn: "押したと判定",
+    thTOff: "離したと判定",
+    hintCalibrationHtml: '押してから Tartarus のキーを押し込むと、今の深さとこれまでの最大値が出ます。値を決める目安にしてください。<br>測っている間は、Tartarus を押しても何も入力されません。',
+    labelLeft: "左",
+    labelUp: "上",
+    labelRight: "右",
+    labelDown: "下",
+    labelWheelUp: "ホイール上",
+    labelWheelDown: "ホイール下",
+    labelMiddleClick: "中クリック",
+    panelLighting: "ライティング (LED)",
+    labelEffect: "エフェクト",
+    optEffectNone: "変更しない",
+    optEffectOff: "消灯",
+    optEffectStatic: "単色で点灯",
+    optEffectBreathing: "ゆっくり明滅",
+    optEffectSpectrum: "虹色に変化",
+    optEffectWave: "虹色が流れる",
+    optEffectReactive: "押したキーが光る",
+    labelColor: "色",
+    labelBrightness: "明るさ (0-255)",
+    labelDirection: "方向",
+    optDirLeft: "左",
+    optDirRight: "右",
+    labelSpeed: "速度 (1-4)",
+    hintLightingHtml: '「変更しない」を選ぶと、今の光り方のままにします。<br>それ以外を選ぶと、ドライバーの起動時にその光り方にします。<br>思いどおりに光らないときは <code>logs\\run.log</code> を見てください。',
+    panelLayerIndicator: "レイヤー表示",
+    labelLayerIndicatorEnable: "有効にする",
+    optColorRed: "赤",
+    optColorGreen: "緑",
+    optColorBlue: "青",
+    labelIndicatorMode: "表示する場所",
+    optIndicatorLamp: "側面のランプ",
+    optIndicatorKeys: "キーの照明",
+    optIndicatorBoth: "両方",
+    labelLayer0Lamps: "通常レイヤーで点けるランプ",
+    labelLayer1Lamps: "Layer1 で点けるランプ",
+    labelLayer2Lamps: "Layer2 で点けるランプ",
+    optLampOrange: "オレンジ",
+    optLampGreen: "グリーン",
+    optLampBlue: "ブルー",
+    labelLayer1Color: "Layer1 のキーの色",
+    labelLayer2Color: "Layer2 のキーの色",
+    hintLayerIndicatorHtml: '有効にすると、今どのレイヤーを使っているかがわかるように光らせます。<br><b>側面のランプ</b>：キーパッドの側面にあるオレンジ・グリーン・ブルーのランプのうち、今のレイヤー(通常レイヤーも)でチェックしたものが点きます。ドライバーを終了すると、すべて消えます。<br><b>キーの照明</b>：キーがそのレイヤーで選んだ色で光り、通常レイヤーに戻ると「ライティング」の設定に戻ります(「変更しない」のときは spectrum)。',
+    btnSave: "保存",
+    presetLabel: "プリセット",
+    presetNone: "(選んでいません)",
+    presetSelectHint: "プリセットを切り替えます。選ぶとすぐに反映されます。",
+    presetMenuHint: "プリセットの操作",
+    menuNew: "新しいプリセット…",
+    menuNewSub: "今の画面の設定をもとに作ります",
+    menuRename: "名前を変える…",
+    menuDelete: "削除",
+    menuImport: "読み込む…",
+    menuImportSub: "Razer Synapse 4 で書き出したファイル(.synapse4)か、プリセットのファイル",
+    menuExport: "書き出す…",
+    menuExportSub: "今の画面の設定をファイルに保存します(控えや共有に)",
+    presetImportedName: "読み込んだ設定",
+    presetCopyName: "{name} のコピー",
+    presetDefaultBase: "プリセット",
+    dlgOk: "OK",
+    dlgCancel: "キャンセル",
+    dlgDiscardTitle: "保存していない変更を捨てますか?",
+    dlgDiscardOk: "捨てて続ける",
+    dlgDiscardSwitch: "「{name}」への変更はまだ保存していません。",
+    dlgDiscardImport: "読み込むと、読み込んだプリセットに切り替わります。まだ保存していない変更はなくなります。",
+    dlgNewTitle: "新しいプリセット",
+    dlgNewText: "今の画面の設定をもとに作り、すぐに使い始めます。",
+    dlgCreate: "作る",
+    dlgRenameTitle: "プリセットの名前を変える",
+    dlgRename: "変える",
+    dlgDeleteTitle: "「{name}」を削除しますか?",
+    dlgDeleteText: "元に戻せません。あとで使うかもしれないときは、先に書き出しておいてください。",
+    dlgDelete: "削除する",
+    dlgFailedTitle: "できませんでした",
+    dlgImportFailedTitle: "このファイルは読み込めませんでした",
+    dlgImportedTitle: "「{name}」を読み込みました",
+    dlgImportedManyTitle: "{count}個のプリセットを読み込みました",
+    dlgImportedAdded: "{names}を追加しました。",
+    dlgImportedActive: "「{name}」を使い始めました。",
+    dlgImportedAll: "割り当てはすべて移せました。",
+    dlgImportedExcept: "次のもの以外の割り当てを移しました。",
+    dlgImportedKept: "ライティング、キー感度、Layer2 は今の設定のままです。Hyper Response ボタンも、ファイルで割り当てていなければ今の設定のままです。",
+    quoteName: "「{name}」",
+    listSep: "",
+    statusPresetSwitched: "「{name}」に切り替えました。",
+    statusPresetCreated: "「{name}」を作りました。",
+    statusPresetRenamed: "名前を「{name}」に変えました。",
+    statusPresetDeleted: "「{name}」を削除し、「{next}」に切り替えました。",
+    statusExported: "{file} に書き出しました(ダウンロード フォルダー)。",
+    statusImported: "読み込んで「{name}」に切り替えました。",
+    impSynapse3: "これは Razer Synapse 3 のファイルです。Synapse 4 でプロファイルを開いて書き出し直し、新しい .synapse4 ファイルを読み込んでください。",
+    impUnknownFile: "Synapse 4 で書き出したファイル(.synapse4)でも、プリセットのファイル(.tartarus.json)でもありません。",
+    impNoProfiles: "この Synapse のファイルからは、プロファイルを読み取れませんでした。",
+    impOtherDevice: "このファイルは、つながっているキーパッドではなく「{device}」のものなので、キーの位置が合わないことがあります。",
+    impKeymaps: "プロファイルにキーマップが{count}個あり、「{name}」だけを読み込みました。",
+    impHypershiftSuffix: "(Hypershift)",
+    impNoSuchKey: "{key} はこのドライバーでは送れないキーです",
+    impBadModifier: "このドライバーでは使えない修飾キーを使っています",
+    impNoSuchMouse: "マウスの操作「{action}」には対応していません",
+    impUnsupportedType: "「{type}」の割り当て(マクロ、プロファイルの切り替えなど)には対応していません",
+    impSingleNoLayers: "十字キー・ホイール・Hyper Response はレイヤーで分けられないため、Hypershift の割り当ては使いませんでした",
+    impNoControl: "ここには対応する操作部がありません",
+    impCapsLock: "key11 は Synapse では Caps Lock ですが、このドライバーでは送れないため、今の割り当てのままにしました",
+    impHyperSet: "Hypershift の割り当てを使えるよう、Hyper Response を「Layer1 ホールド」にしました",
+    autostartLabel: "Windows 起動時に開始",
+    autostartHint: "Windows にサインインしたときに、tartarus_driver.exe をトレイで起動します。切り替えるとすぐに反映され、「保存」は要りません。",
+    autostartElsewhereHint: "別のフォルダーにある tartarus_driver.exe が自動で起動するよう登録されています。チェックを外して付け直すと、このフォルダーの exe に変わります。",
+    panelStartup: "起動",
+    panelWinusb: "WinUSB（十字キー・Hyper Response・ホイール）",
+    winusbOn: "オン",
+    winusbOff: "オフ",
+    winusbPartial: "途中までしか入っていません",
+    winusbNotConnected: "Tartarus series がつながっていません",
+    winusbBusyInstall: "入れています…",
+    winusbBusyRemove: "外しています…",
+    winusbBtnInstall: "WinUSB を入れる",
+    winusbBtnRemove: "WinUSB を外す",
+    winusbBtnRetry: "入れ直す",
+    winusbAboutHtml: "WinUSB を入れると、このドライバーで十字キー・Hyper Response・ホイールの割り当てを変えられます。<br>入れている間は、<b class='alert'>このドライバーを止めていても Razer Synapse が Tartarus series を認識しません</b>。Synapse を使うときは外してください。<br>切り替えるたびに Windows の管理者の確認が出ます。すぐに反映され、「保存」は要りません。",
+    winusbNoScripts: "tartarus_driver.exe と同じ場所に winusb フォルダーがないため、ここでは切り替えられません。",
+    winusbConnectFirst: "切り替えるには Tartarus series をつないでください。",
+    winusbWaitUac: "Windows の管理者の確認で「はい」を選んでください。",
+    winusbDoneInstallAuto: "WinUSB を入れました。ドライバーがキーパッドにつなぎ直しています（数秒かかります）。",
+    winusbDoneInstallManual: "WinUSB を入れました。ドライバーを動かしている場合は、起動し直してください。",
+    winusbDoneRemoveAuto: "WinUSB を外しました。Razer Synapse で認識できるようになります。ドライバーはキーパッドにつなぎ直しています（数秒かかります）。",
+    winusbDoneRemoveManual: "WinUSB を外しました。Razer Synapse で認識できるようになります。ドライバーを動かしている場合は、起動し直してください。",
+    winusbCancelled: "管理者の確認が取り消されたため、変更しませんでした。",
+    winusbUnchanged: "切り替えが終わりませんでした。キーパッドを抜き差しするか、Windows を再起動すると直ることがあります。tartarus_driver_console.exe を動かしている場合は、閉じてからやり直してください。",
+    winusbFailed: "スクリプトを実行できませんでした: ",
+    winusbLog: "ログ: ",
+    winusbLostTrack: "ドライバーから返事がありません。このページを読み込み直すと、今の状態がわかります。",
+    dlgWinusbOnTitle: "WinUSB を入れますか？",
+    dlgWinusbOnText: "十字キー・Hyper Response・ホイールの割り当てを変えられるようになります。外すまでは Razer Synapse が Tartarus series を認識しません。Windows の管理者の確認が出ます。",
+    dlgWinusbOffTitle: "WinUSB を外しますか？",
+    dlgWinusbOffText: "十字キー・Hyper Response・ホイールは普通の動き（矢印キー・Alt・スクロール）に戻り、Razer Synapse で認識できるようになります。Windows の管理者の確認が出ます。",
+    dlgWinusbOn: "入れる",
+    dlgWinusbOff: "外す",
+    statusSaving: "保存中...",
+    statusSaved: "保存しました。tartarus_driverが動いていれば約1秒以内に自動反映されます。",
+    statusErrorPrefix: "エラー: ",
+    statusNetworkErrorPrefix: "通信エラー: ",
+    calibPromptPressKeys: "Tartarus のキーを押してみてください(測っている間はキーを押しても何も入力されません)",
+    calibTimeoutMsg: "(タイムアウトのため自動停止しました)",
+    unknownKeySuffix: "(使えないキー)",
+  },
+};
+
+let currentLang = 'en';
+let KEY_CATEGORIES = { basic: [], media: [], mouse: [] };
+
+function applyLanguage(lang) {
+  if (!I18N[lang]) lang = 'en';
+  currentLang = lang;
+  document.documentElement.lang = lang;
+  document.title = I18N[lang].pageTitle;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.textContent = I18N[lang][el.dataset.i18n];
+  });
+  document.querySelectorAll('[data-i18n-html]').forEach(el => {
+    el.innerHTML = I18N[lang][el.dataset.i18nHtml];
+  });
+  document.getElementById('language-select').value = lang;
+  if (DEVICE.model) document.getElementById('device-tag').title = I18N[lang].deviceTagTitle;
+  renderAutostart();
+  renderWinusb();
+  renderPresetSelect();
+  updateCalibButtonText();
+  if (state.analog.length) {
+    refreshDevice();
+    renderEditor();
+    if (currentView === 'table') buildTableView();
+  }
+}
+
+async function setLanguage(lang) {
+  applyLanguage(lang);
+  try {
+    await fetch('/api/language', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ language: lang }),
+    });
+  } catch (e) {
+    // best-effort; the preference just won't persist this time
+  }
+}
+
+// "basic" if currentValue isn't in KEY_CATEGORIES.media — including an
+// unrecognized value, same defensive-fallback spirit as the "unknown key"
+// option below.
+function categoryOf(value) {
+  if ((KEY_CATEGORIES.none || []).includes(value)) return 'none';
+  if ((KEY_CATEGORIES.mouse || []).includes(value)) return 'mouse';
+  if (isLayerKey(value)) return 'layer';
+  return KEY_CATEGORIES.media.includes(value) ? 'media' : 'basic';
+}
+
+// v1.1.0: "Keyboard" is split into groups (letters, digits, symbols, ...),
+// as the driver lists them in key-options' `keyboard`. An older driver
+// without it gets one group with every keyboard key.
+const KEYBOARD_GROUP_LABELS = {
+  letters: 'grpLetters', digits: 'grpDigits', symbols: 'grpSymbols', modifiers: 'grpModifiers',
+  function: 'grpFunction', numpad: 'grpNumpad', navigation: 'grpNavigation', other: 'grpOther',
+};
+function keyboardGroups() {
+  const groups = KEY_CATEGORIES.keyboard;
+  return groups && groups.length ? groups : [{ id: 'other', keys: KEY_CATEGORIES.basic || [] }];
+}
+function keyboardGroupOf(value) {
+  const groups = keyboardGroups();
+  const hit = groups.find(g => g.keys.includes(value));
+  return (hit || groups[0]).id;
+}
+// The list a key-value <select> shows: a category's, or for "Keyboard" the
+// chosen group's.
+function keyList(category, group) {
+  if (category !== 'basic') return KEY_CATEGORIES[category] || [];
+  const g = keyboardGroups().find(x => x.id === group) || keyboardGroups()[0];
+  return g.keys;
+}
+
+// Fills a key-value <select> from one category's list, pre-selecting
+// currentValue if given and present. If currentValue is given but absent
+// from the list (either it's genuinely unrecognized, or the user just
+// switched category and the old value doesn't exist in the new one), adds a
+// defensive "(unknown key)" option instead of silently substituting the
+// first entry — same behavior makeSelect had before the category split.
+function fillKeyValueOptions(valSelect, category, currentValue, group) {
+  valSelect.replaceChildren();
+  const list = keyList(category, group);
+  for (const name of list) {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = keyLabel(name);
+    opt.title = name;
+    if (name === currentValue) opt.selected = true;
+    valSelect.appendChild(opt);
+  }
+  if (currentValue != null && !list.includes(currentValue)) {
+    const opt = document.createElement('option');
+    opt.value = currentValue;
+    opt.textContent = String(currentValue).includes('+')
+      ? shortName(currentValue, false)
+      : currentValue + ' ' + I18N[currentLang].unknownKeySuffix;
+    opt.selected = true;
+    valSelect.appendChild(opt);
+  }
+}
+
+// Two-level key picker (v1.0.5): a small category <select> ("Keyboard" /
+// "Media Control" / ...) next to a value <select> populated from that
+// category's list — #{idPrefix}-cat and #{idPrefix}-val. Since v1.1.0
+// "Keyboard" has a third <select> between them, #{idPrefix}-sub, for its
+// groups (letters, digits, symbols, ...). Choosing a different category
+// repopulates the value select from scratch (defaulting to that category's
+// first entry, since the previous value generally won't exist in the new
+// category's list).
+function makeKeyPicker(idPrefix, currentValue) {
+  const wrap = document.createElement('span');
+  wrap.className = 'key-picker';
+
+  const catSelect = document.createElement('select');
+  catSelect.className = 'key-cat';
+  catSelect.id = idPrefix + '-cat';
+  const catNone = document.createElement('option');
+  catNone.value = 'none';
+  catNone.dataset.i18n = 'catNone';
+  catNone.textContent = I18N[currentLang].catNone;
+  const catBasic = document.createElement('option');
+  catBasic.value = 'basic';
+  catBasic.dataset.i18n = 'catBasic';
+  catBasic.textContent = I18N[currentLang].catBasic;
+  const catMedia = document.createElement('option');
+  catMedia.value = 'media';
+  catMedia.dataset.i18n = 'catMedia';
+  catMedia.textContent = I18N[currentLang].catMedia;
+  const catMouse = document.createElement('option');
+  catMouse.value = 'mouse';
+  catMouse.dataset.i18n = 'catMouse';
+  catMouse.textContent = I18N[currentLang].catMouse;
+  const catLayer = document.createElement('option');
+  catLayer.value = 'layer';
+  catLayer.dataset.i18n = 'catLayer';
+  catLayer.textContent = I18N[currentLang].catLayer;
+  catSelect.append(catNone, catBasic, catMedia, catMouse, catLayer);
+  catSelect.value = categoryOf(currentValue);
+
+  // Shown only for "Keyboard": which group of keys the list on the right shows.
+  const subSelect = document.createElement('select');
+  subSelect.className = 'key-sub';
+  subSelect.id = idPrefix + '-sub';
+  for (const g of keyboardGroups()) {
+    const opt = document.createElement('option');
+    opt.value = g.id;
+    const label = KEYBOARD_GROUP_LABELS[g.id];
+    if (label) {
+      opt.dataset.i18n = label;
+      opt.textContent = I18N[currentLang][label];
+    } else {
+      opt.textContent = g.id;
+    }
+    subSelect.appendChild(opt);
+  }
+  subSelect.value = keyboardGroupOf(currentValue);
+  subSelect.hidden = catSelect.value !== 'basic';
+
+  const valSelect = document.createElement('select');
+  valSelect.className = 'key-val';
+  valSelect.id = idPrefix + '-val';
+  fillKeyValueOptions(valSelect, catSelect.value, currentValue, subSelect.value);
+
+  catSelect.addEventListener('change', () => {
+    subSelect.hidden = catSelect.value !== 'basic';
+    fillKeyValueOptions(valSelect, catSelect.value, null, subSelect.value);
+  });
+  subSelect.addEventListener('change', () => {
+    fillKeyValueOptions(valSelect, catSelect.value, null, subSelect.value);
+  });
+
+  wrap.append(catSelect, subSelect, valSelect);
+  return wrap;
+}
+
+function fillSlot(slotId, idPrefix, value) {
+  const slot = document.getElementById(slotId);
+  slot.replaceChildren(makeKeyPicker(idPrefix, value));
+}
+
+function pickerValue(idPrefix) {
+  return document.getElementById(idPrefix + '-val').value;
+}
+
+// v1.1.0: the keypad plugged in (GET /api/device). The page is written for
+// the Tartarus Pro; for the experimental Tartarus V2 its names are swapped,
+// the WinUSB texts say that every key needs it, and the Sensitivity tab
+// (analog keys only) is hidden.
+let DEVICE = { model: null, analog: true, experimental: false };
+const DEVICE_PIDS = { pro: 580, v2: 555 }; // as Synapse exports write them
+const V2_TEXT = {
+  en: {
+    panelAnalog: "Keys (20 keys)",
+    panelWinusb: "WinUSB (all keys, D-pad, thumb button, wheel)",
+    winusbAboutHtml: "On the Tartarus V2, WinUSB is needed to remap <b>any</b> of its keys: with it on, this driver reads every key, the D-pad, the thumb button and the wheel.<br>While it is on, <b class='alert'>Razer Synapse can't find the Tartarus series, even with this driver stopped</b>, and the keypad types nothing unless this driver is running. Turn it off to use Synapse.<br>Support for the V2 is experimental (never tried on a real one): if its keys don't respond, turn WinUSB off again.<br>Windows asks for administrator rights each time. Takes effect right away; no need to Save.",
+    dlgWinusbOnText: "Every key, the D-pad, the thumb button and the wheel can then be remapped. The Tartarus V2 types nothing while this driver isn't running, and Razer Synapse won't find it until you turn WinUSB off again. Support for the V2 is experimental: if its keys don't respond, turn WinUSB off. Windows asks for administrator rights.",
+    dlgWinusbOffText: "All of its keys go back to their normal behavior, and Razer Synapse can find the Tartarus series again. Windows asks for administrator rights.",
+    panelLayerIndicator: "Layer Indicator",
+    hintLayerIndicatorHtml: 'When on, a side lamp lights up while Layer1 or Layer2 is in use (off on Default).<br>It\'s a separate lamp from the key lighting, so it doesn\'t get in its way.<br>If it doesn\'t light up, see <code>logs\\run.log</code>.',
+    deviceTag: "Tartarus V2 · experimental",
+    deviceTagTitle: "Tartarus V2 support was built from public information without a real V2, so parts of it may not work. If keys don't respond, the log (run.log) shows what the keypad sent.",
+  },
+  ja: {
+    panelAnalog: "キー (20キー)",
+    panelWinusb: "WinUSB（すべてのキー・十字キー・親指ボタン・ホイール）",
+    winusbAboutHtml: "Tartarus V2 では、<b>どのキー</b>の割り当てを変えるにも WinUSB が要ります。入れると、このドライバーがすべてのキー・十字キー・親指ボタン・ホイールを読み取ります。<br>入れている間は、<b class='alert'>このドライバーを止めていても Razer Synapse が Tartarus series を認識せず</b>、このドライバーが動いていないとキーを押しても何も入力されません。Synapse を使うときは外してください。<br>V2 への対応は試験的です（実機では確かめていません）。キーが反応しないときは WinUSB を外してください。<br>切り替えるたびに Windows の管理者の確認が出ます。すぐに反映され、「保存」は要りません。",
+    dlgWinusbOnText: "すべてのキー・十字キー・親指ボタン・ホイールの割り当てを変えられるようになります。このドライバーが動いていない間は Tartarus V2 を押しても何も入力されず、外すまでは Razer Synapse も認識しません。V2 への対応は試験的なので、キーが反応しないときは外してください。Windows の管理者の確認が出ます。",
+    dlgWinusbOffText: "すべてのキーが普通の動きに戻り、Razer Synapse で Tartarus series を認識できるようになります。Windows の管理者の確認が出ます。",
+    panelLayerIndicator: "レイヤー表示ランプ",
+    hintLayerIndicatorHtml: '有効にすると、Layer1・Layer2 を使っている間、側面のランプが点灯します(通常レイヤーでは消えます)。<br>キーの照明とは別のランプなので、照明の邪魔はしません。<br>点灯しないときは <code>logs\\run.log</code> を見てください。',
+    deviceTag: "Tartarus V2・試験的",
+    deviceTagTitle: "Tartarus V2 への対応は、実機なしに公開されている情報をもとに作ったため、動かないところがあるかもしれません。キーが反応しないときは、ログ（run.log）にキーパッドから届いた内容が出ています。",
+  },
+};
+
+// "Hyper Response" -> the thumb button.
+function v2Text(text, lang) {
+  if (lang === 'ja') {
+    return text.replace(/Hyper Response ?(\(親指のボタン\)|ボタン)?/g, '親指ボタン');
+  }
+  return text.replace(/Hyper Response \(thumb button\)/g, 'Thumb button').replace(/Hyper Response button/g, 'thumb button')
+    .replace(/(, | and | the )Hyper Response/g, (m, w) => (w === ' the ' ? ' the ' : w + 'the ') + 'thumb button')
+    .replace(/Hyper Response/g, 'Thumb button');
+}
+
+// The Pro's layer indicator: the lamp checkboxes and/or the key colors, as
+// "Show it on" says. The V2 has its own field instead (applyDevice).
+const INDICATOR_PRO_FIELDS = {
+  lamp: ['layer-indicator-lamps0-field', 'layer-indicator-lamps1-field', 'layer-indicator-lamps2-field'],
+  keys: ['layer-indicator-layer1-field', 'layer-indicator-layer2-field'],
+};
+function updateIndicatorFields() {
+  const v2 = DEVICE.model === 'v2';
+  const mode = document.getElementById('layer-indicator-mode').value;
+  document.getElementById('layer-indicator-mode-field').style.display = v2 ? 'none' : '';
+  for (const [kind, ids] of Object.entries(INDICATOR_PRO_FIELDS)) {
+    const show = !v2 && (mode === kind || mode === 'both');
+    for (const id of ids) document.getElementById(id).style.display = show ? '' : 'none';
+  }
+}
+function setLamps(n, names) {
+  for (const box of document.querySelectorAll(`#layer-indicator-lamps${n} input`)) {
+    box.checked = names.includes(box.value);
+  }
+}
+function getLamps(n) {
+  return [...document.querySelectorAll(`#layer-indicator-lamps${n} input`)].filter(b => b.checked).map(b => b.value);
+}
+
+function applyDevice(info) {
+  if (!info || !info.model) return;
+  DEVICE = info;
+  const tag = document.getElementById('device-tag');
+  tag.dataset.i18n = 'deviceTag';
+  tag.hidden = false;
+  if (info.model !== 'v2') return;
+  for (const lang of Object.keys(I18N)) {
+    for (const [k, v] of Object.entries(I18N[lang])) {
+      if (typeof v === 'string') I18N[lang][k] = v2Text(v, lang);
+    }
+    Object.assign(I18N[lang], V2_TEXT[lang] || V2_TEXT.en);
+  }
+  document.querySelector('#main-tabs [data-main-tab="sensitivity"]').hidden = true;
+  document.getElementById('layer-indicator-color-field').style.display = '';
+  updateIndicatorFields();
+  if (document.querySelector('.section.active')?.dataset.section === 'sensitivity') setMainTab('keys');
+}
+
+async function init() {
+  const [options, config, versionInfo, deviceInfo] = await Promise.all([
+    fetch('/api/key-options').then(r => r.json()),
+    fetch('/api/config').then(r => r.json()),
+    fetch('/api/version').then(r => r.json()).catch(() => null),
+    fetch('/api/device').then(r => r.json()).catch(() => null), // an older driver: no device info
+  ]);
+  KEY_CATEGORIES = options;
+  applyDevice(deviceInfo);
+  applyLanguage(config.language || 'en');
+  loadAutostart();
+  loadWinusb();
+  if (versionInfo && versionInfo.version) {
+    document.getElementById('version-tag').textContent = 'v' + versionInfo.version;
+  }
+  applyConfigToPage(config);
+  selectSlot('a0');
+  setView(localStorage.getItem('tartarusConfigView') === 'table' ? 'table' : 'layout');
+  setSensView(localStorage.getItem('tartarusSensView') === 'table' ? 'table' : 'layout');
+  markSaved();
+  refreshPresets().catch(() => {}); // an older driver: no presets
+}
+
+// Puts a whole set of settings (GET /api/config's shape) on the page.
+function applyConfigToPage(config) {
+  state.analog = [config.keys_default.slice(), config.keys_layer1.slice(), config.keys_layer2.slice()];
+  state.single = {
+    'dpad-left': config.dpad_left,
+    'dpad-up': config.dpad_up,
+    'dpad-right': config.dpad_right,
+    'dpad-down': config.dpad_down,
+    'wheel-up': config.wheel_up,
+    'wheel-down': config.wheel_down,
+    'middle-click': config.middle_click,
+    hyper: config.hypershift_key,
+  };
+  buildDevice();
+
+  updateLayerColumnAvailability();
+
+
+  document.getElementById('t-on').value = config.t_on;
+  document.getElementById('t-off').value = config.t_off;
+  buildPerKeyActuationTable(config);
+  buildSensDevice();
+
+  document.getElementById('lighting-effect').value = config.lighting_effect;
+  document.getElementById('lighting-color').value = '#' + config.lighting_color;
+  document.getElementById('lighting-brightness').value = config.lighting_brightness;
+  document.getElementById('lighting-direction').value = config.lighting_wave_direction;
+  document.getElementById('lighting-speed').value = config.lighting_reactive_speed;
+  updateLightingFieldVisibility();
+
+  document.getElementById('layer-indicator-enabled').checked = config.layer_indicator_enabled;
+  document.getElementById('layer-indicator-color').value = config.layer_indicator_color;
+  document.getElementById('layer-indicator-mode').value = config.layer_indicator_mode || 'lamp';
+  setLamps(0, config.layer_indicator_default_lamps || []);
+  setLamps(1, config.layer_indicator_layer1_lamps || ['orange']);
+  setLamps(2, config.layer_indicator_layer2_lamps || ['blue']);
+  updateIndicatorFields();
+  document.getElementById('layer-indicator-layer1').value = '#' + (config.layer_indicator_layer1_color || 'FF6000');
+  document.getElementById('layer-indicator-layer2').value = '#' + (config.layer_indicator_layer2_color || '00A0FF');
+  if (selectedSlot) selectSlot(selectedSlot);
+  if (currentView === 'table') buildTableView();
+  markSaved();
+}
+
+function buildPerKeyActuationTable(config) {
+  const tbody = document.getElementById('perkey-body');
+  const rows = [];
+  for (let i = 0; i < 20; i++) {
+    const label = 'key' + String(i + 1).padStart(2, '0');
+    const hasOverride = config.per_key_t_on[i] != null && config.per_key_t_off[i] != null;
+
+    const tr = document.createElement('tr');
+
+    const tdLabel = document.createElement('td');
+    tdLabel.textContent = label;
+
+    const tdDepth = document.createElement('td');
+    const barWrap = document.createElement('span');
+    barWrap.className = 'depth-bar-wrap';
+    const bar = document.createElement('div');
+    bar.className = 'depth-bar';
+    bar.id = 'depth-bar-' + i;
+    barWrap.appendChild(bar);
+    const depthNum = document.createElement('span');
+    depthNum.id = 'depth-num-' + i;
+    depthNum.className = 'depth-num';
+    depthNum.textContent = '0';
+    tdDepth.append(barWrap, depthNum);
+
+    const tdMax = document.createElement('td');
+    tdMax.id = 'depth-max-' + i;
+    tdMax.textContent = '0';
+
+    const tdEnable = document.createElement('td');
+    const enableCheckbox = document.createElement('input');
+    enableCheckbox.type = 'checkbox';
+    enableCheckbox.id = 'perkey-enable-' + i;
+    enableCheckbox.checked = hasOverride;
+    tdEnable.appendChild(enableCheckbox);
+
+    const tdTon = document.createElement('td');
+    const tonInput = document.createElement('input');
+    tonInput.type = 'number';
+    tonInput.min = 1;
+    tonInput.max = 255;
+    tonInput.id = 'perkey-ton-' + i;
+    tonInput.value = hasOverride ? config.per_key_t_on[i] : config.t_on;
+    tonInput.disabled = !hasOverride;
+    tdTon.appendChild(tonInput);
+    addSlider(tonInput);
+
+    const tdToff = document.createElement('td');
+    const toffInput = document.createElement('input');
+    toffInput.type = 'number';
+    toffInput.min = 0;
+    toffInput.max = 254;
+    toffInput.id = 'perkey-toff-' + i;
+    toffInput.value = hasOverride ? config.per_key_t_off[i] : config.t_off;
+    toffInput.disabled = !hasOverride;
+    tdToff.appendChild(toffInput);
+    addSlider(toffInput);
+
+    enableCheckbox.addEventListener('change', () => {
+      tonInput.disabled = !enableCheckbox.checked;
+      toffInput.disabled = !enableCheckbox.checked;
+      refreshSensDevice();
+    });
+    tonInput.addEventListener('input', refreshSensDevice);
+    toffInput.addEventListener('input', refreshSensDevice);
+
+    tr.append(tdLabel, tdDepth, tdMax, tdEnable, tdTon, tdToff);
+    rows.push(tr);
+  }
+  tbody.replaceChildren(...rows);
+}
+
+
+// ===========================================================================
+// v1.1.0: device layout + per-key editor
+// ===========================================================================
+// All key assignments live in `state` (filled by init from GET /api/config,
+// read by save()); the picture and the editor below it only ever show and
+// change `state`. Slot ids: 'a0'..'a19' = analog key01..key20 on the
+// current layer tab; 'dpad-*' / 'wheel-*' / 'middle-click' = the single-key
+// slots shared by every layer; 'hyper' jumps to the Hyper Shift panel.
+const state = { analog: [], single: {} };
+let currentLayer = 0;
+let selectedSlot = null;
+
+// Rough Tartarus Pro shape: the analog keys in straight columns and rows
+// (01-05, 06-10, 11-15, 16-19 — each column lined up vertically), the wheel
+// to the right of the bottom two rows (its box flush with their top and
+// bottom), and the thumb cluster underneath: Hyper Response, D-pad and key20
+// in one row, centered on the same line and evenly spaced (40px gaps).
+const KEY_PITCH = 72;
+function analogPos(i) {
+  if (i === 19) return { x: 342, y: 357 }; // key20, right of the D-pad
+  return { x: (i % 5) * KEY_PITCH, y: Math.floor(i / 5) * KEY_PITCH };
+}
+const SINGLE_SLOTS = [
+  { id: 'wheel-up', cls: 'wheel', x: 406, y: 144, label: 'labelWheelUp', arrow: '', marker: 'up' },
+  { id: 'middle-click', cls: 'wheel', x: 406, y: 188, label: 'labelMiddleClick', arrow: '', marker: 'click' },
+  { id: 'wheel-down', cls: 'wheel', x: 406, y: 232, label: 'labelWheelDown', arrow: '', marker: 'down' },
+  { id: 'dpad-up', cls: 'dpad', x: 190, y: 304, label: 'labelUp', arrow: '∧' },
+  { id: 'dpad-left', cls: 'dpad', x: 132, y: 362, label: 'labelLeft', arrow: '' },
+  { id: 'dpad-right', cls: 'dpad', x: 248, y: 362, label: 'labelRight', arrow: '' },
+  { id: 'dpad-down', cls: 'dpad', x: 190, y: 420, label: 'labelDown', arrow: '' },
+];
+
+const MOD_GROUPS = [
+  { label: 'modCtrl', left: 'LCTRL', right: 'RCTRL' },
+  { label: 'modShift', left: 'LSHIFT', right: 'RSHIFT' },
+  { label: 'modAlt', left: 'LALT', right: 'RALT' },
+  { label: 'modWin', left: 'LWIN', right: 'RWIN' },
+];
+const MOD_ORDER = ['LCTRL', 'RCTRL', 'LSHIFT', 'RSHIFT', 'LALT', 'RALT', 'LWIN', 'RWIN'];
+
+function t(key) { return I18N[currentLang][key]; }
+
+// "LCTRL+W+A" -> { mods: ['LCTRL'], key: 'W', extra: ['A'] }. Same rules as
+// vkname.rs binding_from_name: modifier names are the modifiers, the rest
+// the keys in press order; when every part is a modifier, the last one is the
+// key ("LCTRL+LSHIFT").
+const MAX_BINDING_KEYS = 6;
+function parseBinding(str) {
+  const parts = String(str).split('+').map(p => p.trim().toUpperCase()).filter(p => p);
+  if (parts.length && parts.every(p => MOD_ORDER.includes(p))) {
+    const key = parts.pop();
+    return { mods: parts, key, extra: [] };
+  }
+  const keys = parts.filter(p => !MOD_ORDER.includes(p));
+  return { mods: parts.filter(p => MOD_ORDER.includes(p)), key: keys[0], extra: keys.slice(1) };
+}
+function formatBinding(mods, key, extra = []) {
+  const sorted = MOD_ORDER.filter(m => mods.includes(m) && m !== key);
+  return [...sorted, key, ...extra.filter((k, i) => k !== key && extra.indexOf(k) === i)].join('+');
+}
+// "NUMPAD7" -> prefix + "7", "NUMPAD_PLUS" -> prefix + "+", ...
+function numpadLabels(prefix) {
+  const out = {};
+  for (let d = 0; d <= 9; d++) out['NUMPAD' + d] = prefix + d;
+  Object.assign(out, { NUMPAD_PLUS: prefix + '+', NUMPAD_MINUS: prefix + '-', NUMPAD_MULTIPLY: prefix + '*',
+    NUMPAD_DIVIDE: prefix + '/', NUMPAD_DECIMAL: prefix + '.' });
+  return out;
+}
+// Display names for config key names, per language. The config file keeps
+// the raw names (e.g. MEDIA_PLAY_PAUSE); only what the page shows changes.
+// Names not listed (A-Z, 0-9, F1-F24, ...) are shown as is.
+const KEY_LABELS = {
+  en: {
+    LEFT: '← Left', UP: '↑ Up', RIGHT: '→ Right', DOWN: '↓ Down',
+    SPACE: 'Space', ENTER: 'Enter', TAB: 'Tab', ESCAPE: 'Esc', BACKSPACE: 'Backspace',
+    LSHIFT: 'L Shift', RSHIFT: 'R Shift', LCTRL: 'L Ctrl', RCTRL: 'R Ctrl',
+    LALT: 'L Alt', RALT: 'R Alt', LWIN: 'L Win', RWIN: 'R Win',
+    HOME: 'Home', END: 'End', PAGEUP: 'Page Up', PAGEDOWN: 'Page Down', INSERT: 'Insert', DELETE: 'Delete',
+    MEDIA_PLAY_PAUSE: 'Play / Pause', MEDIA_STOP: 'Stop', MEDIA_NEXT: 'Next Track', MEDIA_PREV: 'Previous Track',
+    VOLUME_MUTE: 'Mute', VOLUME_DOWN: 'Volume Down', VOLUME_UP: 'Volume Up',
+    MOUSE_LEFT: 'Left Click', MOUSE_RIGHT: 'Right Click', MOUSE_MIDDLE: 'Middle Click',
+    MOUSE_BACK: 'Back Button', MOUSE_FORWARD: 'Forward Button',
+    WHEEL_UP: 'Wheel Up', WHEEL_DOWN: 'Wheel Down', WHEEL_LEFT: 'Wheel Left', WHEEL_RIGHT: 'Wheel Right',
+    LAYER1_HOLD: 'Layer1 while held', LAYER2_HOLD: 'Layer2 while held',
+    LAYER1_TOGGLE: 'Toggle Layer1 on each press', LAYER2_TOGGLE: 'Toggle Layer2 on each press',
+    LAYER_NEXT: 'Next layer on each press',
+    NONE: 'No assignment',
+    PLUS: '+',
+    ...numpadLabels('Numpad '),
+  },
+  ja: {
+    LEFT: '← 左', UP: '↑ 上', RIGHT: '→ 右', DOWN: '↓ 下',
+    SPACE: 'スペース', ENTER: 'Enter', TAB: 'Tab', ESCAPE: 'Esc', BACKSPACE: 'BackSpace',
+    LSHIFT: '左Shift', RSHIFT: '右Shift', LCTRL: '左Ctrl', RCTRL: '右Ctrl',
+    LALT: '左Alt', RALT: '右Alt', LWIN: '左Win', RWIN: '右Win',
+    HOME: 'Home', END: 'End', PAGEUP: 'PageUp', PAGEDOWN: 'PageDown', INSERT: 'Insert', DELETE: 'Delete',
+    MEDIA_PLAY_PAUSE: '再生 / 一時停止', MEDIA_STOP: '停止', MEDIA_NEXT: '次の曲', MEDIA_PREV: '前の曲',
+    VOLUME_MUTE: 'ミュート', VOLUME_DOWN: '音量を下げる', VOLUME_UP: '音量を上げる',
+    MOUSE_LEFT: '左クリック', MOUSE_RIGHT: '右クリック', MOUSE_MIDDLE: '中クリック',
+    MOUSE_BACK: '戻るボタン', MOUSE_FORWARD: '進むボタン',
+    WHEEL_UP: 'ホイール上', WHEEL_DOWN: 'ホイール下', WHEEL_LEFT: 'ホイール左', WHEEL_RIGHT: 'ホイール右',
+    LAYER1_HOLD: '押している間 Layer1', LAYER2_HOLD: '押している間 Layer2',
+    LAYER1_TOGGLE: '押すたびに Layer1 に切替', LAYER2_TOGGLE: '押すたびに Layer2 に切替',
+    LAYER_NEXT: '押すたびに次のレイヤー',
+    NONE: '割り当てなし',
+    PLUS: '+',
+    ...numpadLabels('テンキー '),
+  },
+};
+// Modifiers inside a combination are shown without the left/right word for
+// the left side ("LCTRL+C" -> "Ctrl+C").
+const MOD_SHORT = {
+  en: { LCTRL: 'Ctrl', RCTRL: 'RCtrl', LSHIFT: 'Shift', RSHIFT: 'RShift', LALT: 'Alt', RALT: 'RAlt', LWIN: 'Win', RWIN: 'RWin' },
+  ja: { LCTRL: 'Ctrl', RCTRL: '右Ctrl', LSHIFT: 'Shift', RSHIFT: '右Shift', LALT: 'Alt', RALT: '右Alt', LWIN: 'Win', RWIN: '右Win' },
+};
+// Shorter names for the small keys of the picture; anything not listed
+// falls back to KEY_LABELS.
+const KEY_SHORT_LABELS = {
+  en: {
+    LEFT: '←', UP: '↑', RIGHT: '→', DOWN: '↓', BACKSPACE: 'BS', PAGEUP: 'PgUp', PAGEDOWN: 'PgDn',
+    INSERT: 'Ins', DELETE: 'Del', MEDIA_PREV: 'Prev Track', VOLUME_DOWN: 'Vol −', VOLUME_UP: 'Vol +',
+    MOUSE_BACK: 'Back', MOUSE_FORWARD: 'Forward',
+    LAYER1_HOLD: 'Hold Layer1', LAYER2_HOLD: 'Hold Layer2', LAYER1_TOGGLE: 'Toggle Layer1',
+    LAYER2_TOGGLE: 'Toggle Layer2', LAYER_NEXT: 'Next Layer', NONE: '—',
+    ...numpadLabels('Num'),
+  },
+  ja: {
+    LEFT: '←', UP: '↑', RIGHT: '→', DOWN: '↓', BACKSPACE: 'BS', PAGEUP: 'PgUp', PAGEDOWN: 'PgDn',
+    INSERT: 'Ins', DELETE: 'Del', VOLUME_DOWN: '音量 −', VOLUME_UP: '音量 ＋',
+    MOUSE_BACK: '戻る', MOUSE_FORWARD: '進む',
+    LAYER1_HOLD: 'Layer1 ホールド', LAYER2_HOLD: 'Layer2 ホールド', LAYER1_TOGGLE: 'Layer1 切替',
+    LAYER2_TOGGLE: 'Layer2 切替', LAYER_NEXT: '次のレイヤー', NONE: '—',
+    ...numpadLabels('Num'),
+  },
+};
+function keyLabel(name, short) {
+  const labels = KEY_LABELS[currentLang] || KEY_LABELS.en;
+  const shorts = KEY_SHORT_LABELS[currentLang] || KEY_SHORT_LABELS.en;
+  return (short && shorts[name]) || labels[name] || String(name);
+}
+// Readable label for a binding: "LCTRL+C" -> "Ctrl+C", "WHEEL_UP" -> "ホイール上".
+// short=true uses the picture's shorter names.
+function shortName(name, short = true) {
+  const parts = String(name).split('+');
+  const key = parts.pop();
+  const mods = MOD_SHORT[currentLang] || MOD_SHORT.en;
+  return [...parts.map(p => mods[p] || keyLabel(p, short)), keyLabel(key, short)].join('+');
+}
+// Makes each key's assignment text fit inside the key: first shrink it on
+// one line, and only if that is not enough let it wrap (at spaces and "+"
+// where possible) and shrink further.
+function fitDeviceLabels() {
+  document.querySelectorAll('#device .dkey').forEach(btn => {
+    const val = btn.querySelector('.val');
+    if (!val) return;
+    const fits = () => btn.scrollHeight <= btn.clientHeight && val.scrollWidth <= val.clientWidth;
+    val.style.fontSize = '';
+    val.style.whiteSpace = 'nowrap';
+    let size = parseFloat(getComputedStyle(val).fontSize);
+    while (size > 10 && !fits()) { size -= 0.5; val.style.fontSize = size + 'px'; }
+    if (fits()) return;
+    val.style.whiteSpace = '';
+    val.style.fontSize = '';
+    size = parseFloat(getComputedStyle(val).fontSize);
+    while (size > 8 && !fits()) { size -= 0.5; val.style.fontSize = size + 'px'; }
+  });
+}
+
+function slotValue(slot) {
+  if (slot.startsWith('a')) return state.analog[currentLayer][Number(slot.slice(1))];
+  return state.single[slot];
+}
+function setSlotValue(slot, value) {
+  if (slot.startsWith('a')) state.analog[currentLayer][Number(slot.slice(1))] = value;
+  else state.single[slot] = value;
+  refreshDevice();
+}
+
+function makeDeviceKey(slot, cls, x, y) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'dkey' + (cls ? ' ' + cls : '');
+  btn.dataset.slot = slot;
+  btn.style.left = x + 'px';
+  btn.style.top = y + 'px';
+  btn.addEventListener('click', () => selectSlot(slot));
+  return btn;
+}
+
+function buildDevice() {
+  const device = document.getElementById('device');
+  const nodes = [];
+  const box = document.createElement('div');
+  box.className = 'wheel-box';
+  Object.assign(box.style, { left: '376px', top: '136px', width: '114px', height: '144px' });
+  nodes.push(box);
+  const title = document.createElement('div');
+  title.className = 'wheel-title';
+  title.dataset.i18n = 'deviceWheel';
+  title.textContent = t('deviceWheel');
+  Object.assign(title.style, { left: '376px', top: '118px' });
+  nodes.push(title);
+  // ▲ / ● / ▼ to the left of the wheel keys, so it's clear which is which.
+  const MARKERS = {
+    up: '<polygon points="7,1 13,12 1,12"/>',
+    click: '<circle cx="7" cy="7" r="4.5"/>',
+    down: '<polygon points="1,2 13,2 7,13"/>',
+  };
+  for (const s of SINGLE_SLOTS.filter(d => d.marker)) {
+    const m = document.createElement('span');
+    m.className = 'wheel-marker';
+    m.setAttribute('aria-hidden', 'true');
+    m.innerHTML = '<svg viewBox="0 0 14 14">' + MARKERS[s.marker] + '</svg>';
+    Object.assign(m.style, { left: '386px', top: (s.y + 13) + 'px' });
+    nodes.push(m);
+  }
+  for (let i = 0; i < 20; i++) {
+    const p = analogPos(i);
+    nodes.push(makeDeviceKey('a' + i, i === 19 ? 'key20' : '', p.x, p.y));
+  }
+  for (const s of SINGLE_SLOTS) nodes.push(makeDeviceKey(s.id, s.cls, s.x, s.y));
+  nodes.push(makeDeviceKey('hyper', 'hyper', 28, 357));
+  device.replaceChildren(...nodes);
+  refreshDevice();
+}
+
+function refreshDevice() {
+  document.querySelectorAll('#device .dkey').forEach(btn => {
+    const slot = btn.dataset.slot;
+    btn.classList.toggle('selected', slot === selectedSlot);
+    const num = document.createElement('span');
+    num.className = 'num';
+    const val = document.createElement('span');
+    val.className = 'val';
+    if (slot.startsWith('a')) {
+      num.textContent = String(Number(slot.slice(1)) + 1).padStart(2, '0');
+      val.textContent = shortName(slotValue(slot));
+    } else if (slot === 'hyper') {
+      num.textContent = ''; // no caption: the round key is the Hyper button
+      val.textContent = shortName(slotValue(slot));
+    } else {
+      const def = SINGLE_SLOTS.find(s => s.id === slot);
+      // A D-pad slot shows its `arrow` caption, even an empty one; the
+      // wheel slots (no `arrow`) show their name.
+      num.textContent = 'arrow' in def ? def.arrow : t(def.label);
+      val.textContent = shortName(slotValue(slot));
+    }
+    btn.title = val.textContent;
+    // Allow a line break after each "+" of a combination.
+    val.textContent = val.textContent.replace(/\+/g, '+\u200b');
+    btn.replaceChildren(...(num.textContent ? [num] : []), val);
+  });
+  fitDeviceLabels();
+  document.querySelectorAll('#layer-tabs button').forEach(b => {
+    b.classList.toggle('active', Number(b.dataset.tabLayer) === currentLayer);
+  });
+  updateLayerColumnAvailability();
+}
+
+function selectSlot(slot) {
+  stopCapture();
+  selectedSlot = slot;
+  document.getElementById('capture-status').textContent = '';
+  refreshDevice();
+  renderEditor();
+}
+
+function setLayerTab(layer) {
+  currentLayer = layer;
+  refreshDevice();
+  renderEditor();
+  if (currentView === 'table') buildTableView();
+}
+
+function editorTitle(slot) {
+  if (slot.startsWith('a')) {
+    const layerNames = [t('thDefaultLayer'), t('thLayer1'), t('thLayer2')];
+    return t('editorAnalogTitle')
+      .replace('{n}', String(Number(slot.slice(1)) + 1).padStart(2, '0'))
+      .replace('{layer}', layerNames[currentLayer]);
+  }
+  if (slot === 'hyper') return t('editorHyperTitle');
+  const def = SINGLE_SLOTS.find(s => s.id === slot);
+  return slot.startsWith('dpad')
+    ? t('editorDpadTitle').replace('{dir}', t(def.label))
+    : t('editorWheelTitle').replace('{what}', t(def.label));
+}
+
+// Rebuilds the editor (modifier checkboxes + key picker) for selectedSlot.
+// Since v1.1.0 every slot — analog keys, D-pad, wheel and Hyper — takes a
+// combination ("LCTRL+UP", "W+A+S+D"); a layer switch never does (see
+// takesNoModifiers).
+function renderEditor() {
+  if (!selectedSlot) return;
+  const slot = selectedSlot;
+  document.getElementById('editor-title').textContent = editorTitle(slot);
+  const { modsEls, keyBox } = makeBindingControls('mod', 'editor-key', () => slotValue(slot), v => setSlotValue(slot, v));
+  document.getElementById('editor-mods').replaceChildren(...modsEls);
+  document.getElementById('editor-key-slot').replaceChildren(keyBox);
+}
+
+// Modifier checkboxes, the key picker and the chips of any extra keys
+// ("W+A+S+D") for one assignment, read with getValue and written with
+// setValue. Shared by the layout editor and both parts of the table view.
+function makeBindingControls(modPrefix, keyPrefix, getValue, setValue) {
+  const { mods, key } = parseBinding(getValue());
+  const keyBox = document.createElement('div');
+  keyBox.className = 'binding-keys';
+  const picker = makeKeyPicker(keyPrefix, key);
+  const renderExtras = () => {
+    const { extra } = parseBinding(getValue());
+    keyBox.replaceChildren(picker, makeExtraKeys(extra, (idx) => {
+      const cur = parseBinding(getValue());
+      cur.extra.splice(idx, 1);
+      setValue(formatBinding(cur.mods, cur.key, cur.extra));
+      renderExtras();
+    }));
+  };
+  const commit = () => {
+    const k = pickerValue(keyPrefix);
+    // A layer switch (or no assignment) combines with nothing.
+    const alone = takesNoModifiers(k);
+    setModControlsDisabled(modPrefix, alone);
+    const cur = parseBinding(getValue());
+    const m = alone ? [] : readModControls(modPrefix);
+    setValue(formatBinding(m, k, alone ? [] : cur.extra));
+    renderExtras();
+  };
+  const modsEls = makeModControls(modPrefix, mods, commit);
+  for (const el of modsEls) for (const cb of el.querySelectorAll('input')) cb.disabled = takesNoModifiers(key);
+  picker.addEventListener('change', commit);
+  renderExtras();
+  return { modsEls, keyBox };
+}
+
+function makeExtraKeys(extra, onRemove) {
+  const box = document.createElement('div');
+  box.className = 'extra-keys';
+  extra.forEach((k, idx) => {
+    const chip = document.createElement('span');
+    chip.className = 'extra-key';
+    chip.append('+ ' + keyLabel(k, false));
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.textContent = '×';
+    x.title = t('removeKey');
+    x.addEventListener('click', () => onRemove(idx));
+    chip.append(x);
+    box.append(chip);
+  });
+  return box;
+}
+
+// A checkbox for each modifier (Ctrl/Shift/Alt/Win), with ids
+// {idPrefix}-cb-N. A ticked modifier is always the left-hand key (LCTRL, ...);
+// a right-hand one written by hand in config.toml shows as ticked and becomes
+// the left one once the assignment is changed here.
+function makeModControls(idPrefix, mods, onChange) {
+  return MOD_GROUPS.map((g, gi) => {
+    const wrap = document.createElement('span');
+    wrap.className = 'mod-item';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.id = idPrefix + '-cb-' + gi;
+    cb.checked = mods.includes(g.left) || mods.includes(g.right);
+    const label = document.createElement('label');
+    label.htmlFor = cb.id;
+    label.textContent = t(g.label);
+    cb.addEventListener('change', onChange);
+    wrap.append(cb, label);
+    return wrap;
+  });
+}
+// Layer-switch keys take no modifiers: their modifier controls are disabled.
+function setModControlsDisabled(idPrefix, disabled) {
+  MOD_GROUPS.forEach((g, gi) => {
+    const el = document.getElementById(idPrefix + '-cb-' + gi);
+    if (el) el.disabled = disabled;
+  });
+}
+function readModControls(idPrefix) {
+  return MOD_GROUPS.filter((g, gi) => document.getElementById(idPrefix + '-cb-' + gi).checked).map(g => g.left);
+}
+
+// ---- "Press a key to set" ----
+// KeyboardEvent.code -> this driver's key name (vkname.rs vocabulary).
+const CODE_NAMES = {
+  Space: 'SPACE', Enter: 'ENTER', NumpadEnter: 'ENTER', Tab: 'TAB', Escape: 'ESCAPE', Backspace: 'BACKSPACE',
+  ArrowLeft: 'LEFT', ArrowUp: 'UP', ArrowRight: 'RIGHT', ArrowDown: 'DOWN',
+  Home: 'HOME', End: 'END', PageUp: 'PAGEUP', PageDown: 'PAGEDOWN', Insert: 'INSERT', Delete: 'DELETE',
+  ShiftLeft: 'LSHIFT', ShiftRight: 'RSHIFT', ControlLeft: 'LCTRL', ControlRight: 'RCTRL',
+  AltLeft: 'LALT', AltRight: 'RALT', MetaLeft: 'LWIN', MetaRight: 'RWIN', OSLeft: 'LWIN', OSRight: 'RWIN',
+  MediaPlayPause: 'MEDIA_PLAY_PAUSE', MediaStop: 'MEDIA_STOP', MediaTrackNext: 'MEDIA_NEXT',
+  MediaTrackPrevious: 'MEDIA_PREV', AudioVolumeMute: 'VOLUME_MUTE', AudioVolumeDown: 'VOLUME_DOWN',
+  AudioVolumeUp: 'VOLUME_UP', VolumeMute: 'VOLUME_MUTE', VolumeDown: 'VOLUME_DOWN', VolumeUp: 'VOLUME_UP',
+};
+function nameForCode(code) {
+  let m;
+  if ((m = /^Key([A-Z])$/.exec(code))) return m[1];
+  if ((m = /^Digit([0-9])$/.exec(code))) return m[1];
+  if ((m = /^F([0-9]{1,2})$/.exec(code)) && Number(m[1]) >= 1 && Number(m[1]) <= 24) return 'F' + m[1];
+  return CODE_NAMES[code] || null;
+}
+const isModifierName = n => MOD_ORDER.includes(n);
+// Modifiers are always the left-hand key.
+const LEFT_MODIFIER = { RCTRL: 'LCTRL', RSHIFT: 'LSHIFT', RALT: 'LALT', RWIN: 'LWIN' };
+
+// down: names held right now; order: every name pressed during this capture,
+// in press order. The assignment is decided once nothing is held any more.
+// viaDriver: the driver's keyboard hook records the keys (keycapture.rs), so
+// Alt+F4, Alt+Tab or the Win key don't act on Windows; until it answers (or
+// if it can't), the page's own key events are used.
+let capture = null;
+
+function startCapture() {
+  if (!selectedSlot) return;
+  capture = { down: new Set(), order: [], viaDriver: false, timer: null, polling: false };
+  const started = capture;
+  fetch('/api/capture/start', { method: 'POST' })
+    .then(r => (r.ok ? r.json() : null))
+    .then(j => {
+      if (capture !== started || !j || !j.ok) return;
+      capture.viaDriver = true;
+      capture.timer = setInterval(pollDriverCapture, 30);
+    })
+    .catch(() => {});
+  const btn = document.getElementById('capture-btn');
+  btn.classList.add('capturing');
+  btn.textContent = t('btnCapturing');
+  document.getElementById('capture-cancel-btn').style.display = '';
+  const status = document.getElementById('capture-status');
+  status.className = '';
+  status.textContent = t('captureWaiting');
+  btn.blur();
+}
+
+function stopCapture() {
+  if (capture && capture.viaDriver) {
+    clearInterval(capture.timer);
+    fetch('/api/capture/stop', { method: 'POST', keepalive: true }).catch(() => {});
+  }
+  capture = null;
+  const btn = document.getElementById('capture-btn');
+  btn.classList.remove('capturing');
+  btn.textContent = t('btnCapture');
+  document.getElementById('capture-cancel-btn').style.display = 'none';
+}
+
+// names: everything pressed, in press order (modifiers included). Only
+// modifiers pressed: the last one is the key ("LCTRL+LSHIFT").
+function finishCapture(names) {
+  captureSwallowUntil = Date.now() + 400;
+  const mods = names.filter(isModifierName);
+  let keys = names.filter(n => !isModifierName(n));
+  if (!keys.length) keys = [mods.pop()];
+  const tooMany = keys.length > MAX_BINDING_KEYS;
+  keys = keys.slice(0, MAX_BINDING_KEYS);
+  const value = formatBinding(mods, keys[0], keys.slice(1));
+  stopCapture();
+  setSlotValue(selectedSlot, value);
+  renderEditor();
+  const status = document.getElementById('capture-status');
+  status.className = tooMany ? 'err' : '';
+  status.textContent = (tooMany ? t('captureTooMany') : t('captureDone')) + shortName(value, false);
+}
+
+// One look at the keys the driver's hook recorded.
+async function pollDriverCapture() {
+  const c = capture;
+  if (!c || !c.viaDriver || c.polling) return;
+  c.polling = true;
+  try {
+    const st = await (await fetch('/api/capture/state')).json();
+    if (capture !== c) return;
+    const norm = n => LEFT_MODIFIER[n] || n;
+    c.down = new Set(st.down.map(norm));
+    c.order = [...new Set(st.order.map(norm))];
+    if (c.order.length && c.down.size === 0) {
+      finishCapture(c.order.slice());
+    } else if (!st.active) {
+      stopCapture();
+      const status = document.getElementById('capture-status');
+      status.className = 'err';
+      status.textContent = t('captureTimedOut');
+    } else if (st.unsupported) {
+      const status = document.getElementById('capture-status');
+      status.className = 'err';
+      status.textContent = t('captureUnsupported') + st.unsupported;
+    } else {
+      showCapturePressing();
+    }
+  } catch (e) {
+    // the next poll retries
+  } finally {
+    c.polling = false;
+  }
+}
+
+function showCapturePressing() {
+  const status = document.getElementById('capture-status');
+  status.className = '';
+  const held = capture.order.filter(n => capture.down.has(n));
+  status.textContent = held.length ? t('capturePressing') + held.map(n => keyLabel(n, false)).join(' + ') : t('captureWaiting');
+}
+
+document.addEventListener('keydown', (e) => {
+  if (!capture) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.repeat || capture.viaDriver) return;
+  let name = nameForCode(e.code);
+  if (!name) {
+    const status = document.getElementById('capture-status');
+    status.className = 'err';
+    status.textContent = t('captureUnsupported') + (e.code || e.key);
+    return;
+  }
+  name = LEFT_MODIFIER[name] || name;
+  capture.down.add(name);
+  if (!capture.order.includes(name)) capture.order.push(name);
+  showCapturePressing();
+}, true);
+
+document.addEventListener('keyup', (e) => {
+  if (!capture) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (capture.viaDriver) return;
+  let name = nameForCode(e.code);
+  if (!name) return;
+  name = LEFT_MODIFIER[name] || name;
+  capture.down.delete(name);
+  // Decided once every key pressed has been let go.
+  if (capture.down.size === 0 && capture.order.length) finishCapture(capture.order.slice());
+  else showCapturePressing();
+}, true);
+// Mouse buttons and the wheel can be captured too (anywhere on the page
+// except the Cancel button). The click that started the capture has already
+// happened, so the next press is the one assigned.
+const MOUSE_BUTTON_NAMES = { 0: 'MOUSE_LEFT', 1: 'MOUSE_MIDDLE', 2: 'MOUSE_RIGHT', 3: 'MOUSE_BACK', 4: 'MOUSE_FORWARD' };
+document.addEventListener('mousedown', (e) => {
+  if (!capture || e.target.closest('#capture-cancel-btn')) return;
+  const name = MOUSE_BUTTON_NAMES[e.button];
+  if (!name) return;
+  e.preventDefault();
+  e.stopPropagation();
+  finishCapture([...capture.order.filter(n => capture.down.has(n)), name]);
+}, true);
+for (const type of ['click', 'auxclick', 'contextmenu', 'mouseup']) {
+  document.addEventListener(type, (e) => {
+    if (captureSwallowUntil > Date.now()) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+}
+let captureSwallowUntil = 0;
+document.addEventListener('wheel', (e) => {
+  if (!capture) return;
+  e.preventDefault();
+  const name = Math.abs(e.deltaX) > Math.abs(e.deltaY)
+    ? (e.deltaX > 0 ? 'WHEEL_RIGHT' : 'WHEEL_LEFT')
+    : (e.deltaY < 0 ? 'WHEEL_UP' : 'WHEEL_DOWN');
+  finishCapture([...capture.order.filter(n => capture.down.has(n)), name]);
+}, { capture: true, passive: false });
+window.addEventListener('blur', () => { if (capture) stopCapture(); });
+
+// ---- Table view (the pre-v1.1.0 UI), switchable with the layout view ----
+// Both views read and write the same `state`; the table is rebuilt from it
+// every time it's shown, and the choice of view is remembered per browser.
+let currentView = 'layout';
+
+function buildTableView() {
+  // Shows the layer chosen with the layer tabs: one row per key, with the
+  // same modifier controls as the layout editor.
+  const layer = currentLayer;
+  const rows = [];
+  for (let i = 0; i < 20; i++) {
+    const tr = document.createElement('tr');
+    const tdLabel = document.createElement('td');
+    tdLabel.textContent = 'key' + String(i + 1).padStart(2, '0');
+    const { modsEls, keyBox } = makeBindingControls(
+      'table-mod-' + layer + '-' + i,
+      'table-analog-' + layer + '-' + i,
+      () => state.analog[layer][i],
+      (v) => { state.analog[layer][i] = v; updateLayerColumnAvailability(); },
+    );
+    const tdMods = document.createElement('td');
+    tdMods.append(...modsEls);
+    const tdKey = document.createElement('td');
+    tdKey.appendChild(keyBox);
+    tr.append(tdLabel, tdMods, tdKey);
+    rows.push(tr);
+  }
+  document.getElementById('analog-body').replaceChildren(...rows);
+
+  const singleField = (slot) => {
+    const def = SINGLE_SLOTS.find(s => s.id === slot);
+    const field = document.createElement('div');
+    field.className = 'field';
+    const label = document.createElement('label');
+    label.textContent = def ? t(def.label) : DEVICE.model === 'v2' ? t('panelHyper') : 'Hyper';
+    const holder = document.createElement('div');
+    // Same controls as an analog key's row: since v1.1.0 the D-pad, the
+    // wheel and Hyper all take combinations.
+    const { modsEls, keyBox } = makeBindingControls(
+      'table-mod-' + slot,
+      'table-' + slot,
+      () => state.single[slot],
+      (v) => { state.single[slot] = v; updateLayerColumnAvailability(); },
+    );
+    const modsBox = document.createElement('div');
+    modsBox.className = 'table-single-mods';
+    modsBox.append(...modsEls);
+    holder.append(modsBox, keyBox);
+    field.append(label, holder);
+    return field;
+  };
+  document.getElementById('table-dpad').replaceChildren(...['dpad-left', 'dpad-up', 'dpad-right', 'dpad-down'].map(singleField));
+  document.getElementById('table-wheel').replaceChildren(...['wheel-up', 'wheel-down', 'middle-click'].map(singleField));
+  document.getElementById('table-hyper').replaceChildren(singleField('hyper'));
+  updateLayerColumnAvailability();
+}
+
+function setView(view) {
+  stopCapture();
+  currentView = view;
+  localStorage.setItem('tartarusConfigView', view);
+  document.getElementById('layout-view').style.display = view === 'layout' ? '' : 'none';
+  document.getElementById('table-view').style.display = view === 'table' ? '' : 'none';
+  document.querySelectorAll('#view-switch button').forEach(b => {
+    b.classList.toggle('active', b.dataset.view === view);
+  });
+  if (view === 'table') {
+    buildTableView();
+  } else {
+    refreshDevice();
+    renderEditor();
+  }
+}
+
+// Truthy while the live view runs. Each poll starts ~16 ms after the
+// previous answer was drawn (about 60 updates/s; browsers slow timers down in
+// background tabs) — a fixed 150 ms interval made the bars visibly choppy.
+const CALIB_POLL_GAP_MS = 16;
+let calibrationTimer = null;
+const observedMax = new Array(20).fill(0);
+
+function calibrationTick() {
+  if (!calibrationTimer) return;
+  pollCalibration().finally(() => {
+    if (calibrationTimer) calibrationTimer = setTimeout(calibrationTick, CALIB_POLL_GAP_MS);
+  });
+}
+
+function updateCalibButtonText() {
+  const btn = document.getElementById('calib-toggle-btn');
+  btn.textContent = calibrationTimer ? I18N[currentLang].btnCalibStop : I18N[currentLang].btnCalibStart;
+}
+
+async function toggleCalibration() {
+  const status = document.getElementById('calib-status');
+
+  if (calibrationTimer) {
+    clearTimeout(calibrationTimer);
+    calibrationTimer = null;
+    updateCalibButtonText();
+    status.textContent = '';
+    try {
+      await fetch('/api/calibration/stop', { method: 'POST' });
+    } catch (e) {
+      // best-effort; the server times out on its own after 10 minutes regardless
+    }
+    return;
+  }
+
+  try {
+    await fetch('/api/calibration/start', { method: 'POST' });
+  } catch (e) {
+    status.textContent = I18N[currentLang].statusNetworkErrorPrefix + e;
+    return;
+  }
+  calibrationTimer = setTimeout(calibrationTick, 0);
+  updateCalibButtonText();
+  status.textContent = I18N[currentLang].calibPromptPressKeys;
+}
+
+async function pollCalibration() {
+  try {
+    const res = await fetch('/api/calibration/live');
+    const data = await res.json();
+    if (!data.active) {
+      clearTimeout(calibrationTimer);
+      calibrationTimer = null;
+      updateCalibButtonText();
+      document.getElementById('calib-status').textContent = I18N[currentLang].calibTimeoutMsg;
+      return;
+    }
+    for (let i = 0; i < 20 && i < data.depths.length; i++) {
+      const depth = data.depths[i];
+      // peaks: the deepest value since the previous poll, so a quick press
+      // between two polls still counts towards the observed max.
+      const peak = data.peaks && i < data.peaks.length ? data.peaks[i] : depth;
+      observedMax[i] = Math.max(observedMax[i], depth, peak);
+      document.getElementById('depth-num-' + i).textContent = depth;
+      document.getElementById('depth-bar-' + i).style.width = (depth / 255 * 100) + '%';
+      document.getElementById('depth-max-' + i).textContent = observedMax[i];
+      updateSensDepth(i, depth);
+    }
+  } catch (e) {
+    // transient network hiccup; the next poll retries on its own
+  }
+}
+
+function updateLightingFieldVisibility() {
+  const effect = document.getElementById('lighting-effect').value;
+  const setVisible = (id, visible) => {
+    document.getElementById(id).style.display = visible ? '' : 'none';
+  };
+  setVisible('lighting-color-field', ['static', 'breathing', 'reactive'].includes(effect));
+  setVisible('lighting-brightness-field', effect !== 'none');
+  setVisible('lighting-direction-field', effect === 'wave');
+  setVisible('lighting-speed-field', effect === 'reactive');
+}
+
+// ===========================================================================
+// Sensitivity tab: layout / table views
+// ===========================================================================
+// The table's inputs (perkey-enable-/perkey-ton-/perkey-toff-N, and the
+// defaults t-on/t-off) stay the only place these values live: save() reads
+// them, and the layout view only shows and edits them.
+let sensSelected = 0;
+const sensDepth = new Array(20).fill(0);
+const sensPressed = new Array(20).fill(false);
+
+function sensThresholds(i) {
+  const own = document.getElementById('perkey-enable-' + i).checked;
+  const pick = (perKeyId, defaultId) => Number(document.getElementById(own ? perKeyId : defaultId).value);
+  return { own, tOn: pick('perkey-ton-' + i, 't-on'), tOff: pick('perkey-toff-' + i, 't-off') };
+}
+
+const clampPct = v => Math.max(0, Math.min(100, v / 255 * 100));
+
+function buildSensDevice() {
+  const nodes = [];
+  for (let i = 0; i < 20; i++) {
+    // key20 sits right after key19 here (not down in the thumb cluster as on
+    // the Keys tab): with only the analog keys shown, that leaves no gap.
+    const p = i === 19 ? { x: 4 * KEY_PITCH, y: 3 * KEY_PITCH } : analogPos(i);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dkey' + (i === 19 ? ' key20' : '');
+    btn.dataset.index = i;
+    btn.style.left = p.x + 'px';
+    btn.style.top = p.y + 'px';
+    const fill = document.createElement('span');
+    fill.className = 'sens-fill';
+    const lineOn = document.createElement('span');
+    lineOn.className = 'sens-line on';
+    const lineOff = document.createElement('span');
+    lineOff.className = 'sens-line off';
+    const num = document.createElement('span');
+    num.className = 'num';
+    num.textContent = String(i + 1).padStart(2, '0');
+    const val = document.createElement('span');
+    val.className = 'val';
+    btn.append(fill, lineOff, lineOn, num, val);
+    btn.addEventListener('click', () => { sensSelected = i; refreshSensDevice(); });
+    nodes.push(btn);
+  }
+  document.getElementById('sens-device').replaceChildren(...nodes);
+  refreshSensDevice();
+}
+
+// Thresholds, selection and the editor; depth is drawn by updateSensDepth.
+function refreshSensDevice() {
+  const device = document.getElementById('sens-device');
+  if (!device || !device.children.length || !document.getElementById('perkey-enable-0')) return;
+  for (const btn of device.children) {
+    const i = Number(btn.dataset.index);
+    const th = sensThresholds(i);
+    btn.classList.toggle('selected', i === sensSelected);
+    btn.classList.toggle('override', th.own);
+    btn.querySelector('.val').textContent = th.tOn + ' / ' + th.tOff;
+    btn.querySelector('.sens-line.on').style.bottom = clampPct(th.tOn) + '%';
+    btn.querySelector('.sens-line.off').style.bottom = clampPct(th.tOff) + '%';
+    btn.title = 'key' + String(i + 1).padStart(2, '0') + '  ' + t('thTOn') + ' ' + th.tOn + ' / ' + t('thTOff') + ' ' + th.tOff;
+  }
+  renderSensEditor();
+}
+
+function updateSensDepth(i, depth) {
+  sensDepth[i] = depth;
+  const th = sensThresholds(i);
+  // Same hysteresis as the driver: pressed at >= t_on, released below t_off.
+  if (depth >= th.tOn) sensPressed[i] = true;
+  else if (depth < th.tOff) sensPressed[i] = false;
+  const btn = document.querySelector('#sens-device .dkey[data-index="' + i + '"]');
+  if (btn) {
+    btn.querySelector('.sens-fill').style.height = clampPct(depth) + '%';
+    btn.classList.toggle('pressed', sensPressed[i]);
+  }
+  const tableBar = document.getElementById('depth-bar-' + i);
+  if (tableBar) tableBar.classList.toggle('pressed', sensPressed[i]);
+  if (i === sensSelected) {
+    document.getElementById('sens-ed-num').textContent = depth;
+    document.getElementById('sens-ed-bar').style.width = clampPct(depth) + '%';
+    document.getElementById('sens-ed-bar').classList.toggle('pressed', sensPressed[i]);
+    document.getElementById('sens-ed-max').textContent = observedMax[i];
+  }
+}
+
+function renderSensEditor() {
+  const i = sensSelected;
+  const th = sensThresholds(i);
+  document.getElementById('sens-editor-title').textContent = 'key' + String(i + 1).padStart(2, '0');
+  document.getElementById('sens-ed-enable').checked = th.own;
+  const ton = document.getElementById('sens-ed-ton');
+  const toff = document.getElementById('sens-ed-toff');
+  // Don't overwrite a field while it is being typed in.
+  if (document.activeElement !== ton) ton.value = th.tOn;
+  if (document.activeElement !== toff) toff.value = th.tOff;
+  ton.disabled = !th.own;
+  toff.disabled = !th.own;
+  document.getElementById('sens-ed-num').textContent = sensDepth[i];
+  document.getElementById('sens-ed-bar').style.width = clampPct(sensDepth[i]) + '%';
+  document.getElementById('sens-ed-bar').classList.toggle('pressed', sensPressed[i]);
+  document.getElementById('sens-ed-max').textContent = observedMax[i];
+}
+
+function wireSensEditor() {
+  document.getElementById('sens-ed-enable').addEventListener('change', (e) => {
+    const box = document.getElementById('perkey-enable-' + sensSelected);
+    box.checked = e.target.checked;
+    box.dispatchEvent(new Event('change'));
+  });
+  for (const [edId, prefix] of [['sens-ed-ton', 'perkey-ton-'], ['sens-ed-toff', 'perkey-toff-']]) {
+    document.getElementById(edId).addEventListener('input', (e) => {
+      document.getElementById(prefix + sensSelected).value = e.target.value;
+      refreshSensDevice();
+    });
+  }
+  for (const id of ['t-on', 't-off']) {
+    document.getElementById(id).addEventListener('input', refreshSensDevice);
+  }
+  document.querySelectorAll('#sens-view-switch button').forEach(b => {
+    b.addEventListener('click', () => setSensView(b.dataset.sensView));
+  });
+}
+
+function setSensView(view) {
+  localStorage.setItem('tartarusSensView', view);
+  document.getElementById('sens-layout-view').style.display = view === 'layout' ? '' : 'none';
+  document.getElementById('sens-table-view').style.display = view === 'table' ? '' : 'none';
+  document.querySelectorAll('#sens-view-switch button').forEach(b => {
+    b.classList.toggle('active', b.dataset.sensView === view);
+  });
+  if (view === 'layout') refreshSensDevice();
+}
+
+function isLayerKey(name) {
+  return (KEY_CATEGORIES.layer || []).includes(name);
+}
+// Layer switches and "No Assignment" take no modifiers.
+function takesNoModifiers(name) {
+  return isLayerKey(name) || (KEY_CATEGORIES.none || []).includes(name);
+}
+
+// Which of Layer1/Layer2 some key can switch to (LAYER1_* / LAYER2_* /
+// LAYER_NEXT on any analog key of any layer, the D-pad, the wheel, middle
+// click or Hyper). Layer tabs no key reaches are shown hatched
+// (.layer-col-unreachable) — still editable (config.toml keeps whatever is
+// there either way), just visually marked as not currently in play.
+function reachableLayers() {
+  const names = [...state.analog.flat().map(b => parseBinding(b).key), ...Object.values(state.single)];
+  const reach = new Set([0]);
+  for (const n of names) {
+    if (n === 'LAYER_NEXT') { reach.add(1); reach.add(2); }
+    const m = /^LAYER([12])_(HOLD|TOGGLE)$/.exec(n);
+    if (m) reach.add(Number(m[1]));
+  }
+  return reach;
+}
+
+function updateLayerColumnAvailability() {
+  if (!state.analog.length) return;
+  const reach = reachableLayers();
+  for (const layer of [1, 2]) {
+    document.querySelectorAll('[data-layer="' + layer + '"]').forEach(el => {
+      el.classList.toggle('layer-col-unreachable', !reach.has(layer));
+    });
+  }
+}
+
+function perKeyValues(inputIdPrefix) {
+  const values = [];
+  for (let i = 0; i < 20; i++) {
+    const enabled = document.getElementById('perkey-enable-' + i).checked;
+    values.push(enabled ? Number(document.getElementById(inputIdPrefix + i).value) : null);
+  }
+  return values;
+}
+
+// Everything the Save button sends, read from the page as it is now.
+function collectPayload() {
+  return {
+    keys_default: state.analog[0],
+    keys_layer1: state.analog[1],
+    keys_layer2: state.analog[2],
+    hypershift_key: state.single.hyper,
+    dpad_left: state.single['dpad-left'],
+    dpad_up: state.single['dpad-up'],
+    dpad_right: state.single['dpad-right'],
+    dpad_down: state.single['dpad-down'],
+    wheel_up: state.single['wheel-up'],
+    wheel_down: state.single['wheel-down'],
+    middle_click: state.single['middle-click'],
+    t_on: Number(document.getElementById('t-on').value),
+    t_off: Number(document.getElementById('t-off').value),
+    per_key_t_on: perKeyValues('perkey-ton-'),
+    per_key_t_off: perKeyValues('perkey-toff-'),
+    lighting_effect: document.getElementById('lighting-effect').value,
+    lighting_color: document.getElementById('lighting-color').value.replace('#', '').toUpperCase(),
+    lighting_brightness: Number(document.getElementById('lighting-brightness').value),
+    lighting_wave_direction: document.getElementById('lighting-direction').value,
+    lighting_reactive_speed: Number(document.getElementById('lighting-speed').value),
+    layer_indicator_enabled: document.getElementById('layer-indicator-enabled').checked,
+    layer_indicator_color: document.getElementById('layer-indicator-color').value,
+    layer_indicator_mode: document.getElementById('layer-indicator-mode').value,
+    layer_indicator_default_lamps: getLamps(0),
+    layer_indicator_layer1_lamps: getLamps(1),
+    layer_indicator_layer2_lamps: getLamps(2),
+    layer_indicator_layer1_color: document.getElementById('layer-indicator-layer1').value.replace('#', '').toUpperCase(),
+    layer_indicator_layer2_color: document.getElementById('layer-indicator-layer2').value.replace('#', '').toUpperCase(),
+    language: currentLang,
+  };
+}
+
+// ---- Unsaved changes ----
+// What was last loaded or saved, to tell whether the page has changes the
+// Save button hasn't written yet. The language is left out: switching it
+// is saved on its own right away.
+let savedSnapshot = null;
+function snapshotOf(payload) {
+  const { language, ...rest } = payload;
+  return JSON.stringify(rest);
+}
+function markSaved(payload) {
+  savedSnapshot = snapshotOf(payload || collectPayload());
+}
+function hasUnsavedChanges() {
+  return savedSnapshot !== null && snapshotOf(collectPayload()) !== savedSnapshot;
+}
+
+async function save() {
+  const status = document.getElementById('status');
+  const btn = document.getElementById('save-btn');
+  btn.disabled = true;
+  status.textContent = I18N[currentLang].statusSaving;
+  status.title = '';
+  status.className = '';
+  delete status.dataset.from;
+
+  const payload = collectPayload();
+
+  try {
+    // v1.1.0: into the preset in use (which also applies it), if there is one.
+    const res = currentPreset
+      ? await fetch('/api/presets/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: currentPreset, config: payload, activate: true, overwrite: true }),
+      })
+      : await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    const body = await res.json();
+    if (res.ok && body.ok) {
+      markSaved(payload);
+      status.textContent = I18N[currentLang].statusSaved;
+      status.className = 'ok';
+    } else {
+      status.textContent = I18N[currentLang].statusErrorPrefix + (body.error || res.status);
+      status.className = 'err';
+    }
+  } catch (e) {
+    status.textContent = I18N[currentLang].statusNetworkErrorPrefix + e;
+    status.className = 'err';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+document.getElementById('save-btn').addEventListener('click', save);
+
+// ---- Presets (v1.1.0; idea from miko2756's fork, commit 6826af6) ----
+// Each preset is a whole set of settings kept in presets/ next to
+// config.toml. Picking one in the pulldown applies it at once; Save writes
+// the page into the preset in use (and applies it).
+let presetNames = [];
+let currentPreset = null; // the preset the page shows; null = none picked yet
+let presetsAvailable = false;
+
+function tf(key, vars = {}) {
+  return t(key).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
+}
+function h(tag, attrs = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...children.flat().filter(c => c != null));
+  return e;
+}
+async function postJson(url, data) {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || body.ok === false || body.error) throw new Error(body.error || ('HTTP ' + res.status));
+  return body;
+}
+function setStatus(text, cls = '') {
+  const status = document.getElementById('status');
+  delete status.dataset.from;
+  status.textContent = text;
+  status.title = text;
+  status.className = cls;
+}
+function sameName(a, b) { return String(a).toLowerCase() === String(b).toLowerCase(); }
+
+async function refreshPresets() {
+  const res = await fetch('/api/presets');
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const p = await res.json();
+  presetNames = p.presets || [];
+  const match = currentPreset && presetNames.find(n => sameName(n, currentPreset));
+  currentPreset = match || (p.active && presetNames.find(n => sameName(n, p.active))) || null;
+  presetsAvailable = true;
+  renderPresetSelect();
+}
+function renderPresetSelect() {
+  if (!presetsAvailable) return;
+  document.getElementById('preset-tools').hidden = false;
+  const sel = document.getElementById('preset-select');
+  const opts = presetNames.map(n => h('option', { value: n, text: n }));
+  if (!currentPreset) opts.unshift(h('option', { value: '', text: t('presetNone'), disabled: true }));
+  sel.replaceChildren(...opts);
+  sel.value = currentPreset || '';
+  sel.title = t('presetSelectHint');
+  document.getElementById('preset-menu-btn').title = t('presetMenuHint');
+  for (const act of ['rename', 'delete']) {
+    document.querySelector('#preset-menu [data-act="' + act + '"]').disabled =
+      !currentPreset || (act === 'delete' && presetNames.length <= 1);
+  }
+}
+function uniqueName(base) {
+  const name = String(base || '').trim().slice(0, 50) || t('presetImportedName');
+  if (!presetNames.some(n => sameName(n, name))) return name;
+  for (let i = 2; ; i++) {
+    const c = `${name} (${i})`;
+    if (!presetNames.some(n => sameName(n, c))) return c;
+  }
+}
+// The language isn't part of a preset (the driver keeps the current one).
+function presetConfigFrom(payload) {
+  return { ...payload, language: currentLang };
+}
+// Saves `config` as preset `name`, makes it the settings in use and shows it.
+async function applyPreset(name, config, overwrite = true) {
+  const body = await postJson('/api/presets/save', { name, config: presetConfigFrom(config), activate: true, overwrite });
+  currentPreset = body.name || name;
+  applyConfigToPage(config);
+  await refreshPresets();
+}
+async function confirmDiscard(text) {
+  if (!hasUnsavedChanges()) return true;
+  return ask({ title: t('dlgDiscardTitle'), text, ok: t('dlgDiscardOk'), danger: true });
+}
+async function switchPreset(name) {
+  if (currentPreset && sameName(name, currentPreset)) return;
+  if (!(await confirmDiscard(tf('dlgDiscardSwitch', { name: currentPreset || '' })))) {
+    renderPresetSelect();
+    return;
+  }
+  try {
+    const { config } = await postJson('/api/presets/get', { name });
+    await applyPreset(name, config);
+    setStatus(tf('statusPresetSwitched', { name: currentPreset }), 'ok');
+  } catch (e) {
+    renderPresetSelect();
+    setStatus(t('statusErrorPrefix') + e.message, 'err');
+  }
+}
+async function presetAction(act) {
+  stopCapture();
+  try {
+    if (act === 'new') {
+      const name = await ask({ title: t('dlgNewTitle'), text: t('dlgNewText'),
+        input: uniqueName(tf('presetCopyName', { name: currentPreset || t('presetDefaultBase') })), ok: t('dlgCreate') });
+      if (!name) return;
+      await applyPreset(name, collectPayload(), false);
+      setStatus(tf('statusPresetCreated', { name: currentPreset }), 'ok');
+    } else if (act === 'rename') {
+      const to = await ask({ title: t('dlgRenameTitle'), input: currentPreset, ok: t('dlgRename') });
+      if (!to || to === currentPreset) return;
+      await postJson('/api/presets/rename', { name: currentPreset, to });
+      currentPreset = to;
+      await refreshPresets();
+      setStatus(tf('statusPresetRenamed', { name: currentPreset }), 'ok');
+    } else if (act === 'delete') {
+      const gone = currentPreset;
+      if (!(await ask({ title: tf('dlgDeleteTitle', { name: gone }), text: t('dlgDeleteText'), ok: t('dlgDelete'), danger: true }))) return;
+      await postJson('/api/presets/delete', { name: gone });
+      const next = presetNames.find(n => !sameName(n, gone));
+      const { config } = await postJson('/api/presets/get', { name: next });
+      currentPreset = null;
+      await applyPreset(next, config);
+      setStatus(tf('statusPresetDeleted', { name: gone, next: currentPreset }), 'ok');
+    } else if (act === 'export') {
+      exportPreset();
+    } else if (act === 'import') {
+      if (!(await confirmDiscard(t('dlgDiscardImport')))) return;
+      const input = document.getElementById('import-file');
+      input.value = '';
+      input.click();
+    }
+  } catch (e) {
+    await ask({ title: t('dlgFailedTitle'), text: e.message, cancel: false });
+  }
+}
+
+// ---- Export / import ----
+const PRESET_FORMAT = 'tartarus-pro-preset';
+function exportPreset() {
+  const { language, ...config } = collectPayload();
+  const name = currentPreset || t('presetDefaultBase');
+  const data = JSON.stringify({ format: PRESET_FORMAT, version: 1, name, config }, null, 2);
+  const fileName = name.replace(/[\\/:*?"<>|]/g, '_') + '.tartarus.json';
+  const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+  const a = h('a', { href: url, download: fileName });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  setStatus(tf('statusExported', { file: fileName }), 'ok');
+}
+
+async function importFile(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) throw new Error(t('impSynapse3'));
+  let json;
+  try {
+    json = JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/, ''));
+  } catch (e) {
+    throw new Error(t('impUnknownFile'));
+  }
+  const base = collectPayload();
+  const imported = []; // { name, config, notes }
+  if (json && json.format === PRESET_FORMAT && json.config && typeof json.config === 'object') {
+    imported.push({ name: json.name || file.name.replace(/(\.tartarus)?\.json$/i, ''), config: { ...base, ...json.config }, notes: [] });
+  } else if (json && Array.isArray(json.profiles)) {
+    const notes0 = [];
+    if (json.productId && json.productId !== DEVICE_PIDS[DEVICE.model || 'pro']) notes0.push(tf('impOtherDevice', { device: json.deviceName || '?' }));
+    for (const p of json.profiles) {
+      let profile;
+      try { profile = JSON.parse(decodeBase64Utf8(p.payload)); } catch (e) { continue; }
+      const { config, notes } = synapseToConfig(profile, base);
+      imported.push({ name: p.name || profile.name || 'Synapse', config, notes: [...notes0, ...notes], synapse: true });
+    }
+    if (!imported.length) throw new Error(t('impNoProfiles'));
+  } else {
+    throw new Error(t('impUnknownFile'));
+  }
+
+  // Every profile becomes a preset; the first one is applied.
+  const names = [];
+  for (const [i, it] of imported.entries()) {
+    it.name = uniqueName(it.name);
+    if (i === 0) {
+      await applyPreset(it.name, it.config, false);
+      it.name = currentPreset;
+    } else {
+      const body = await postJson('/api/presets/save', { name: it.name, config: presetConfigFrom(it.config), activate: false, overwrite: false });
+      it.name = body.name || it.name;
+      presetNames.push(it.name);
+    }
+    names.push(it.name);
+  }
+  await refreshPresets();
+  const notes = imported.flatMap(it => it.notes.map(n => (imported.length > 1 ? `${it.name}: ${n}` : n)));
+  const quoted = names.map(n => tf('quoteName', { name: n })).join(t('listSep'));
+  await ask({
+    title: names.length > 1 ? tf('dlgImportedManyTitle', { count: names.length }) : tf('dlgImportedTitle', { name: names[0] }),
+    text: (names.length > 1 ? tf('dlgImportedAdded', { names: quoted }) : '') +
+      tf('dlgImportedActive', { name: names[0] }) + (notes.length ? t('dlgImportedExcept') : t('dlgImportedAll')),
+    extra: h('div', {},
+      notes.length ? h('ul', {}, notes.map(n => h('li', { text: n }))) : null,
+      imported.some(it => it.synapse) ? h('p', { text: t('dlgImportedKept') }) : null),
+    cancel: false,
+  });
+  setStatus(tf('statusImported', { name: names[0] }), 'ok');
+}
+function decodeBase64Utf8(b64) {
+  const bin = atob(String(b64 || '').replace(/\s+/g, ''));
+  return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+}
+
+// Razer Synapse 4 names each Tartarus Pro key after the key it types by
+// default (key01 = KEY_1, ..., key20 = KEY_SPACEBAR); "Hypershift" is
+// Layer1 here. These names come from the fork's importer, not from Razer.
+const SYN_INPUTS = ['KEY_1', 'KEY_2', 'KEY_3', 'KEY_4', 'KEY_5', 'KEY_TAB', 'KEY_Q', 'KEY_W', 'KEY_E', 'KEY_R',
+  'KEY_CAPS_LOCK', 'KEY_A', 'KEY_S', 'KEY_D', 'KEY_F', 'KEY_LEFT_SHIFT', 'KEY_Z', 'KEY_X', 'KEY_C', 'KEY_SPACEBAR'];
+// What each key types with no binding. Caps Lock can't be sent by this driver.
+const SYN_NATIVE = ['1', '2', '3', '4', '5', 'TAB', 'Q', 'W', 'E', 'R', null, 'A', 'S', 'D', 'F', 'LSHIFT', 'Z', 'X', 'C', 'SPACE'];
+// D-pad and wheel: [payload field, slot id, what it does in Synapse by default]
+const SYN_SINGLE = {
+  KEY_UP_ARROW: ['dpad_up', 'dpad-up', 'UP'], KEY_DOWN_ARROW: ['dpad_down', 'dpad-down', 'DOWN'],
+  KEY_LEFT_ARROW: ['dpad_left', 'dpad-left', 'LEFT'], KEY_RIGHT_ARROW: ['dpad_right', 'dpad-right', 'RIGHT'],
+  ScrollUp: ['wheel_up', 'wheel-up', 'WHEEL_UP'], ScrollDown: ['wheel_down', 'wheel-down', 'WHEEL_DOWN'],
+  ScrollButton: ['middle_click', 'middle-click', 'MOUSE_MIDDLE'], ScrollClick: ['middle_click', 'middle-click', 'MOUSE_MIDDLE'],
+};
+const SYN_KEY_ALIAS = {
+  LEFT_CTRL: 'LCTRL', RIGHT_CTRL: 'RCTRL', LEFT_SHIFT: 'LSHIFT', RIGHT_SHIFT: 'RSHIFT', LEFT_ALT: 'LALT', RIGHT_ALT: 'RALT',
+  LEFT_WIN: 'LWIN', RIGHT_WIN: 'RWIN', LEFT_WINDOWS: 'LWIN', RIGHT_WINDOWS: 'RWIN', LEFT_GUI: 'LWIN', RIGHT_GUI: 'RWIN',
+  LEFT_ARROW: 'LEFT', RIGHT_ARROW: 'RIGHT', UP_ARROW: 'UP', DOWN_ARROW: 'DOWN', SPACEBAR: 'SPACE', ESC: 'ESCAPE',
+  RETURN: 'ENTER', BACK_SPACE: 'BACKSPACE', PAGE_UP: 'PAGEUP', PAGE_DOWN: 'PAGEDOWN', DEL: 'DELETE', INS: 'INSERT',
+  PLAY_PAUSE: 'MEDIA_PLAY_PAUSE', MEDIA_PLAY: 'MEDIA_PLAY_PAUSE', MEDIA_PLAY_PAUSE: 'MEDIA_PLAY_PAUSE',
+  NEXT_TRACK: 'MEDIA_NEXT', PREV_TRACK: 'MEDIA_PREV', PREVIOUS_TRACK: 'MEDIA_PREV', STOP: 'MEDIA_STOP', MEDIA_STOP: 'MEDIA_STOP',
+  MUTE: 'VOLUME_MUTE', VOLUME_MUTE: 'VOLUME_MUTE', VOLUME_UP: 'VOLUME_UP', VOLUME_DOWN: 'VOLUME_DOWN',
+  // Symbol keys, by the US-keyboard symbol they're named after ("HYPEN" is
+  // Synapse's own spelling).
+  SEMICOLON: ';', HYPEN: '-', HYPHEN: '-', MINUS: '-', DASH: '-', EQUAL: '=', EQUALS: '=', COMMA: ',',
+  PERIOD: '.', DOT: '.', FULL_STOP: '.', SLASH: '/', FORWARD_SLASH: '/', BACKSLASH: '\\', BACK_SLASH: '\\',
+  LEFT_BRACKET: '[', OPEN_BRACKET: '[', LEFT_SQUARE_BRACKET: '[', RIGHT_BRACKET: ']', CLOSE_BRACKET: ']',
+  RIGHT_SQUARE_BRACKET: ']', APOSTROPHE: "'", QUOTE: "'", SINGLE_QUOTE: "'", GRAVE: '`', GRAVE_ACCENT: '`',
+  BACKTICK: '`', BACK_QUOTE: '`', TILDE: '`',
+  // The numeric keypad.
+  NUMPAD_PLUS: 'NUMPAD_PLUS', NUMPAD_ADD: 'NUMPAD_PLUS', NUMPAD_DASH: 'NUMPAD_MINUS', NUMPAD_MINUS: 'NUMPAD_MINUS',
+  NUMPAD_SUBTRACT: 'NUMPAD_MINUS', NUMPAD_HYPEN: 'NUMPAD_MINUS', NUMPAD_ASTERISK: 'NUMPAD_MULTIPLY',
+  NUMPAD_MULTIPLY: 'NUMPAD_MULTIPLY', NUMPAD_STAR: 'NUMPAD_MULTIPLY', NUMPAD_SLASH: 'NUMPAD_DIVIDE',
+  NUMPAD_DIVIDE: 'NUMPAD_DIVIDE', NUMPAD_PERIOD: 'NUMPAD_DECIMAL', NUMPAD_DOT: 'NUMPAD_DECIMAL',
+  NUMPAD_DECIMAL: 'NUMPAD_DECIMAL', NUMPAD_DEL: 'NUMPAD_DECIMAL', NUMPAD_ENTER: 'ENTER',
+};
+// The Hyper Response thumb button, named after the Alt it sends by default.
+const SYN_HYPER_INPUTS = ['KEY_LEFT_ALT', 'KEY_ALT', 'HYPER_RESPONSE', 'KEY_HYPERSHIFT'];
+// Modifiers are always the left-hand key, as everywhere on this page.
+const SYN_MOD = {
+  LEFT_CTRL: 'LCTRL', RIGHT_CTRL: 'LCTRL', CTRL: 'LCTRL', CONTROL: 'LCTRL',
+  LEFT_SHIFT: 'LSHIFT', RIGHT_SHIFT: 'LSHIFT', SHIFT: 'LSHIFT',
+  LEFT_ALT: 'LALT', RIGHT_ALT: 'LALT', ALT: 'LALT',
+  LEFT_WIN: 'LWIN', RIGHT_WIN: 'LWIN', WIN: 'LWIN', WINDOWS: 'LWIN', LEFT_WINDOWS: 'LWIN', RIGHT_WINDOWS: 'LWIN',
+  LEFT_GUI: 'LWIN', RIGHT_GUI: 'LWIN', GUI: 'LWIN',
+};
+const SYN_MOUSE = [
+  [/^(left(click|button)?|button1|mouse1)$/i, 'MOUSE_LEFT'],
+  [/^(right(click|button)?|menu|button2|mouse2)$/i, 'MOUSE_RIGHT'],
+  [/^(middle(click|button)?|scroll(click|button)|wheelclick|button3|mouse3)$/i, 'MOUSE_MIDDLE'],
+  [/^(back|backward|mouse(button)?4|button4|xbutton1)$/i, 'MOUSE_BACK'],
+  [/^(forward|mouse(button)?5|button5|xbutton2)$/i, 'MOUSE_FORWARD'],
+  [/^(scroll|wheel)up$/i, 'WHEEL_UP'],
+  [/^(scroll|wheel)down$/i, 'WHEEL_DOWN'],
+  [/^(scroll|wheel|tilt)left$/i, 'WHEEL_LEFT'],
+  [/^(scroll|wheel|tilt)right$/i, 'WHEEL_RIGHT'],
+];
+function synKeyName(k) {
+  const s = String(k || '').toUpperCase().replace(/^KEY_/, '');
+  const pad = /^(?:NUMPAD|NUM|KP)_?(\d)$/.exec(s);
+  const n = pad ? 'NUMPAD' + pad[1] : (SYN_KEY_ALIAS[s] || s);
+  return [...KEY_CATEGORIES.basic, ...KEY_CATEGORIES.media].includes(n) ? n : null;
+}
+function synMouseName(a) {
+  const s = String(a || '').replace(/[\s_-]/g, '');
+  const hit = SYN_MOUSE.find(([re]) => re.test(s));
+  return hit ? hit[1] : null;
+}
+function configReaches(config, layer) {
+  const names = [...config.keys_default, ...config.keys_layer1, ...config.keys_layer2, config.hypershift_key,
+    config.dpad_left, config.dpad_up, config.dpad_right, config.dpad_down, config.wheel_up, config.wheel_down, config.middle_click]
+    .map(b => parseBinding(b).key);
+  return names.some(n => n === 'LAYER_NEXT' || n === `LAYER${layer}_HOLD` || n === `LAYER${layer}_TOGGLE`);
+}
+// Synapse profile -> this page's settings. Lighting, sensitivity, Layer2 and
+// the Hyper Response button are kept from `base` (what the page has now).
+function synapseToConfig(profile, base) {
+  const out = JSON.parse(JSON.stringify(base));
+  const notes = [];
+  const keyLabel = i => 'key' + String(i + 1).padStart(2, '0');
+  // Synapse starts from "every key does what it normally does".
+  for (const f of ['keys_default', 'keys_layer1']) out[f] = SYN_NATIVE.map((n, i) => n || base[f][i]);
+  for (const [field, , native] of Object.values(SYN_SINGLE)) out[field] = native;
+
+  const keymaps = profile.keymaps || [];
+  const km = keymaps.find(k => k.guid === profile.activeKeymapId) || keymaps[0];
+  if (keymaps.length > 1) notes.push(tf('impKeymaps', { count: keymaps.length, name: (km && km.name) || '?' }));
+  const mappings = [...(profile.mappings || []), ...((km && km.mappings) || [])];
+  let hyperFromFile = false;
+
+  for (const m of mappings) {
+    const id = m.inputID;
+    const hs = !!m.isHyperShift;
+    const o = Array.isArray(m.mapping) ? (m.mapping[0] || {}) : m;
+    const type = String(o.outputType || '');
+    const keyIndex = SYN_INPUTS.indexOf(id);
+    const single = SYN_SINGLE[id];
+    const hyper = SYN_HYPER_INPUTS.includes(String(id).toUpperCase());
+    const where = (keyIndex >= 0 ? keyLabel(keyIndex)
+      : single ? t(SINGLE_SLOTS.find(s => s.id === single[1]).label)
+      : hyper ? t('panelHyper') : String(id)) + (hs ? t('impHypershiftSuffix') : '');
+
+    // What Synapse makes it do: 'DEFAULT', a key name / combination, or null.
+    let val = null, why = '';
+    if (type === 'defaultGroup' || type === '') val = 'DEFAULT';
+    else if (/disable/i.test(type)) val = 'NONE';
+    else if (/hyper\s*shift/i.test(type)) val = 'LAYER1_HOLD'; // Synapse's Hypershift = Layer1 here
+    else if (type === 'keyboardGroup') {
+      const kg = o.keyboardGroup || {};
+      if (!kg.key) val = 'DEFAULT';
+      else {
+        const k = synKeyName(kg.key);
+        const mods = (kg.modifiers || []).map(x => SYN_MOD[String(x).toUpperCase().replace(/^KEY_/, '')]);
+        if (!k) why = tf('impNoSuchKey', { key: String(kg.key).replace(/^KEY_/, '') });
+        else if (mods.includes(undefined)) why = t('impBadModifier');
+        else val = formatBinding(mods, k);
+      }
+    } else if (type === 'mouseGroup') {
+      const a = (o.mouseGroup || {}).mouseAssignment;
+      const name = synMouseName(a);
+      if (single && name === single[2]) val = 'DEFAULT';
+      else if (name) val = name;
+      else why = tf('impNoSuchMouse', { action: String(a || '?') });
+    } else {
+      why = tf('impUnsupportedType', { type: type.replace(/Group$/, '') });
+    }
+
+    if (keyIndex >= 0) {
+      const f = hs ? 'keys_layer1' : 'keys_default';
+      if (val === 'DEFAULT') { if (SYN_NATIVE[keyIndex]) out[f][keyIndex] = SYN_NATIVE[keyIndex]; }
+      else if (val) out[f][keyIndex] = val;
+      else notes.push(`${where}: ${why}`);
+    } else if (single) {
+      if (hs) {
+        if (val !== 'DEFAULT') notes.push(`${where}: ${t('impSingleNoLayers')}`);
+        continue;
+      }
+      out[single[0]] = val === 'DEFAULT' ? single[2] : val || out[single[0]];
+      if (!val) notes.push(`${where}: ${why}`);
+    } else if (hyper) {
+      // Synapse's default for it is plain Alt; that, or no assignment in
+      // the file, keeps the page's own setting.
+      if (hs) {
+        if (val !== 'DEFAULT') notes.push(`${where}: ${t('impSingleNoLayers')}`);
+      } else if (val && val !== 'DEFAULT') {
+        out.hypershift_key = val;
+        hyperFromFile = true;
+      } else if (!val) {
+        notes.push(`${where}: ${why}`);
+      }
+    } else if (val !== 'DEFAULT') {
+      notes.push(`${where}: ${t('impNoControl')}`);
+    }
+  }
+  if (!mappings.some(m => m.inputID === 'KEY_CAPS_LOCK' && !m.isHyperShift)) notes.push(t('impCapsLock'));
+  // Synapse's Hyper button is "Hypershift while held": keep the page's own
+  // setting unless it wouldn't reach Layer1 at all.
+  const usesLayer1 = out.keys_layer1.some((v, i) => v !== out.keys_default[i]);
+  if (usesLayer1 && !hyperFromFile && !configReaches(out, 1)) {
+    out.hypershift_key = 'LAYER1_HOLD';
+    notes.push(t('impHyperSet'));
+  }
+  return { config: out, notes };
+}
+
+// ---- A small dialog: confirm, ask for a name, or report ----
+function ask({ title, text, input, ok, cancel, danger = false, extra = null }) {
+  ok = ok || t('dlgOk');
+  if (cancel === undefined) cancel = t('dlgCancel');
+  return new Promise(resolve => {
+    const field = input !== undefined ? h('input', { type: 'text', class: 'dlg-input', maxlength: 60 }) : null;
+    if (field) field.value = input || '';
+    const done = v => { back.remove(); window.removeEventListener('keydown', onKey, true); resolve(v); };
+    const okBtn = h('button', { type: 'button', class: danger ? 'danger' : '', onclick: () => done(field ? field.value.trim() : true) }, ok);
+    const cancelValue = field ? null : false;
+    const onKey = e => {
+      if (e.key === 'Escape' && cancel) { e.preventDefault(); e.stopPropagation(); done(cancelValue); }
+      else if (e.key === 'Enter' && (!field || document.activeElement === field)) { e.preventDefault(); e.stopPropagation(); okBtn.click(); }
+    };
+    const back = h('div', { class: 'modal-back', onclick: e => { if (e.target === back && cancel) done(cancelValue); } },
+      h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' },
+        h('h3', { text: title }),
+        text ? h('p', { text }) : null,
+        extra,
+        field,
+        h('div', { class: 'modal-row' },
+          cancel ? h('button', { type: 'button', class: 'secondary', onclick: () => done(cancelValue) }, cancel) : null,
+          okBtn)));
+    document.body.append(back);
+    window.addEventListener('keydown', onKey, true);
+    (field || okBtn).focus();
+    if (field) field.select();
+  });
+}
+
+// The menu sits outside the tab row (which scrolls sideways when narrow),
+// placed under the "..." button.
+const presetMenu = document.getElementById('preset-menu');
+function closePresetMenu() { presetMenu.hidden = true; }
+document.getElementById('preset-menu-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!presetMenu.hidden) { closePresetMenu(); return; }
+  presetMenu.hidden = false;
+  const r = e.currentTarget.getBoundingClientRect();
+  presetMenu.style.top = (r.bottom + 4) + 'px';
+  presetMenu.style.left = Math.max(8, Math.min(r.right - presetMenu.offsetWidth, window.innerWidth - presetMenu.offsetWidth - 8)) + 'px';
+});
+document.addEventListener('click', (e) => { if (!presetMenu.hidden && !presetMenu.contains(e.target)) closePresetMenu(); });
+window.addEventListener('resize', closePresetMenu);
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !presetMenu.hidden) closePresetMenu(); });
+presetMenu.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { closePresetMenu(); presetAction(b.dataset.act); }));
+document.getElementById('preset-select').addEventListener('change', (e) => switchPreset(e.target.value));
+document.getElementById('import-file').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    await importFile(f);
+  } catch (err) {
+    await ask({ title: t('dlgImportFailedTitle'), text: err.message, cancel: false });
+  }
+});
+
+// v1.1.0: "Start with Windows". Kept in the registry by the driver, so it
+// changes at once and is not part of Save or the unsaved-changes check.
+let autostartState = null;
+function renderAutostart() {
+  if (!autostartState) return;
+  const label = document.getElementById('autostart-label');
+  label.hidden = false;
+  document.getElementById('autostart-check').checked = autostartState.enabled;
+  document.getElementById('autostart-elsewhere').hidden = !(autostartState.enabled && autostartState.elsewhere);
+}
+async function loadAutostart() {
+  try {
+    const res = await fetch('/api/autostart');
+    if (!res.ok) return;
+    autostartState = await res.json();
+  } catch (e) {
+    return; // an older driver without this setting: keep the box hidden
+  }
+  renderAutostart();
+  if (autostartState.enabled && autostartState.elsewhere) {
+    const status = document.getElementById('status');
+    status.textContent = I18N[currentLang].autostartElsewhereHint;
+    status.title = I18N[currentLang].autostartElsewhereHint;
+    status.className = 'err';
+    status.dataset.from = 'autostart';
+  }
+}
+document.getElementById('autostart-check').addEventListener('change', async (e) => {
+  const box = e.target;
+  const want = box.checked;
+  const status = document.getElementById('status');
+  const T = I18N[currentLang];
+  box.disabled = true;
+  try {
+    const res = await fetch('/api/autostart', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: want }),
+    });
+    const body = await res.json();
+    if (res.ok && !body.error) {
+      // The box itself shows the result: no message.
+      autostartState = body;
+      // Clear an earlier autostart warning or error, but nothing else.
+      if (status.dataset.from === 'autostart') { status.textContent = ''; status.title = ''; status.className = ''; delete status.dataset.from; }
+    } else {
+      status.textContent = T.statusErrorPrefix + (body.error || res.status);
+      status.title = status.textContent;
+      status.className = 'err';
+      status.dataset.from = 'autostart';
+    }
+  } catch (err) {
+    status.textContent = T.statusNetworkErrorPrefix + err;
+    status.title = status.textContent;
+    status.className = 'err';
+    status.dataset.from = 'autostart';
+  } finally {
+    box.disabled = false;
+    renderAutostart();
+  }
+});
+// v1.1.0: WinUSB on/off (Settings tab). The driver runs the setup/removal
+// script elevated in the background; this page polls for the result. In tray
+// mode the driver then restarts itself to reconnect, so the page may lose
+// the server for a few seconds: polling just carries on.
+let winusbState = null;
+let winusbMsg = null; // { key, cls, detail, log }
+let winusbTimer = null;
+function renderWinusb() {
+  const s = winusbState;
+  const group = document.getElementById('winusb-group');
+  if (!s) { group.hidden = true; return; }
+  group.hidden = false;
+  const state = document.getElementById('winusb-state');
+  const btn = document.getElementById('winusb-btn');
+  let text, cls = '';
+  if (s.busy) { text = t(s.busy === 'install' ? 'winusbBusyInstall' : 'winusbBusyRemove'); cls = 'busy'; }
+  else if (!s.connected) text = t('winusbNotConnected');
+  else if (s.installed) { text = t('winusbOn'); cls = 'on'; }
+  else if (s.partial) { text = t('winusbPartial'); cls = 'warn'; }
+  else text = t('winusbOff');
+  state.textContent = text;
+  state.className = 'winusb-state ' + cls;
+  btn.textContent = t(s.installed ? 'winusbBtnRemove' : s.partial ? 'winusbBtnRetry' : 'winusbBtnInstall');
+  btn.disabled = !!s.busy || !s.connected || !s.scripts;
+  btn.classList.toggle('secondary', !!s.installed);
+  const msg = document.getElementById('winusb-msg');
+  let m = winusbMsg;
+  if (!m && !s.scripts) m = { key: 'winusbNoScripts', cls: 'warn' };
+  else if (!m && !s.connected) m = { key: 'winusbConnectFirst', cls: '' };
+  msg.hidden = !m;
+  if (!m) return;
+  msg.className = 'setting-note ' + (m.cls || '');
+  msg.textContent = t(m.key) + (m.detail ? (m.key === 'winusbFailed' ? '' : ' ') + m.detail : '');
+  if (m.log) {
+    msg.append(h('br'), t('winusbLog'), h('code', { text: m.log }));
+  }
+}
+async function loadWinusb() {
+  // While the driver hands over to a fresh copy, a request can go
+  // unanswered: give up on it after a few seconds and ask again.
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 4000);
+  try {
+    const res = await fetch('/api/winusb', { cache: 'no-store', signal: abort.signal });
+    if (!res.ok) return false;
+    winusbState = await res.json();
+  } catch (e) {
+    return false; // the server is restarting, or an older driver
+  } finally {
+    clearTimeout(timer);
+  }
+  renderWinusb();
+  return true;
+}
+function winusbResultMessage(last, restart) {
+  const auto = restart === 'auto';
+  switch (last.outcome) {
+    case 'ok':
+      return { key: last.action === 'install' ? (auto ? 'winusbDoneInstallAuto' : 'winusbDoneInstallManual')
+                                              : (auto ? 'winusbDoneRemoveAuto' : 'winusbDoneRemoveManual'), cls: 'ok' };
+    case 'cancelled': return { key: 'winusbCancelled', cls: '' };
+    case 'unchanged': return { key: 'winusbUnchanged', cls: 'err', detail: last.detail, log: last.log };
+    default: return { key: 'winusbFailed', cls: 'err', detail: last.detail };
+  }
+}
+// Polls until the driver answers that it is no longer busy (or 3 min, time
+// enough to answer the administrator prompt). In tray mode the driver
+// restarts on the way, so the request may fail for a while; and if the page
+// missed the result, whether the state is now as asked tells it.
+function pollWinusb(want) {
+  clearTimeout(winusbTimer);
+  const started = Date.now();
+  const tick = async () => {
+    const ok = await loadWinusb();
+    if (ok && winusbState && !winusbState.busy) {
+      const s = winusbState;
+      const reached = want ? s.installed : (s.connected && !s.installed && !s.partial);
+      const last = s.last && s.last.action === (want ? 'install' : 'remove') ? s.last
+        : { action: want ? 'install' : 'remove', outcome: reached ? 'ok' : 'unchanged', detail: '', log: '' };
+      winusbMsg = winusbResultMessage(last, s.restart);
+      renderWinusb();
+      return;
+    }
+    if (Date.now() - started > 180000) {
+      winusbMsg = { key: 'winusbLostTrack', cls: 'err' };
+      await loadWinusb();
+      if (winusbState) winusbState.busy = null;
+      renderWinusb();
+      return;
+    }
+    winusbTimer = setTimeout(tick, 1000);
+  };
+  winusbTimer = setTimeout(tick, 800);
+}
+document.getElementById('winusb-btn').addEventListener('click', async () => {
+  const s = winusbState;
+  if (!s || s.busy) return;
+  const enable = !s.installed;
+  const okd = await ask({
+    title: t(enable ? 'dlgWinusbOnTitle' : 'dlgWinusbOffTitle'),
+    text: t(enable ? 'dlgWinusbOnText' : 'dlgWinusbOffText'),
+    ok: t(enable ? 'dlgWinusbOn' : 'dlgWinusbOff'),
+    danger: !enable,
+  });
+  if (!okd) return;
+  try {
+    const res = await fetch('/api/winusb', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: enable }),
+    });
+    const body = await res.json();
+    if (!res.ok || body.error) {
+      winusbMsg = { key: 'winusbFailed', cls: 'err', detail: body.error || ('HTTP ' + res.status) };
+    } else {
+      winusbState = body;
+      winusbMsg = { key: 'winusbWaitUac', cls: '' };
+      pollWinusb(enable);
+    }
+  } catch (err) {
+    winusbMsg = { key: 'winusbFailed', cls: 'err', detail: String(err) };
+  }
+  renderWinusb();
+});
+// v1.1.0: the message box (#status) closes when clicked; messages other
+// than errors also close by themselves after a while.
+{
+  const status = document.getElementById('status');
+  let timer = null;
+  const close = () => {
+    status.textContent = '';
+    status.title = '';
+    status.className = '';
+    delete status.dataset.from;
+  };
+  status.addEventListener('click', close);
+  new MutationObserver(() => {
+    clearTimeout(timer);
+    const text = status.textContent;
+    if (!text || status.classList.contains('err')) return;
+    timer = setTimeout(() => { if (status.textContent === text && !status.classList.contains('err')) close(); }, 8000);
+  }).observe(status, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+}
+// v1.1.0: top tabs (Keys / Sensitivity / Lighting / Settings), remembered per browser.
+function setMainTab(name) {
+  document.querySelectorAll('.section').forEach(sec => sec.classList.toggle('active', sec.dataset.section === name));
+  document.querySelectorAll('#main-tabs button[data-main-tab]').forEach(b => b.classList.toggle('active', b.dataset.mainTab === name));
+  localStorage.setItem('tartarusConfigTab', name);
+  // Leaving the page with the measurement ends it, so the keypad types again.
+  if (name !== 'sensitivity' && calibrationTimer) toggleCalibration();
+  if (name === 'keys') fitDeviceLabels();
+  if (name === 'settings' && !(winusbState && winusbState.busy)) loadWinusb();
+}
+document.querySelectorAll('#main-tabs button[data-main-tab]').forEach(b => {
+  b.addEventListener('click', () => setMainTab(b.dataset.mainTab));
+});
+setMainTab(['keys', 'sensitivity', 'lighting', 'settings'].includes(localStorage.getItem('tartarusConfigTab'))
+  ? localStorage.getItem('tartarusConfigTab') : 'keys');
+// Only one "?" help bubble open at a time; clicking elsewhere closes it.
+document.addEventListener('click', (e) => {
+  document.querySelectorAll('details.help[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
+});
+// A bubble opened near the window's right edge moves left to stay on screen.
+document.querySelectorAll('details.help').forEach(d => d.addEventListener('toggle', () => {
+  const bubble = d.querySelector('.hint');
+  if (!d.open || !bubble) return;
+  bubble.style.removeProperty('left');
+  bubble.style.removeProperty('right');
+  const r = bubble.getBoundingClientRect();
+  const over = r.right - (document.documentElement.clientWidth - 12);
+  if (over > 0) bubble.style.left = (bubble.offsetLeft - Math.min(over, r.left - 12)) + 'px';
+}));
+document.getElementById('capture-btn').addEventListener('click', () => (capture ? stopCapture() : startCapture()));
+document.getElementById('capture-cancel-btn').addEventListener('click', () => {
+  stopCapture();
+  document.getElementById('capture-status').textContent = '';
+});
+document.querySelectorAll('#view-switch button').forEach(b => {
+  b.addEventListener('click', () => setView(b.dataset.view));
+});
+document.querySelectorAll('#layer-tabs button').forEach(b => {
+  b.addEventListener('click', () => setLayerTab(Number(b.dataset.tabLayer)));
+});
+document.getElementById('lighting-effect').addEventListener('change', updateLightingFieldVisibility);
+document.getElementById('layer-indicator-mode').addEventListener('change', updateIndicatorFields);
+document.getElementById('calib-toggle-btn').addEventListener('click', toggleCalibration);
+wireSensEditor();
+// main keeps room for its scrollbar (scrollbar-gutter: stable); tell the
+// tabs above it how wide that room is.
+function updateGutter() {
+  const main = document.querySelector('main');
+  document.documentElement.style.setProperty('--gutter', (main.offsetWidth - main.clientWidth) + 'px');
+}
+window.addEventListener('resize', updateGutter);
+updateGutter();
+document.getElementById('language-select').addEventListener('change', (e) => setLanguage(e.target.value));
+// Closing the tab or the browser (or reloading) with unsaved changes: ask
+// first. Browsers show their own fixed wording for this dialog.
+window.addEventListener('beforeunload', (e) => {
+  if (hasUnsavedChanges()) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
+// A measurement also ends when the browser tab is hidden (another tab, the
+// window minimised), so the keypad isn't left silent while nobody is looking.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && calibrationTimer) {
+    // The beacon still arrives if the page is being closed right now.
+    navigator.sendBeacon('/api/calibration/stop');
+    toggleCalibration();
+  }
+});
+// Only once the page is really going away (not when the leave dialog above
+// is answered with "stay"), stop a measurement left running.
+window.addEventListener('pagehide', () => {
+  if (calibrationTimer) {
+    navigator.sendBeacon('/api/calibration/stop');
+  }
+  if (capture && capture.viaDriver) navigator.sendBeacon('/api/capture/stop');
+});
+// ---- Sliders (v1.1.0) ----
+// A slider beside a number box with a wide range. The box stays: either can
+// be used, and they stay in step however the value changes — typing, the
+// slider, or the page setting .value / .disabled on the box.
+const INPUT_VALUE = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+const INPUT_DISABLED = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'disabled');
+function addSlider(input) {
+  if (!input || input.dataset.slider) return;
+  input.dataset.slider = '1';
+  const range = document.createElement('input');
+  range.type = 'range';
+  range.min = input.min;
+  range.max = input.max;
+  range.step = input.step || 1;
+  const wrap = document.createElement('span');
+  wrap.className = 'num-slider';
+  input.replaceWith(wrap);
+  wrap.append(range, input);
+  const sync = () => {
+    const v = INPUT_VALUE.get.call(input);
+    if (v !== '') INPUT_VALUE.set.call(range, v);
+  };
+  Object.defineProperty(input, 'value', {
+    configurable: true,
+    get() { return INPUT_VALUE.get.call(this); },
+    set(v) { INPUT_VALUE.set.call(this, v); sync(); },
+  });
+  Object.defineProperty(input, 'disabled', {
+    configurable: true,
+    get() { return INPUT_DISABLED.get.call(this); },
+    set(v) { INPUT_DISABLED.set.call(this, v); INPUT_DISABLED.set.call(range, v); },
+  });
+  INPUT_DISABLED.set.call(range, input.disabled);
+  sync();
+  input.addEventListener('input', sync);
+  range.addEventListener('input', () => {
+    INPUT_VALUE.set.call(input, range.value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  range.addEventListener('change', () => input.dispatchEvent(new Event('change', { bubbles: true })));
+}
+for (const id of ['t-on', 't-off', 'sens-ed-ton', 'sens-ed-toff', 'lighting-brightness']) {
+  addSlider(document.getElementById(id));
+}
+init();
+</script>
+</body>
+</html>

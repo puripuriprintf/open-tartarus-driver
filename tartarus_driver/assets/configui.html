@@ -1,598 +1,661 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="system">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tartarus series Key Remap Settings</title>
+<script>
+// The theme before the page is drawn, so it doesn't flash.
+(function () {
+  var t = localStorage.getItem('tartarusConfigTheme');
+  if (['system', 'razer', 'dark', 'light'].indexOf(t) < 0) t = 'system';
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
 <style>
-  :root {
-    color-scheme: light dark;
-    --bg: #f5f5f7;
+  /* ===== Themes =====
+     html[data-theme] picks one: light, dark, razer, or system (light or
+     dark as Windows is set). Chosen in the sidebar, kept in localStorage. */
+  :root, html[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f2f3f5;
+    --side: #ffffff;
     --panel: #ffffff;
-    --text: #1d1d1f;
-    --muted: #6e6e73;
-    --border: #d8d8dc;
-    --accent: #0071e3;
+    --field: #f6f7f9;
+    --text: #1b1c1f;
+    --muted: #686d75;
+    --border: #dcdfe4;
+    --key: #f4f5f7;
+    --key-border: #cdd1d8;
+    --accent: #2563eb;
     --accent-text: #ffffff;
-    --ok: #1e8e3e;
+    --accent-soft: rgba(37, 99, 235, 0.12);
+    --glow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+    --ok: #188038;
     --err: #d93025;
-    /* Depth gauges while the key counts as pressed (Sensitivity tab). */
+    --warn-bg: rgba(217, 48, 37, 0.08);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 4px 16px rgba(0, 0, 0, 0.05);
+    --pressed: #6ccf45;
+    --pressed-line: #2e7d32;
+  }
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #141518;
+    --side: #18191d;
+    --panel: #1e2024;
+    --field: #262930;
+    --text: #eceef1;
+    --muted: #9aa0a9;
+    --border: #33363d;
+    --key: #272a31;
+    --key-border: #3b3f47;
+    --accent: #5b9bff;
+    --accent-text: #0b0c0e;
+    --accent-soft: rgba(91, 155, 255, 0.16);
+    --glow: 0 0 0 3px rgba(91, 155, 255, 0.3);
+    --ok: #5cc879;
+    --err: #ff6b5e;
+    --warn-bg: rgba(255, 107, 94, 0.1);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.25);
     --pressed: #82d95b;
     --pressed-line: #2e7d32;
   }
   @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #1c1c1e;
-      --panel: #2c2c2e;
-      --text: #f5f5f7;
-      --muted: #9a9aa0;
-      --border: #48484a;
-      --accent: #409cff;
-      --accent-text: #0b0b0c;
+    html[data-theme="system"] {
+      color-scheme: dark;
+      --bg: #141518;
+      --side: #18191d;
+      --panel: #1e2024;
+      --field: #262930;
+      --text: #eceef1;
+      --muted: #9aa0a9;
+      --border: #33363d;
+      --key: #272a31;
+      --key-border: #3b3f47;
+      --accent: #5b9bff;
+      --accent-text: #0b0c0e;
+      --accent-soft: rgba(91, 155, 255, 0.16);
+      --glow: 0 0 0 3px rgba(91, 155, 255, 0.3);
+      --ok: #5cc879;
+      --err: #ff6b5e;
+      --warn-bg: rgba(255, 107, 94, 0.1);
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.25);
       --pressed: #82d95b;
       --pressed-line: #2e7d32;
     }
   }
+  /* Black and green, in the colors of Razer's own software. */
+  html[data-theme="razer"] {
+    color-scheme: dark;
+    --bg: #0a0a0a;
+    --side: #050505;
+    --panel: #121212;
+    --field: #1b1b1b;
+    --text: #e9e9e9;
+    --muted: #8d8d8d;
+    --border: #262626;
+    --key: #181818;
+    --key-border: #2f2f2f;
+    --accent: #44d62c;
+    --accent-text: #000000;
+    --accent-soft: rgba(68, 214, 44, 0.13);
+    --glow: 0 0 0 2px rgba(68, 214, 44, 0.35), 0 0 14px rgba(68, 214, 44, 0.45);
+    --ok: #44d62c;
+    --err: #ff5147;
+    --warn-bg: rgba(255, 81, 71, 0.1);
+    --shadow: 0 0 0 1px rgba(255, 255, 255, 0.02), 0 8px 24px rgba(0, 0, 0, 0.5);
+    --pressed: #44d62c;
+    --pressed-line: #1c7a10;
+  }
+
+  /* ===== Base ===== */
   * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body {
     margin: 0;
-    padding: 2rem 1.5rem 4rem;
     background: var(--bg);
     color: var(--text);
-    font-family: -apple-system, "Segoe UI", "Yu Gothic UI", system-ui, sans-serif;
+    font-family: "Segoe UI", "Yu Gothic UI", "Meiryo UI", system-ui, sans-serif;
+    font-size: 15px;
     line-height: 1.5;
+    -webkit-user-select: none;
+    user-select: none;
   }
-  .titlebar { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-  .title-group { display: flex; align-items: baseline; gap: 0.5rem; }
-  h1 { font-size: 1.4rem; margin: 0 0 0.25rem; }
-  .version-tag { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
-  .device-tag { font-size: 0.78rem; font-weight: 600; color: var(--accent); border: 1px solid currentColor; border-radius: 999px; padding: 0.05rem 0.55rem; white-space: nowrap; cursor: help; }
-  .sub { color: var(--muted); margin: 0 0 1.5rem; font-size: 0.9rem; }
-  #language-select {
-    padding: 0.3rem 0.5rem;
-    border-radius: 6px;
+  input, textarea { -webkit-user-select: text; user-select: text; }
+  h1, h2, h3 { margin: 0; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 0.85em; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  button {
+    appearance: none;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--accent-text);
+    font: inherit;
+    font-size: 0.92rem;
+    font-weight: 600;
+    height: 2.25rem;
+    padding: 0 1.1rem;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.secondary { background: var(--field); color: var(--text); border-color: var(--border); }
+  button.secondary:hover:not(:disabled) { border-color: var(--accent); }
+  select, input[type="number"], input[type="search"], input[type="text"] {
+    height: 2.25rem;
+    padding: 0 0.6rem;
+    border-radius: 8px;
     border: 1px solid var(--border);
-    background: var(--panel);
+    background: var(--field);
     color: var(--text);
-    font-size: 0.85rem;
+    font: inherit;
+    font-size: 0.92rem;
+    min-width: 0;
   }
+  select:hover, input[type="number"]:hover, input[type="search"]:hover { border-color: var(--key-border); }
+  select:focus, input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  input[type="number"] { width: 5.5rem; }
+  input[type="color"] {
+    width: 3.2rem; height: 2.25rem; padding: 0.15rem; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--field); cursor: pointer;
+  }
+  input[type="checkbox"] { accent-color: var(--accent); width: 1.05rem; height: 1.05rem; margin: 0; }
+
+  /* ===== App frame: sidebar + content ===== */
+  .app { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); height: 100%; }
+  .sidebar {
+    background: var(--side);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    padding: 1.1rem 0.9rem;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .brand { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0 0.2rem; }
+  .logo { flex: 0 0 auto; width: 2.1rem; height: 2.1rem; color: var(--accent); }
+  .logo svg { display: block; width: 100%; height: 100%; }
+  .brand-text { flex: 1 1 auto; min-width: 0; }
+  .brand h1 { font-size: 0.98rem; line-height: 1.25; font-weight: 700; }
+  :lang(ja) .brand h1 { word-break: auto-phrase; }
+  .brand-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.45rem; margin-top: 0.25rem; }
+  .version-tag { color: var(--muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+  .device-tag {
+    font-size: 0.72rem; font-weight: 700; color: var(--accent);
+    border: 1px solid currentColor; border-radius: 999px; padding: 0 0.5rem;
+    white-space: nowrap; cursor: help;
+  }
+  .main-tabs { display: flex; flex-direction: column; gap: 0.2rem; }
+  .main-tabs button {
+    display: flex; align-items: center; gap: 0.65rem;
+    width: 100%; height: 2.6rem; padding: 0 0.75rem;
+    background: transparent; color: var(--muted); border: 1px solid transparent;
+    text-align: left; font-size: 0.95rem;
+  }
+  .main-tabs button svg { flex: 0 0 auto; width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .main-tabs button:hover { color: var(--text); background: var(--field); }
+  .main-tabs button.active { color: var(--text); background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+  .main-tabs button.active svg { color: var(--accent); }
+  .main-tabs button[hidden] { display: none; }
+  .side-tools { display: flex; flex-direction: column; gap: 0.75rem; margin-top: auto; }
+  .side-field { display: flex; flex-direction: column; gap: 0.25rem; }
+  .side-field > label, .preset-label { font-size: 0.75rem; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
+  .side-field select { width: 100%; }
+  /* The preset list sits at the top right of every page; the page titles
+     leave room for it. */
+  main { position: relative; }
+  .page-tools { position: absolute; top: 1.4rem; right: 1.6rem; z-index: 5; height: 2.25rem; display: flex; align-items: center; }
+  .section-head { padding-right: 19.5rem; }
+  .preset-tools { display: flex; align-items: center; gap: 0.4rem; }
+  .preset-tools[hidden] { display: none; }
+  .preset-tools select { width: 12rem; }
+  .preset-tools button { flex: 0 0 auto; width: 2.25rem; padding: 0; font-size: 1.1rem; line-height: 1; }
+  .save-box { display: flex; flex-direction: column; gap: 0.4rem; padding-top: 0.9rem; border-top: 1px solid var(--border); }
+  #save-btn { width: 100%; height: 2.6rem; font-size: 1rem; position: relative; }
+  #save-btn.dirty::after {
+    content: ""; position: absolute; top: 0.45rem; right: 0.55rem;
+    width: 0.55rem; height: 0.55rem; border-radius: 50%;
+    background: var(--accent-text); box-shadow: 0 0 0 2px var(--accent);
+  }
+  #save-btn:not(.dirty) { background: var(--field); color: var(--muted); border-color: var(--border); }
+  .dirty-note { font-size: 0.8rem; color: var(--accent); font-weight: 600; text-align: center; min-height: 1.2rem; }
+  .side-help { display: flex; justify-content: flex-end; }
+
+  main { min-width: 0; min-height: 0; overflow: auto; padding: 1.4rem 1.6rem 2.5rem; scrollbar-gutter: stable; }
+  .section { display: none; flex-direction: column; gap: 1rem; max-width: 2000px; margin: 0 auto; }
+  .section.active { display: flex; }
+  .section-head { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; min-height: 2.25rem; }
+  .section-head h2 { font-size: 1.3rem; font-weight: 700; margin-right: auto; }
   .panel {
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 1.25rem 1.5rem;
-    max-width: 900px;
-    margin: 0 auto 1.5rem;
-  }
-  .panel h2 { font-size: 1.05rem; margin: 0 0 1rem; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 0.35rem 0.5rem; font-size: 0.92rem; }
-  th { color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); }
-  tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
-  td:first-child { color: var(--muted); width: 4.5rem; font-variant-numeric: tabular-nums; }
-  select {
-    width: 100%;
-    padding: 0.3rem 0.4rem;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    background: var(--bg);
-    color: var(--text);
-    font-size: 0.92rem;
-  }
-  .key-picker {
-    display: flex;
-    gap: 0.3rem;
-  }
-  .key-picker .key-cat {
-    flex: 0 0 auto;
-    width: auto;
-    min-width: 6.5rem;
-  }
-  .key-picker .key-val {
-    flex: 1 1 auto;
+    border-radius: 14px;
+    padding: 1.1rem 1.25rem;
+    box-shadow: var(--shadow);
     min-width: 0;
   }
-  .key-picker .key-sub {
-    flex: 0 0 auto;
-    width: 8.5rem;
+  .panel h2 { font-size: 1.02rem; font-weight: 700; }
+
+  /* Segmented switches (layers, Layout / Table) */
+  .seg { display: inline-flex; padding: 0.2rem; gap: 0.2rem; background: var(--field); border: 1px solid var(--border); border-radius: 10px; flex-wrap: wrap; }
+  .seg button { height: 1.95rem; padding: 0 0.95rem; background: transparent; color: var(--muted); border-radius: 7px; font-size: 0.88rem; }
+  .seg button:hover { color: var(--text); }
+  .seg button.active { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.18), inset 0 -2px 0 var(--accent); }
+  .seg button.layer-col-unreachable {
+    opacity: 0.55;
+    background-image: repeating-linear-gradient(45deg, var(--border) 0, var(--border) 1px, transparent 1px, transparent 7px);
   }
-  .key-picker .key-sub[hidden] { display: none; }
-  th.layer-col-unreachable,
-  td.layer-col-unreachable {
+  .layer-tabs { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+
+  /* "?" help bubbles */
+  details.help { display: inline-block; position: relative; }
+  details.help > summary {
+    list-style: none; cursor: pointer;
+    width: 1.45rem; height: 1.45rem; border-radius: 50%;
+    border: 1px solid var(--border); color: var(--muted);
+    font-size: 0.8rem; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  details.help > summary::-webkit-details-marker { display: none; }
+  details.help > summary:hover { border-color: var(--accent); color: var(--text); }
+  details.help[open] > summary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  details.help > .hint {
+    position: absolute; z-index: 30; top: 1.8rem; left: 0;
+    width: min(30rem, 80vw); margin: 0; padding: 0.75rem 0.95rem;
+    background: var(--panel); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    font-size: 0.86rem; font-weight: 400; line-height: 1.6; white-space: normal;
+  }
+  .hint { color: var(--muted); font-size: 0.85rem; margin: 0; }
+
+  /* ===== Keys: picture + editor ===== */
+  .keys-body { container-type: inline-size; container-name: keys; }
+  /* The picture's column grows with the window; fitPictures() scales the
+     picture to fill it (and the window's height). */
+  .layout-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(21rem, 1.35fr); gap: 1.25rem; align-items: stretch; }
+  @container keys (max-width: 860px) {
+    .layout-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  .device-card { display: flex; justify-content: center; align-items: center; padding: 1.2rem; overflow: hidden; min-width: 0; }
+  .device { position: relative; width: 490px; height: 474px; flex: 0 0 auto; }
+  .dkey {
+    position: absolute; width: 64px; height: 64px; padding: 4px;
+    border-radius: 9px; border: 1px solid var(--key-border);
+    background: var(--key); color: var(--text);
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.12);
+    font-weight: 600; font-size: 0.86rem; line-height: 1.15;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    overflow: hidden; text-align: center; white-space: normal;
+    transition: border-color 0.12s, box-shadow 0.12s, transform 0.08s;
+  }
+  .dkey:hover { border-color: var(--accent); }
+  .dkey:active { transform: translateY(1px); }
+  .dkey .num { color: var(--muted); font-size: 0.66rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dkey .val { display: block; max-width: 100%; white-space: normal; word-break: normal; overflow-wrap: anywhere; }
+  :lang(ja) .dkey .val { word-break: auto-phrase; }
+  .dkey.empty .val { color: var(--muted); font-weight: 400; }
+  .dkey.modified::after {
+    content: ""; position: absolute; top: 4px; right: 4px;
+    width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
+  }
+  .dkey.selected { border: 2px solid var(--accent); background: var(--accent-soft); box-shadow: var(--glow); }
+  .dkey.wheel { width: 76px; height: 40px; border-radius: 7px; }
+  .dkey.dpad { width: 54px; height: 54px; }
+  .dkey.hyper { border-radius: 50%; }
+  .dkey.key20 { width: 120px; height: 64px; border-radius: 16px; }
+  .wheel-box { position: absolute; border: 1px dashed var(--key-border); border-radius: 12px; }
+  .wheel-title { position: absolute; width: 114px; text-align: center; color: var(--muted); font-size: 0.74rem; font-weight: 600; white-space: nowrap; }
+  .wheel-marker { position: absolute; width: 14px; height: 14px; color: var(--muted); pointer-events: none; }
+  .wheel-marker svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+
+  .editor { display: flex; flex-direction: column; gap: 0.85rem; }
+  /* One line whatever the key's name, so nothing below it moves. */
+  .ed-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: nowrap; white-space: nowrap; min-width: 0; height: 1.6rem; }
+  .ed-head h3 { font-size: 1.02rem; font-weight: 700; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .ed-nav-hint { color: var(--muted); font-size: 0.78rem; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .ed-nav-hint kbd, .kbd-inline {
+    display: inline-block; min-width: 1.3rem; padding: 0 0.3rem; text-align: center;
+    border: 1px solid var(--key-border); border-bottom-width: 2px; border-radius: 4px;
+    background: var(--key); font: inherit; font-size: 0.72rem;
+  }
+  /* Fixed height: one row of key caps and the config.toml name under it.
+     The messages of "Press a key to set" cover the box while it waits. */
+  .binding-box { position: relative; height: 5.4rem; flex: 0 0 auto; }
+  .binding-display {
+    height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 0.25rem;
+    padding: 0.55rem 0.9rem; overflow: hidden;
+    border-radius: 12px; background: var(--field); border: 1px solid var(--border);
+  }
+  .caps-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.45rem; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .caps-row.many { gap: 0.3rem; }
+  .caps-row.many .cap { min-width: 2.3rem; height: 2.3rem; padding: 0 0.55rem; font-size: 0.95rem; }
+  .caps-row.many .cap-plus { font-size: 0.9rem; }
+  #capture-status {
+    position: absolute; inset: 0; z-index: 2;
+    display: flex; align-items: center; padding: 0.5rem 1rem;
+    border-radius: 12px; border: 1px dashed var(--accent); background: var(--field);
+    font-size: 0.88rem; line-height: 1.45; color: var(--text); white-space: normal; overflow: hidden;
+  }
+  #capture-status:empty { display: none; }
+  #capture-status.err { color: var(--err); border-color: var(--err); }
+  .cap {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 2.8rem; height: 2.8rem; padding: 0 0.8rem;
+    border-radius: 9px; border: 1px solid var(--key-border); border-bottom-width: 4px;
+    background: var(--key); color: var(--text);
+    font-size: 1.15rem; font-weight: 700; white-space: nowrap;
+  }
+  .cap.mod { color: var(--accent); }
+  .cap-plus { color: var(--muted); font-size: 1.1rem; font-weight: 700; }
+  .cap-x { margin-left: 0.15rem; height: 1.6rem; width: 1.6rem; padding: 0; border-radius: 50%; font-size: 0.9rem; background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .cap-x:hover { color: var(--err); border-color: var(--err); }
+  .binding-none { color: var(--muted); font-size: 1.05rem; font-weight: 600; }
+  .binding-raw { height: 1.05rem; line-height: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 0.74rem; font-family: Consolas, "Cascadia Mono", monospace; -webkit-user-select: text; user-select: text; }
+
+  .capture-row { display: flex; align-items: center; gap: 0.5rem; }
+  /* "Cancel" appears over the end of the button, so the button keeps its size. */
+  .capture-wrap { position: relative; flex: 1 1 auto; min-width: 0; display: flex; }
+  #capture-btn { flex: 1 1 auto; min-width: 0; height: 3rem; font-size: 1.02rem; border-radius: 10px; overflow: hidden; text-overflow: ellipsis; }
+  #capture-btn::before { content: "⌨"; margin-right: 0.5rem; font-size: 1.15rem; }
+  #capture-btn.capturing { background: var(--err); color: #fff; animation: pulse 1.2s ease-in-out infinite; }
+  #capture-btn.capturing::before { content: "●"; }
+  @keyframes pulse { 50% { opacity: 0.75; } }
+  #capture-cancel-btn { position: absolute; right: 0.45rem; top: 0.45rem; height: 2.1rem; padding: 0 0.9rem; background: rgba(255,255,255,0.92); color: #b3261e; border-color: transparent; }
+
+  .ed-block { display: flex; flex-direction: column; gap: 0.45rem; }
+  .ed-label { font-size: 0.75rem; font-weight: 700; color: var(--muted); letter-spacing: 0.03em; text-transform: uppercase; }
+  .mod-toggles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
+  .mod-toggles button { background: var(--field); color: var(--text); border-color: var(--border); }
+  .mod-toggles button:hover:not(:disabled) { border-color: var(--accent); }
+  .mod-toggles button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+
+  .key-search { position: relative; }
+  .key-search input { width: 100%; height: 2.6rem; padding-left: 2.2rem; font-size: 0.98rem; }
+  .key-search::before {
+    content: ""; position: absolute; left: 0.75rem; top: 0.82rem; width: 0.8rem; height: 0.8rem;
+    border: 2px solid var(--muted); border-radius: 50%; pointer-events: none;
+  }
+  .key-search::after {
+    content: ""; position: absolute; left: 1.55rem; top: 1.62rem; width: 0.45rem; height: 2px;
+    background: var(--muted); transform: rotate(45deg); pointer-events: none;
+  }
+  /* The search results drop down over the page, so nothing moves. */
+  .search-results {
+    position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 25;
+    display: flex; flex-direction: column; gap: 0.15rem; max-height: 16rem; overflow-y: auto;
+    padding: 0.3rem; border-radius: 10px; background: var(--panel); border: 1px solid var(--border);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+  }
+  .search-results:empty { display: none; }
+  .search-results button, .chip-grid button {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+    height: auto; min-height: 2.15rem; padding: 0.3rem 0.7rem;
+    background: transparent; color: var(--text); border-color: transparent; text-align: left; font-weight: 600;
+  }
+  .search-results button:hover, .search-results button.active { background: var(--accent-soft); border-color: var(--accent); }
+  .search-results small, .chip-grid small { color: var(--muted); font-weight: 400; font-size: 0.76rem; white-space: nowrap; }
+  .search-empty { color: var(--muted); font-size: 0.85rem; padding: 0.3rem 0.2rem; }
+
+  details.browse > summary { cursor: pointer; color: var(--accent); font-size: 0.88rem; font-weight: 600; padding: 0.15rem 0; list-style: none; }
+  details.browse > summary::-webkit-details-marker { display: none; }
+  details.browse > summary::before { content: "▸"; display: inline-block; width: 1rem; transition: transform 0.15s; }
+  details.browse[open] > summary::before { transform: rotate(90deg); }
+  .browse-cats { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.5rem 0; }
+  .browse-cats button { height: 1.85rem; padding: 0 0.7rem; font-size: 0.8rem; background: var(--field); color: var(--muted); border-color: var(--border); border-radius: 999px; }
+  .browse-cats button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  /* The same height for every group (the longer ones scroll). */
+  .chip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.2rem, 1fr)); grid-auto-rows: 2.15rem; align-content: start; gap: 0.3rem; height: calc(2.15rem * 5 + 0.3rem * 4); overflow-y: auto; }
+  .chip-grid button { justify-content: center; text-align: center; background: var(--key); border-color: var(--key-border); white-space: normal; font-size: 0.85rem; }
+  .chip-grid button:hover { border-color: var(--accent); }
+  .chip-grid button.current { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .chip-grid.wide { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+
+  .ed-foot { display: flex; gap: 0.5rem; flex-wrap: wrap; padding-top: 0.9rem; border-top: 1px solid var(--border); }
+  .ed-foot button { flex: 1 1 10rem; }
+
+  /* ===== Table view (kept from the classic page) ===== */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 0.4rem 0.55rem; font-size: 0.9rem; height: 2.7rem; }
+  th { color: var(--muted); font-weight: 600; font-size: 0.8rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+  td:first-child { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th.layer-col-unreachable, td.layer-col-unreachable {
     opacity: 0.4;
     background-image: repeating-linear-gradient(45deg, var(--border) 0, var(--border) 1px, transparent 1px, transparent 7px);
   }
-  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
-  .panel-head h2 { margin: 0; }
-  .view-switch { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-  .view-switch button { border-radius: 0; background: var(--bg); color: var(--text); padding: 0.35rem 0.9rem; font-size: 0.85rem; }
-  .view-switch button.active { background: var(--accent); color: var(--accent-text); }
-  #analog-table { table-layout: fixed; width: 100%; }
-  #analog-table col.c-key { width: 5.5rem; }
-  #analog-table col.c-mods { width: 34rem; }
-  #analog-table { min-width: 62rem; }
-  #analog-table .key-picker { max-width: 26rem; }
-  #table-view h3 { font-size: 0.98rem; margin: 1.5rem 0 0.75rem; }
-  /* v1.1.0: device layout */
-  .layer-tabs { display: flex; gap: 0.4rem; margin-bottom: 1rem; flex-wrap: wrap; }
-  .layer-tabs button {
-    background: var(--bg);
-    color: var(--text);
-    border: 1px solid var(--border);
-    font-weight: 600;
-    padding: 0.4rem 1.1rem;
-  }
-  .layer-tabs button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-  .layer-tabs button.layer-col-unreachable {
-    opacity: 0.45;
-    background-image: repeating-linear-gradient(45deg, var(--border) 0, var(--border) 1px, transparent 1px, transparent 7px);
-  }
-  /* Room for the selected key's glow (.dkey.selected box-shadow 3px + border):
-     keys at the picture's edge would otherwise have it clipped by overflow. */
-  .device-wrap { overflow-x: auto; padding: 5px; }
-  .device {
-    position: relative;
-    width: 490px;
-    height: 474px;
-    margin: 0 auto;
-  }
-  .dkey {
-    position: absolute;
-    width: 64px;
-    height: 64px;
-    padding: 4px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--bg);
-    color: var(--text);
-    font-weight: 600;
-    font-size: 0.78rem;
-    line-height: 1.15;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    overflow: hidden;
-    word-break: break-all;
-    text-align: center;
-  }
-  .dkey:hover { border-color: var(--accent); }
-  .dkey .num { color: var(--muted); font-size: 0.68rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .dkey .val { display: block; max-width: 100%; white-space: normal; word-break: normal; overflow-wrap: anywhere; }
-  /* Japanese wraps between phrases ("次の / レイヤー"), not in the middle of a word. */
-  :lang(ja) .dkey .val { word-break: auto-phrase; }
-  .dkey.selected { border: 2px solid var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
-  .dkey.wheel { width: 76px; height: 40px; border-radius: 6px; }
-  .dkey.dpad { width: 54px; height: 54px; }
-  .dkey.hyper { width: 64px; height: 64px; border-radius: 50%; }
-  .dkey.key20 { width: 120px; height: 64px; border-radius: 14px; }
-  .wheel-box {
-    position: absolute;
-    border: 1px dashed var(--border);
-    border-radius: 10px;
-  }
-  .wheel-title { position: absolute; width: 114px; text-align: center; color: var(--muted); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
-  .wheel-marker { position: absolute; width: 14px; height: 14px; color: var(--text); pointer-events: none; }
-  .wheel-marker svg { display: block; width: 100%; height: 100%; fill: currentColor; }
-  .editor { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: 1rem; }
-  .editor h3 { font-size: 0.98rem; margin: 0 0 0.75rem; }
-  .editor-row { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.7rem; flex-wrap: wrap; }
-  .editor-row > .row-label { color: var(--muted); font-size: 0.85rem; min-width: 5.5rem; }
-  .mod-item { display: inline-flex; align-items: center; gap: 0.25rem; margin-right: 0.5rem; }
-  /* Table view: the D-pad, the wheel and Hyper take modifiers, so each of
-     their keys gets a full row (modifiers, then the key) instead of a grid cell. */
-  #table-dpad, #table-wheel, #table-hyper { grid-template-columns: 1fr; }
-  #table-dpad .field > div, #table-wheel .field > div, #table-hyper .field > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0; }
-  .table-single-mods { display: inline-flex; flex-wrap: wrap; align-items: center; margin-right: 0.5rem; }
-  .field .table-single-mods label { display: inline; font-size: inherit; color: inherit; margin: 0; }
-  /* Extra keys of a multi-key assignment ("W+A+S+D"): removable chips
-     after the key picker. */
+  .scroll-area { overflow-x: auto; }
+  .key-picker { display: flex; gap: 0.3rem; }
+  .key-picker select { min-width: 0; }
+  .key-picker .key-cat { flex: 0 0 8.5rem; }
+  .key-picker .key-sub { flex: 0 0 8rem; }
+  .key-picker .key-val { min-width: 7rem; }
+  .key-picker .key-sub[hidden] { display: none; }
+  .key-picker .key-val { flex: 1 1 auto; }
+  .binding-keys { min-width: 0; }
+  .mod-item { display: inline-flex; align-items: center; gap: 0.3rem; margin-right: 0.9rem; white-space: nowrap; }
+  .mod-item label { font-size: 0.88rem; }
   .extra-keys { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.35rem; }
   .extra-keys:empty { display: none; }
-  .extra-key { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.1rem 0.2rem 0.1rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); font-size: 0.85rem; }
-  .extra-key button { padding: 0 0.35rem; font-size: 0.85rem; line-height: 1.2; background: transparent; color: var(--muted); }
+  .extra-key { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.1rem 0.2rem 0.1rem 0.55rem; border: 1px solid var(--border); border-radius: 6px; background: var(--field); font-size: 0.84rem; }
+  .extra-key button { height: 1.5rem; padding: 0 0.4rem; background: transparent; color: var(--muted); }
   .extra-key button:hover { color: var(--err); }
-  #editor-key-slot { flex: 1 1 18rem; max-width: 26rem; }
-  button.secondary { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 0.4rem 1rem; font-size: 0.88rem; }
-  button.capturing { background: var(--err); color: #fff; }
-  #capture-status { font-size: 0.88rem; }
-  #capture-status.err { color: var(--err); }
-  .grid4 {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 1rem;
+  #analog-table { table-layout: fixed; min-width: 46rem; }
+  #analog-table col.c-key { width: 5.5rem; }
+  #analog-table col.c-mods { width: 18.5rem; }
+  #table-view h3 { font-size: 0.95rem; margin: 1.4rem 0 0.6rem; }
+  #table-view .hint { margin-top: 0.75rem; }
+  .grid4 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+  .field { min-width: 0; }
+  .field > label { display: block; font-size: 0.8rem; color: var(--muted); font-weight: 600; margin-bottom: 0.3rem; white-space: nowrap; }
+  .grid4 .field > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0; }
+  .table-single-mods { display: inline-flex; flex-wrap: wrap; align-items: center; }
+  .grid4 .binding-keys { flex: 1 1 22rem; max-width: 34rem; }
+  @container keys (max-width: 760px) {
+    #analog-table { min-width: 0; }
+    #analog-table colgroup, #analog-table thead { display: none; }
+    #analog-table, #analog-table tbody { display: block; }
+    #analog-table tr { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); border-bottom: 1px solid var(--border); padding: 0.3rem 0; }
+    #analog-table td { height: auto; border: none; padding: 0.2rem 0.3rem; }
+    #analog-table td:first-child { grid-row: span 2; align-self: center; }
+    .key-picker { flex-wrap: wrap; }
+    .key-picker .key-cat, .key-picker .key-sub { flex: 1 1 7rem; }
+    .key-picker .key-val { flex: 1 1 100%; }
   }
-  /* The layer indicator's lamp checkboxes, in a row as tall as an input. */
-.lamp-checks { display: flex; gap: 0.7rem; align-items: center; min-height: 2.1rem; }
-.field .lamp-checks label { display: flex; align-items: center; gap: 0.25rem; margin: 0; font-size: 0.9rem; color: var(--text); white-space: nowrap; }
-.field .lamp-checks input { width: auto; margin: 0; }
-/* Lighting tab: LED and the layer indicator in one panel, fields packed left. */
-  .light-group + .light-group { border-top: 1px solid var(--border); margin-top: 1.1rem; padding-top: 1rem; }
-  .light-group h2 { margin-bottom: 0.7rem; }
-  .light-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1.25rem; }
-  .light-row .field { width: 11rem; }
-  .light-row .field.slider-field { width: 17rem; }
-  .light-row .field.lamp-field { width: auto; }
-  .light-row .field select, .light-row .field input:not([type="checkbox"]) { width: 100%; }
-  .light-row .field.check label { display: flex; align-items: center; height: 2.1rem; margin: 0; color: var(--text); font-size: 0.9rem; }
-  .light-row details.help { margin-bottom: 0.35rem; }
-  .field label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.3rem; }
-  input[type="number"] {
-    width: 100%;
-    padding: 0.3rem 0.4rem;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    background: var(--bg);
-    color: var(--text);
-    font-size: 0.92rem;
-  }
-  .hint { color: var(--muted); font-size: 0.85rem; margin: 0.75rem 0 0; }
-  .calib-row { display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0; }
-  /* The Layout / Table switch sits at the panel's top right in both tabs,
-     pinned to the top so a taller row beside it can't move it. */
-  .panel-head:has(> .view-switch) { flex-wrap: nowrap; align-items: flex-start; }
-  .panel-head:has(> .view-switch) > :first-child { flex: 1 1 auto; min-width: 0; }
-  .panel-head > .view-switch { flex: 0 0 auto; margin-left: auto; }
-  .panel-head.sens-head { margin-bottom: 0; }
-  /* Sensitivity layout view: depth fill from the bottom, t_on / t_off lines. */
+
+  /* ===== Sensitivity ===== */
+  .sens-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; }
+  .field.inline { display: flex; align-items: center; gap: 0.5rem; }
+  .field.inline > label { margin: 0; font-size: 0.88rem; color: var(--text); font-weight: 600; }
+  #calib-toggle-btn { min-width: 13rem; }
+  #calib-status { font-size: 0.86rem; }
+  .sens-body { container-type: inline-size; container-name: keys; }
   .device.sens-device { width: 408px; height: 280px; }
   .sens-device .dkey { justify-content: flex-start; padding-top: 6px; }
-  /* The labels sit above the fill and the threshold lines, on their own
-     backdrop so a line through them doesn't make them hard to read. */
-  .sens-device .dkey > .num, .sens-device .dkey > .val { position: relative; z-index: 2; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--bg) 85%, transparent); }
+  .sens-device .dkey > .num, .sens-device .dkey > .val { position: relative; z-index: 2; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--key) 85%, transparent); }
   .sens-device .dkey .val { white-space: nowrap; padding: 0 2px; font-size: 0.7rem; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
   .sens-device .dkey.override .val { color: var(--accent); }
   .sens-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: color-mix(in srgb, var(--accent) 35%, transparent); pointer-events: none; }
   .sens-line { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid var(--accent); pointer-events: none; z-index: 1; }
   .sens-line.off { border-top: 2px dashed var(--muted); }
-  /* While a key counts as pressed, its fill and edge turn green, as do the
-     depth bars of the editor and the table (.depth-bar.pressed). */
   .sens-device .dkey.pressed { border-color: var(--pressed); box-shadow: inset 0 0 0 1px var(--pressed); }
-  .sens-device .dkey.selected.pressed { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 0 0 1px var(--pressed); }
+  .sens-device .dkey.selected.pressed { box-shadow: var(--glow), inset 0 0 0 1px var(--pressed); }
   .sens-device .dkey.pressed .sens-fill { background: var(--pressed); }
   .sens-device .dkey.pressed .sens-line.on { border-top-color: var(--pressed-line); }
-  #sens-editor input[type="number"] { width: 6rem; }
-  .check-label { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
-  .check-label input { width: 1.1rem; height: 1.1rem; margin: 0; }
-  .sens-legend { margin-top: 0.4rem; }
-  .calib-row button { padding: 0.4rem 1rem; font-size: 0.85rem; }
-  td input[type="number"] { width: 4.5rem; }
-  /* v1.1.0: a slider beside the number boxes with a wide range (addSlider). */
-  .num-slider { display: inline-flex; align-items: center; gap: 0.5rem; }
-  .num-slider input[type="range"] { width: 8rem; height: 2.1rem; margin: 0; accent-color: var(--accent); cursor: pointer; }
-  .num-slider input[type="range"]:disabled { cursor: default; opacity: 0.45; }
-  #sens-editor .num-slider input[type="range"] { width: 9rem; }
-  td .num-slider input[type="range"] { width: 6.5rem; }
-  .light-row .field .num-slider { display: flex; width: 100%; }
-  .light-row .field .num-slider input[type="range"] { flex: 1 1 auto; width: auto; min-width: 0; }
-  .light-row .field .num-slider input[type="number"] { flex: 0 0 auto; width: 4.5rem; }
-  /* v1.1.0: page text can't be drag-selected; text boxes still can. */
-  body { -webkit-user-select: none; user-select: none; }
-  input, textarea { -webkit-user-select: text; user-select: text; }
-  td input[type="checkbox"], .table-single-mods input[type="checkbox"] { width: 1.1rem; height: 1.1rem; }
-  .depth-bar-wrap {
-    position: relative;
-    display: inline-block;
-    vertical-align: middle;
-    width: 90px;
-    height: 0.85rem;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    overflow: hidden;
-    margin-right: 0.4rem;
-  }
-  .depth-bar {
-    position: absolute;
-    left: 0; top: 0; bottom: 0;
-    width: 0%;
-    background: var(--accent);
-  }
+  .editor-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; min-height: 2.25rem; }
+  .row-label { color: var(--muted); font-size: 0.85rem; min-width: 7rem; }
+  .check-label { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.92rem; cursor: pointer; }
+  .sens-legend { margin-top: 0.3rem; line-height: 1.6; }
+  .depth-bar-wrap { position: relative; display: inline-block; vertical-align: middle; width: 90px; height: 0.8rem; background: var(--field); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; margin-right: 0.4rem; }
+  .depth-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: var(--accent); }
   .depth-bar.pressed { background: var(--pressed); }
-  .actions {
-    max-width: 900px;
-    margin: 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    position: sticky;
-    bottom: 0;
-    background: var(--bg);
-    padding: 1rem 0;
-  }
-  button {
-    appearance: none;
-    border: none;
-    border-radius: 8px;
-    background: var(--accent);
-    color: var(--accent-text);
-    font-size: 0.95rem;
-    font-weight: 600;
-    padding: 0.6rem 1.4rem;
-    cursor: pointer;
-  }
-  button:disabled { opacity: 0.5; cursor: default; }
-  #status { font-size: 0.9rem; }
-  #status.ok { color: var(--ok); }
-  #status.err { color: var(--err); }
+  .depth-num { display: inline-block; width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
+  #perkey-table { table-layout: fixed; min-width: 46rem; }
+  #perkey-table td, #perkey-table th { overflow: hidden; text-overflow: ellipsis; }
+  .num-slider { display: inline-flex; align-items: center; gap: 0.5rem; }
+  .num-slider input[type="range"] { width: 8rem; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .num-slider input[type="range"]:disabled { cursor: default; opacity: 0.45; }
+  td .num-slider input[type="range"] { width: 5.5rem; }
+  td input[type="number"] { width: 4.6rem; }
 
-  /* v1.1.0: one-screen layout — top bar + tabs, sections fill the window */
-  html, body { height: 100%; }
-  body {
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-  .topbar {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    padding: 0.6rem 1.25rem;
-    border-bottom: 1px solid var(--border);
-    background: var(--panel);
-    flex-wrap: wrap;
-  }
-  .topbar h1 { font-size: 1.15rem; margin: 0; }
-  .topbar .title-group { align-items: center; }
-  /* Folder-style tabs sitting on top of the settings panel, lined up with
-     its left edge (same width rule as .section inside main's padding). */
-  .main-tabs {
-    display: flex;
-    /* The tabs sit on the panel's top edge, even beside the taller preset tools. */
-    align-items: flex-end;
-    gap: 0.25rem;
-    flex: 0 0 auto;
-    position: relative;
-    z-index: 1;
-    /* --gutter: main's reserved scrollbar width (set from JS), so the tabs
-       stay lined up with the panel below, which is centred in what's left. */
-    width: min(1180px, calc(100% - 2.5rem - var(--gutter, 0px)));
-    margin: 0.9rem auto -1px;
-    left: calc(var(--gutter, 0px) / -2);
-    padding: 0 0 0 0.75rem;
-    box-sizing: border-box;
-    overflow-x: auto;
-  }
-  .main-tabs button {
-    flex: 0 0 auto;
-    background: transparent;
-    color: var(--muted);
-    border: 1px solid transparent;
-    border-bottom: none;
-    border-radius: 8px 8px 0 0;
-    padding: 0.4rem 1rem;
-  }
-  .main-tabs button:hover { color: var(--text); }
-  .main-tabs button.active {
-    background: var(--panel);
-    color: var(--text);
-    border-color: var(--border);
-    box-shadow: inset 0 2px 0 var(--accent);
-  }
-  .top-actions { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; }
-  .top-actions button { padding: 0.45rem 1.3rem; }
-  main { flex: 1 1 auto; min-height: 0; padding: 0 1.25rem 0.9rem; overflow: auto;
-    /* Room for the scrollbar is kept even when it isn't shown, so the
-       Layout / Table switch doesn't move when one tab scrolls and another
-       doesn't. */
-    scrollbar-gutter: stable; }
-  .section { display: none; height: 100%; flex-direction: column; gap: 0.9rem; max-width: 1180px; margin: 0 auto; }
-  .section.active { display: flex; }
-  .section .panel { margin: 0; max-width: none; padding: 0.9rem 1.2rem; }
-  .panel.grow { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-  .hs-row { display: flex; align-items: center; gap: 0.6rem 1.2rem; flex-wrap: wrap; }
-  .hs-row h2 { margin: 0 0.4rem 0 0; }
-  .field.inline { display: flex; align-items: center; gap: 0.45rem; }
-  .field.inline label { margin: 0; white-space: nowrap; }
-  .field.inline select, .field.inline input { width: auto; }
-  .field.inline input[type="number"] { width: 5rem; }
-  .panel-head { margin-bottom: 0.6rem; }
-  .layer-tabs { margin-bottom: 0; align-items: center; }
-  .layout-grid { display: flex; gap: 1.5rem; align-items: flex-start; flex: 1 1 auto; min-height: 0; }
-  .layout-grid .device-wrap { flex: 0 0 auto; }
-  .layout-grid .device { margin: 0; }
-  .layout-grid .editor { flex: 1 1 20rem; min-width: 18rem; border-top: none; margin-top: 0; padding: 0 0 0 1.5rem; border-left: 1px solid var(--border); }
-  .layout-grid #editor-key-slot { max-width: none; }
-  #capture-status { min-height: 1.3rem; font-size: 0.88rem; }
-  .scroll-area { flex: 1 1 auto; min-height: 0; overflow: auto; }
-  .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 0.9rem; align-items: start; }
-  .calib-row { margin: 0.75rem 0; }
-  details.help { display: inline-block; position: relative; }
-  details.help > summary {
-    list-style: none;
-    cursor: pointer;
-    width: 1.35rem;
-    height: 1.35rem;
-    border-radius: 50%;
-    border: 1px solid var(--border);
-    color: var(--muted);
-    font-size: 0.8rem;
-    font-weight: 700;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    user-select: none;
-  }
-  details.help > summary::-webkit-details-marker { display: none; }
-  details.help[open] > summary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-  details.help > .hint {
-    position: absolute;
-    z-index: 10;
-    top: 1.7rem;
-    left: 0;
-    width: min(32rem, 80vw);
-    margin: 0;
-    padding: 0.75rem 0.9rem;
-    background: var(--panel);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
-    font-weight: 400;
-  }
-  .top-actions details.help > .hint { left: auto; right: 0; }
-  /* Sizes never depend on the display language: fixed widths, no wrapping. */
-  button, label, h1, h2, h3, th, .num { white-space: nowrap; }
-  .topbar { flex-wrap: nowrap; flex: 0 0 3.4rem; height: 3.4rem; padding-top: 0; padding-bottom: 0; }
-  .topbar > * { flex-shrink: 0; }
-  .topbar .title-group { flex: 1 1 auto; min-width: 0; }
-  .topbar h1 { flex: 0 1 auto; min-width: 0; font-size: 1.1rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
-  .topbar .title-group > :not(h1) { flex-shrink: 0; }
-  .main-tabs button { width: 7.5rem; }
-  /* Same control heights whatever the language/font fallback */
-  button, select, input[type="number"], input[type="color"] { height: 2.1rem; line-height: 1.2; box-sizing: border-box; }
-  .layer-tabs button, .view-switch button, .main-tabs button, .top-actions button { padding-top: 0; padding-bottom: 0; }
-  .hs-row, .calib-row, .editor-row { min-height: 2.1rem; }
-  table td, table th { height: 2.5rem; }
-  #save-btn { width: 7rem; padding-left: 0; padding-right: 0; }
-  #language-select { width: 7rem; }
-  /* v1.1.0: messages float at the bottom right, in full (they used to be cut
-     off in a narrow slot of the top bar). Click one to close it. */
-  #status {
-    position: fixed; right: 1rem; bottom: 1rem; z-index: 45;
-    max-width: min(34rem, calc(100vw - 2rem)); padding: 0.6rem 0.95rem;
-    background: var(--panel); color: var(--text); border: 1px solid var(--border); border-left-width: 4px;
-    border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.18);
-    font-size: 0.88rem; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; text-align: left; cursor: pointer;
-  }
-  #status:empty { display: none; }
-  #status.ok { color: var(--ok); border-left-color: var(--ok); }
-  #status.err { color: var(--err); border-left-color: var(--err); }
-  .top-actions { flex-shrink: 0; min-width: 0; }
-  .top-actions > select, .top-actions > button { flex-shrink: 0; }
-  /* v1.1.0: the presets, at the right of the tab row */
-  .tab-tools { margin-left: auto; display: flex; align-items: center; gap: 0.9rem; padding: 0 0.1rem 0.3rem 1rem; flex: 0 0 auto; }
-  .preset-tools { display: flex; align-items: center; gap: 0.4rem; }
-  /* Narrow window: the tools get their own row above the tabs. */
-  @media (max-width: 1060px) {
-    .main-tabs { flex-wrap: wrap; overflow: visible; }
-    .tab-tools { order: -1; flex: 1 0 100%; justify-content: flex-end; padding: 0 0 0.45rem; }
-  }
-  @media (max-width: 560px) {
-    .preset-label { display: none; }
-    .preset-tools #preset-select { width: 9rem; }
-  }
-  .preset-tools[hidden] { display: none; }
-  .preset-label { font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
-  #preset-select { width: 12rem; padding: 0.3rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 0.85rem; }
-  .main-tabs .tab-tools button { width: auto; border: 1px solid var(--border); border-radius: 6px; padding: 0 0.7rem; color: var(--text); background: var(--panel); font-size: 1rem; line-height: 1; }
-  .main-tabs .tab-tools button:hover { border-color: var(--accent); }
-  .menu { position: fixed; z-index: 40; min-width: 16rem; max-width: 22rem; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 0.3rem; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
-  .menu[hidden] { display: none; }
-  .menu button { display: block; width: 100%; height: auto; text-align: left; white-space: normal; background: none; color: var(--text); border-radius: 6px; padding: 0.45rem 0.7rem; font-size: 0.88rem; font-weight: 600; }
-  .menu button:hover:not(:disabled) { background: var(--bg); }
-  .menu button.danger { color: var(--err); }
-  .menu button small { display: block; color: var(--muted); font-size: 0.76rem; font-weight: 400; margin-top: 0.1rem; }
-  .menu hr { border: 0; border-top: 1px solid var(--border); margin: 0.3rem 0.2rem; }
-  .modal-back { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.45); display: grid; place-items: center; }
-  .modal { width: min(30rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 1.2rem 1.4rem; box-shadow: 0 20px 60px rgba(0,0,0,0.35); }
-  .modal h3 { margin: 0 0 0.6rem; font-size: 1.05rem; white-space: normal; }
-  .modal p { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.9rem; }
-  .modal ul { margin: 0 0 0.6rem; padding-left: 1.2rem; color: var(--muted); font-size: 0.84rem; max-height: 14rem; overflow: auto; }
-  .modal .dlg-input { width: 100%; height: 2.1rem; padding: 0.3rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.95rem; }
-  .modal-row { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
-  .modal-row button { min-width: 6rem; }
-  .modal-row button.danger { background: var(--err); color: #fff; }
-  /* v1.1.0: Settings tab */
-  .settings-panel .light-group h2 { margin-bottom: 0.6rem; }
-  .setting-check { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.95rem; cursor: pointer; }
+  /* ===== Lighting / Settings ===== */
+  .light-group + .light-group { border-top: 1px solid var(--border); margin-top: 1.2rem; padding-top: 1.1rem; }
+  .group-head { display: flex; align-items: center; gap: 0.55rem; margin-bottom: 0.85rem; }
+  .light-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.9rem 1.4rem; }
+  .light-row .field select { width: 11rem; }
+  .light-row .field.slider-field .num-slider { display: flex; }
+  .light-row .field.slider-field input[type="range"] { width: 10rem; }
+  .light-row .field.check label { display: flex; align-items: center; gap: 0.45rem; height: 2.25rem; margin: 0; color: var(--text); font-size: 0.92rem; }
+  .lamp-checks { display: flex; gap: 0.8rem; align-items: center; min-height: 2.25rem; }
+  .field .lamp-checks label { display: flex; align-items: center; gap: 0.3rem; margin: 0; font-size: 0.9rem; color: var(--text); white-space: nowrap; font-weight: 400; }
+  .setting-check { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.95rem; cursor: pointer; }
   .setting-check[hidden] { display: none; }
-  .setting-check input { margin: 0; width: 1.05rem; height: 1.05rem; }
-  .setting-note { color: var(--muted); font-size: 0.85rem; margin: 0.55rem 0 0; max-width: 46rem; line-height: 1.55; }
+  .setting-note { color: var(--muted); font-size: 0.86rem; margin: 0.6rem 0 0; max-width: 50rem; line-height: 1.6; }
   .setting-note[hidden] { display: none; }
   .setting-note.warn, .setting-note.err { color: var(--err); }
   .setting-note b.alert { color: var(--err); }
   .setting-note.ok { color: var(--ok); }
-  .setting-note code { font-size: 0.8rem; word-break: break-all; }
+  .setting-note code { word-break: break-all; }
   .winusb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
   .winusb-state { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.95rem; font-weight: 600; }
   .winusb-state::before { content: ""; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--muted); }
   .winusb-state.on::before { background: var(--ok); }
   .winusb-state.warn::before { background: var(--err); }
   .winusb-state.busy::before { background: var(--accent); }
-  #winusb-btn { width: auto; min-width: 9.5rem; padding: 0 1rem; }
-  .layer-tabs button { width: 8.5rem; padding-left: 0; padding-right: 0; }
-  .view-switch button { width: 6.5rem; padding-left: 0; padding-right: 0; }
-  .hs-row h2 { width: 10.5rem; overflow: hidden; text-overflow: ellipsis; }
-  .field.inline label { width: 6.5rem; text-align: right; overflow: hidden; text-overflow: ellipsis; }
-  /* The Sensitivity row: heading and labels as wide as their text, so t_on
-     and t_off sit right after it (and wrap neatly in a narrow window)
-     instead of being pushed apart by fixed widths. */
-  .sens-row .field.inline label { width: auto; text-align: left; }
-  .row-label { width: 6rem; min-width: 6rem !important; }
-  .mod-item { margin-right: 1rem !important; }
-  .key-picker .key-cat { width: 9.5rem; min-width: 9.5rem; }
-  /* Same width as the key category list it lines up with; wider only while waiting. */
-  #capture-btn { width: auto; min-width: 9.5rem; }
-  #capture-cancel-btn { width: 7rem; }
-  #calib-toggle-btn { width: 15rem; }
-  .editor h3 { overflow: hidden; text-overflow: ellipsis; }
-  /* Sensitivity table: fixed columns so live depth numbers never shift the layout */
-  #perkey-table { table-layout: fixed; width: 100%; }
-  #perkey-table td, #perkey-table th { overflow: hidden; text-overflow: ellipsis; }
-  #perkey-table .depth-num, #perkey-table td { font-variant-numeric: tabular-nums; }
-  .depth-num { display: inline-block; width: 3ch; text-align: right; }
-  /* Narrow windows: the editor moves below the picture and the page scrolls
-     as a whole instead of squeezing the panels. */
-  @media (max-width: 1040px) {
-    .section { height: auto; }
-    .panel.grow { flex: 0 0 auto; }
-    .scroll-area { overflow: visible; overflow-x: auto; }
-    .layout-grid { flex-direction: column; gap: 1rem; }
-    .layout-grid .editor { width: 100%; min-width: 0; box-sizing: border-box; border-left: none; padding: 1rem 0 0; border-top: 1px solid var(--border); }
-    /* Table view: each key on two lines (modifiers, then the key). */
-    #analog-table { min-width: 0; }
-    #analog-table colgroup, #analog-table thead { display: none; }
-    #analog-table, #analog-table tbody { display: block; }
-    #analog-table tr { display: grid; grid-template-columns: 5.5rem 1fr; border-bottom: 1px solid var(--border); padding: 0.3rem 0; }
-    #analog-table td { height: auto; border: none; padding: 0.2rem 0.4rem; }
-    #analog-table td:first-child { grid-row: span 2; align-self: center; }
-    #analog-table .key-picker { max-width: 26rem; }
-    /* Sensitivity table: narrower columns. */
-    #perkey-table col:nth-child(1) { width: 4.5rem !important; }
-    #perkey-table col:nth-child(2) { width: 9rem !important; }
-    #perkey-table col:nth-child(3) { width: 4.5rem !important; }
-    #perkey-table col:nth-child(4) { width: 5.5rem !important; }
-    #perkey-table col:nth-child(5), #perkey-table col:nth-child(6) { width: 6rem !important; }
+  #winusb-btn { min-width: 9.5rem; }
+
+  /* ===== Messages, menus, dialogs ===== */
+  #status {
+    position: fixed; right: 1rem; bottom: 1rem; z-index: 45;
+    max-width: min(34rem, calc(100vw - 2rem)); padding: 0.65rem 1rem;
+    background: var(--panel); color: var(--text); border: 1px solid var(--border); border-left-width: 4px;
+    border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    font-size: 0.88rem; line-height: 1.5; overflow-wrap: anywhere; cursor: pointer;
   }
-  @media (max-width: 640px) {
-    .topbar .version-tag { display: none; }
-    main { padding: 0 0.6rem 0.6rem; }
-    .main-tabs { width: calc(100% - 1.2rem - var(--gutter, 0px)); margin-top: 0.6rem; padding-left: 0.4rem; }
+  #status:empty { display: none; }
+  #status.ok { color: var(--ok); border-left-color: var(--ok); }
+  #status.err { color: var(--err); border-left-color: var(--err); }
+  .menu { position: fixed; z-index: 40; min-width: 16rem; max-width: 22rem; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 0.3rem; box-shadow: 0 12px 34px rgba(0,0,0,0.3); }
+  .menu[hidden] { display: none; }
+  .menu button { display: block; width: 100%; height: auto; text-align: left; white-space: normal; background: none; color: var(--text); border-radius: 8px; padding: 0.45rem 0.7rem; font-size: 0.88rem; }
+  .menu button:hover:not(:disabled) { background: var(--field); }
+  .menu button.danger { color: var(--err); }
+  .menu button small { display: block; color: var(--muted); font-size: 0.76rem; font-weight: 400; margin-top: 0.1rem; }
+  .menu hr { border: 0; border-top: 1px solid var(--border); margin: 0.3rem 0.2rem; }
+  .modal-back { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.5); display: grid; place-items: center; }
+  .modal { width: min(30rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem 1.4rem; box-shadow: 0 20px 60px rgba(0,0,0,0.4); }
+  .modal h3 { margin: 0 0 0.6rem; font-size: 1.05rem; }
+  .modal p { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.9rem; }
+  .modal ul { margin: 0 0 0.6rem; padding-left: 1.2rem; color: var(--muted); font-size: 0.84rem; max-height: 14rem; overflow: auto; }
+  .modal .dlg-input { width: 100%; }
+  .modal-row { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
+  .modal-row button { min-width: 6rem; }
+  .modal-row button.danger { background: var(--err); color: #fff; }
+
+  /* ===== Narrow windows: the sidebar becomes a bar at the top ===== */
+  @media (max-width: 900px) {
+    .app { display: block; height: auto; }
+    html, body { height: auto; }
+    .sidebar {
+      position: sticky; top: 0; z-index: 20;
+      display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.6rem 0.75rem;
+      padding: 0.6rem 0.8rem; border-right: none; border-bottom: 1px solid var(--border); overflow: visible;
+    }
+    .brand { grid-column: 1; align-items: center; }
+    .brand h1 { font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .save-box { grid-column: 3; grid-row: 1; flex-direction: row-reverse; align-items: center; padding: 0; border: none; }
+    #save-btn { width: auto; height: 2.3rem; padding: 0 1.3rem; }
+    .dirty-note { display: none; }
+    .main-tabs { grid-column: 1 / -1; flex-direction: row; overflow-x: auto; gap: 0.25rem; }
+    .main-tabs button { width: auto; flex: 1 0 auto; justify-content: center; height: 2.3rem; }
+    .main-tabs button.active { box-shadow: inset 0 -3px 0 var(--accent); }
+    .side-tools { grid-column: 2; grid-row: 1; margin: 0; }
+    .side-field > label { display: none; }
+    .side-field select { width: 7.5rem; }
+    main { overflow: visible; padding: 1rem 0.8rem 2rem; }
+    .page-tools { position: static; justify-content: flex-end; margin-bottom: 0.7rem; }
+    .section-head { padding-right: 0; }
   }
+  @media (max-width: 900px) {
+    .editor { scroll-margin-top: 12rem; }
+  }
+  @media (max-width: 560px) {
+    .dirty-note, .brand-meta .version-tag { display: none; }
+    .preset-label { display: none; }
+    .side-field select { width: 6.2rem; }
+    .preset-tools select { width: 10rem; }
+    .editor { scroll-margin-top: 9rem; }
+    .panel { padding: 0.9rem; border-radius: 12px; }
+    .main-tabs button svg { display: none; }
+  }
+
+  /* ===== Theme cards (Settings), each drawn in its own colors ===== */
+  .theme-cards { display: flex; flex-wrap: wrap; gap: 0.9rem; }
+  .theme-card {
+    display: flex; flex-direction: column; align-items: center; gap: 0.45rem;
+    width: 9.5rem; height: auto; padding: 0.55rem 0.55rem 0.5rem;
+    background: transparent; color: var(--text); border: 2px solid var(--border); border-radius: 14px;
+  }
+  .theme-card:hover { border-color: var(--muted); }
+  .theme-card[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: var(--glow); }
+  .tc-prev {
+    display: flex; flex-direction: column; gap: 0.35rem; width: 100%; height: 4.6rem; padding: 0.5rem;
+    background: var(--tc-bg); border: 1px solid var(--tc-line); border-radius: 9px;
+  }
+  .tc-top { display: flex; align-items: center; gap: 0.3rem; height: 0.7rem; padding: 0 0.25rem; background: var(--tc-panel); border: 1px solid var(--tc-line); border-radius: 3px; }
+  .tc-top .tc-acc { width: 1.1rem; height: 0.3rem; }
+  .tc-line { flex: 1; height: 0.25rem; background: var(--tc-line); border-radius: 2px; }
+  .tc-row { display: flex; gap: 0.3rem; flex: 1; }
+  .tc-box { flex: 1; display: flex; align-items: center; justify-content: center; background: var(--tc-panel); border: 1px solid var(--tc-line); border-radius: 4px; }
+  .tc-box .tc-acc { width: 62%; height: 0.3rem; }
+  .tc-acc { display: block; background: var(--tc-acc); border-radius: 2px; }
+  .tc-split { display: flex; width: 100%; height: 4.6rem; border-radius: 9px; overflow: hidden; }
+  .tc-split .tc-prev { width: 50%; border-radius: 0; padding: 0.5rem 0.3rem; }
+  .tc-split .tc-prev:first-child { padding-left: 0.5rem; }
+  .tc-split .tc-prev:last-child { padding-right: 0.5rem; }
+  .tc-name { font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
 </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="title-group">
-      <h1 data-i18n="pageTitle">Tartarus series Key Remap Settings</h1>
-      <span id="version-tag" class="version-tag"></span>
-      <span id="device-tag" class="device-tag" hidden></span>
-      <details class="help"><summary>?</summary><p class="hint" data-i18n-html="subtitleHtml"></p></details>
-    </div>
-    <div class="top-actions">
-      <span id="status"></span>
-      <select id="language-select">
-        <option value="en">English</option>
-        <option value="ja">日本語</option>
-      </select>
-      <button id="save-btn" data-i18n="btnSave">Save</button>
-    </div>
-  </header>
-  <nav class="main-tabs" id="main-tabs">
-    <button type="button" data-main-tab="keys" data-i18n="tabKeys">Keys</button>
-    <button type="button" data-main-tab="sensitivity" data-i18n="tabSensitivity">Sensitivity</button>
-    <button type="button" data-main-tab="lighting" data-i18n="tabLighting">Lighting</button>
-    <button type="button" data-main-tab="settings" data-i18n="tabSettings">Settings</button>
-    <div class="tab-tools">
-      <div class="preset-tools" id="preset-tools" hidden>
-        <span class="preset-label" data-i18n="presetLabel">Preset</span>
-        <select id="preset-select"></select>
-        <button type="button" id="preset-menu-btn" class="secondary" aria-haspopup="true">⋯</button>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><rect x="1.5" y="1.5" width="29" height="29" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><g fill="currentColor"><rect x="7" y="7" width="5" height="5" rx="1.2"/><rect x="13.5" y="7" width="5" height="5" rx="1.2"/><rect x="20" y="7" width="5" height="5" rx="1.2"/><rect x="7" y="13.5" width="5" height="5" rx="1.2"/><rect x="13.5" y="13.5" width="5" height="5" rx="1.2"/><rect x="20" y="13.5" width="5" height="5" rx="1.2"/><circle cx="10" cy="23" r="2.6"/><rect x="15" y="20.5" width="10" height="5" rx="2.5"/></g></svg>
+      </div>
+      <div class="brand-text">
+        <h1 data-i18n="pageTitle">Tartarus series Key Remap Settings</h1>
+        <div class="brand-meta">
+          <span id="version-tag" class="version-tag"></span>
+          <span id="device-tag" class="device-tag" hidden></span>
+          <details class="help"><summary>?</summary><p class="hint" data-i18n-html="subtitleHtml"></p></details>
+        </div>
       </div>
     </div>
-  </nav>
+    <nav class="main-tabs" id="main-tabs">
+      <button type="button" data-main-tab="keys"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 9h.01M11 9h.01M15 9h.01M7 13h.01M11 13h.01M15 13h.01M8 16h8"/></svg><span data-i18n="tabKeys">Keys</span></button>
+      <button type="button" data-main-tab="sensitivity"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span data-i18n="tabSensitivity">Sensitivity</span></button>
+      <button type="button" data-main-tab="lighting"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span data-i18n="tabLighting">Lighting</span></button>
+      <button type="button" data-main-tab="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span data-i18n="tabSettings">Settings</span></button>
+    </nav>
+    <div class="side-tools">
+      <div class="side-field">
+        <label for="language-select" data-i18n="labelLanguage">Language</label>
+        <select id="language-select">
+          <option value="en">English</option>
+          <option value="ja">日本語</option>
+        </select>
+      </div>
+    </div>
+    <div class="save-box">
+      <button id="save-btn" data-i18n="btnSave">Save</button>
+      <span class="dirty-note" id="dirty-note"></span>
+    </div>
+  </aside>
+
   <div class="menu" id="preset-menu" hidden>
     <button type="button" data-act="new"><span data-i18n="menuNew">New preset…</span><small data-i18n="menuNewSub"></small></button>
     <button type="button" data-act="rename"><span data-i18n="menuRename">Rename…</span></button>
@@ -604,74 +667,78 @@
   <input type="file" id="import-file" accept=".synapse4,.json" hidden>
 
   <main>
-  <!-- ===== Keys tab ===== -->
+  <!-- The preset list, at the top right of every page. -->
+  <div class="page-tools">
+    <div class="preset-tools" id="preset-tools" hidden>
+      <span class="preset-label" data-i18n="presetLabel">Preset</span>
+      <select id="preset-select"></select>
+      <button type="button" id="preset-menu-btn" class="secondary" aria-haspopup="true">⋯</button>
+    </div>
+  </div>
+  <!-- ===== Keys ===== -->
   <section class="section" data-section="keys">
-    <div class="panel grow" id="layout-panel">
-      <div class="panel-head">
-        <div class="layer-tabs" id="layer-tabs">
+    <div class="section-head">
+      <h2 data-i18n="tabKeys">Keys</h2>
+      <div class="layer-tabs">
+        <div class="seg" id="layer-tabs">
           <button type="button" data-tab-layer="0" data-i18n="thDefaultLayer">Default</button>
           <button type="button" data-tab-layer="1" data-layer="1" data-i18n="thLayer1">Layer1</button>
           <button type="button" data-tab-layer="2" data-layer="2" data-i18n="thLayer2">Layer2</button>
-          <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintLayoutHtml"></p></details>
         </div>
-        <div class="view-switch" id="view-switch">
-          <button type="button" data-view="layout" data-i18n="viewLayout">Layout</button>
-          <button type="button" data-view="table" data-i18n="viewTable">Table</button>
-        </div>
+        <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintLayoutHtml"></p></details>
       </div>
+    </div>
 
+    <div class="keys-body">
       <div id="layout-view" class="layout-grid">
-        <div class="device-wrap"><div class="device" id="device"></div></div>
-        <div class="editor" id="editor">
-          <h3 id="editor-title"></h3>
-          <div class="editor-row" id="editor-mods-row">
-            <span class="row-label" data-i18n="labelModifiers">Modifiers</span>
-            <span id="editor-mods"></span>
+        <div class="panel device-card"><div class="device" id="device"></div></div>
+        <div class="panel editor" id="editor">
+          <div class="ed-head">
+            <h3 id="editor-title"></h3>
+            <span class="ed-nav-hint" data-i18n-html="hintArrowNavHtml"></span>
           </div>
-          <div class="editor-row">
-            <span class="row-label" data-i18n="labelKey">Key</span>
-            <div id="editor-key-slot"></div>
+          <!-- Fixed height: while "Press a key to set" waits, its messages
+               show at the bottom of this box instead of under the button. -->
+          <div class="binding-box">
+            <div class="binding-display" id="binding-display"></div>
+            <div id="capture-status"></div>
           </div>
-          <div class="editor-row">
-            <!-- Empty label: the button lines up with the key category list above. -->
-            <span class="row-label" aria-hidden="true"></span>
-            <button type="button" class="secondary" id="capture-btn" data-i18n="btnCapture">Press a key to set</button>
-            <button type="button" class="secondary" id="capture-cancel-btn" data-i18n="btnCancel" style="display:none">Cancel</button>
+          <div class="capture-row">
+            <div class="capture-wrap">
+              <button type="button" id="capture-btn" data-i18n="btnCapture">Press a key to set</button>
+              <button type="button" class="secondary" id="capture-cancel-btn" data-i18n="btnCancel" style="display:none">Cancel</button>
+            </div>
             <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintCaptureHtml"></p></details>
           </div>
-          <div id="capture-status"></div>
+          <div class="ed-block">
+            <div class="ed-label" data-i18n="labelFindKey">Choose keys</div>
+            <div class="browse-cats" id="browse-cats"></div>
+            <div class="chip-grid" id="browse-grid"></div>
+          </div>
+          <div class="ed-block">
+            <div class="ed-label" data-i18n="labelSearchKey">Search</div>
+            <div class="key-search">
+              <input type="search" id="key-search" autocomplete="off" spellcheck="false" data-i18n-placeholder="searchPlaceholder">
+              <div class="search-results" id="search-results" role="listbox"></div>
+            </div>
+          </div>
+          <div class="ed-foot">
+            <button type="button" class="secondary" id="clear-btn" data-i18n="btnClearKey">No assignment</button>
+            <button type="button" class="secondary" id="revert-btn" data-i18n="btnRevertKey">Undo changes to this key</button>
+          </div>
         </div>
       </div>
 
-      <!-- The pre-v1.1.0 table view, kept as an alternative. Built from `state`. -->
-      <div id="table-view" class="scroll-area" style="display:none">
-        <table id="analog-table">
-          <colgroup><col class="c-key"><col class="c-mods"><col></colgroup>
-          <thead>
-            <tr>
-              <th data-i18n="thKey">Key</th>
-              <th data-i18n="labelModifiers">Modifiers</th>
-              <th data-i18n="thAssignment">Assigned Key</th>
-            </tr>
-          </thead>
-          <tbody id="analog-body"></tbody>
-        </table>
-        <p class="hint" data-i18n-html="hintTableHtml"></p>
-        <h3 data-i18n="panelDpad">D-pad</h3>
-        <div class="grid4" id="table-dpad"></div>
-        <h3 data-i18n="panelWheel">Wheel / Middle Click</h3>
-        <div class="grid4" id="table-wheel"></div>
-        <h3 data-i18n="panelHyper">Hyper Response</h3>
-        <div class="grid4" id="table-hyper"></div>
-      </div>
     </div>
   </section>
 
-  <!-- ===== Sensitivity tab ===== -->
+  <!-- ===== Sensitivity ===== -->
   <section class="section" data-section="sensitivity">
-    <div class="panel grow">
-      <div class="panel-head sens-head">
-      <div class="hs-row sens-row">
+    <div class="section-head">
+      <h2 data-i18n="tabSensitivity">Sensitivity</h2>
+    </div>
+    <div class="panel">
+      <div class="sens-top">
         <div class="field inline">
           <label data-i18n="labelTOn">Actuation point</label>
           <input type="number" id="t-on" min="1" max="255">
@@ -682,26 +749,19 @@
         </div>
         <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintSensitivityHtml"></p></details>
       </div>
-        <!-- Same place as the Keys tab's switch, so it doesn't jump when
-             switching tabs. -->
-        <div class="view-switch" id="sens-view-switch">
-          <button type="button" data-sens-view="layout" data-i18n="viewLayout">Layout</button>
-          <button type="button" data-sens-view="table" data-i18n="viewTable">Table</button>
-        </div>
-      </div>
-
-      <div class="calib-row">
+    </div>
+    <div class="panel">
+      <div class="sens-top">
         <button id="calib-toggle-btn" type="button" data-i18n="btnCalibStart">Start Calibration</button>
-        <span id="calib-status" class="hint" style="margin:0;"></span>
+        <span id="calib-status" class="hint"></span>
         <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintCalibrationHtml"></p></details>
       </div>
+    </div>
 
-      <!-- Layout view: the analog keys as on the device, each showing its
-           thresholds and (while measuring) its live depth. Reads and writes the
-           same inputs as the table below, which stay the source of truth. -->
+    <div class="sens-body">
       <div id="sens-layout-view" class="layout-grid">
-        <div class="device-wrap"><div class="device sens-device" id="sens-device"></div></div>
-        <div class="editor" id="sens-editor">
+        <div class="panel device-card"><div class="device sens-device" id="sens-device"></div></div>
+        <div class="panel editor" id="sens-editor">
           <h3 id="sens-editor-title"></h3>
           <div class="editor-row">
             <span class="row-label" data-i18n="thCurrent">Current</span>
@@ -727,33 +787,41 @@
         </div>
       </div>
 
-      <div class="scroll-area" id="sens-table-view" style="display:none">
-        <table id="perkey-table">
-          <colgroup>
-            <col style="width:6rem"><col style="width:12rem"><col style="width:8rem">
-            <col style="width:9rem"><col style="width:12rem"><col style="width:12rem">
-          </colgroup>
-          <thead>
-            <tr>
-              <th data-i18n="thKey">Key</th>
-              <th data-i18n="thCurrent">Current</th>
-              <th data-i18n="thObservedMax">Observed Max</th>
-              <th data-i18n="thOverride">Override</th>
-              <th data-i18n="thTOn">Actuation point</th>
-              <th data-i18n="thTOff">Release point</th>
-            </tr>
-          </thead>
-          <tbody id="perkey-body"></tbody>
-        </table>
+      <!-- Never shown on this page: it holds each key's own thresholds, which
+           the editor beside the picture reads and writes and Save sends. -->
+      <div class="panel" id="sens-table-view" style="display:none">
+        <div class="scroll-area">
+          <table id="perkey-table">
+            <colgroup>
+              <col style="width:5.5rem"><col style="width:11rem"><col style="width:7rem">
+              <col style="width:6rem"><col style="width:12rem"><col style="width:12rem">
+            </colgroup>
+            <thead>
+              <tr>
+                <th data-i18n="thKey">Key</th>
+                <th data-i18n="thCurrent">Current</th>
+                <th data-i18n="thObservedMax">Observed Max</th>
+                <th data-i18n="thOverride">Override</th>
+                <th data-i18n="thTOn">Actuation point</th>
+                <th data-i18n="thTOff">Release point</th>
+              </tr>
+            </thead>
+            <tbody id="perkey-body"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- ===== Lighting tab ===== -->
+  <!-- ===== Lighting ===== -->
   <section class="section" data-section="lighting">
+    <div class="section-head"><h2 data-i18n="tabLighting">Lighting</h2></div>
     <div class="panel light-panel">
       <div class="light-group">
-        <h2 data-i18n="panelLighting">Lighting (LED)</h2>
+        <div class="group-head">
+          <h2 data-i18n="panelLighting">Lighting (LED)</h2>
+          <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintLightingHtml"></p></details>
+        </div>
         <div class="light-row">
           <div class="field">
             <label data-i18n="labelEffect">Effect</label>
@@ -786,15 +854,17 @@
             <label data-i18n="labelSpeed">Speed (1-4)</label>
             <input type="number" id="lighting-speed" min="1" max="4">
           </div>
-          <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintLightingHtml"></p></details>
         </div>
       </div>
       <div class="light-group">
-        <h2 data-i18n="panelLayerIndicator">Layer Indicator</h2>
+        <div class="group-head">
+          <h2 data-i18n="panelLayerIndicator">Layer Indicator</h2>
+          <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintLayerIndicatorHtml"></p></details>
+        </div>
         <div class="light-row">
           <div class="field check">
             <label>
-              <input type="checkbox" id="layer-indicator-enabled" style="width:auto;margin-right:0.4rem;">
+              <input type="checkbox" id="layer-indicator-enabled">
               <span data-i18n="labelLayerIndicatorEnable">Enable</span>
             </label>
           </div>
@@ -846,23 +916,27 @@
               <option value="blue" data-i18n="optColorBlue">Blue</option>
             </select>
           </div>
-          <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintLayerIndicatorHtml"></p></details>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ===== Settings tab (v1.1.0): applied at once, not with Save ===== -->
+  <!-- ===== Settings: applied at once, not with Save ===== -->
   <section class="section" data-section="settings">
+    <div class="section-head"><h2 data-i18n="tabSettings">Settings</h2></div>
     <div class="panel settings-panel">
       <div class="light-group">
-        <h2 data-i18n="panelStartup">Startup</h2>
+        <div class="group-head"><h2 data-i18n="labelTheme">Theme</h2></div>
+        <div class="theme-cards" id="theme-cards" role="radiogroup"></div>
+      </div>
+      <div class="light-group">
+        <div class="group-head"><h2 data-i18n="panelStartup">Startup</h2></div>
         <label class="setting-check" id="autostart-label" hidden><input type="checkbox" id="autostart-check"><span data-i18n="autostartLabel">Start with Windows</span></label>
         <p class="setting-note" id="autostart-note" data-i18n="autostartHint"></p>
         <p class="setting-note warn" id="autostart-elsewhere" data-i18n="autostartElsewhereHint" hidden></p>
       </div>
       <div class="light-group" id="winusb-group" hidden>
-        <h2 data-i18n="panelWinusb">WinUSB (D-pad, Hyper Response, wheel)</h2>
+        <div class="group-head"><h2 data-i18n="panelWinusb">WinUSB (D-pad, Hyper Response, wheel)</h2></div>
         <div class="winusb-row">
           <span class="winusb-state" id="winusb-state"></span>
           <button type="button" id="winusb-btn"></button>
@@ -870,9 +944,15 @@
         <p class="setting-note" id="winusb-msg" hidden></p>
         <p class="setting-note" data-i18n-html="winusbAboutHtml"></p>
       </div>
+      <div class="light-group">
+        <div class="group-head"><h2 data-i18n="panelClassicUi">Classic page</h2></div>
+        <p class="setting-note" data-i18n-html="classicUiHtml"></p>
+      </div>
     </div>
   </section>
   </main>
+</div>
+<span id="status"></span>
 
 <script>
 const I18N = {
@@ -1306,6 +1386,60 @@ const I18N = {
   },
 };
 
+// Texts of the new page (on top of the classic page's I18N).
+Object.assign(I18N.en, {
+  labelTheme: "Theme",
+  themeSystem: "Match Windows",
+  themeRazer: "Razer (black × green)",
+  themeDark: "Dark",
+  themeLight: "Light",
+  labelLanguage: "Language",
+  labelFindKey: "Choose keys (pick several for a combination)",
+  labelSearchKey: "Search",
+  searchPlaceholder: "Search (e.g. f13, volume, ctrl c)",
+  searchNoMatch: "No matching key.",
+  browseAll: "Browse all keys",
+  btnCapture: "Press a key to set",
+  btnClearKey: "No assignment",
+  btnRevertKey: "Undo (this key only)",
+  revertDone: "Back to the saved assignment: ",
+  bindingNone: "No assignment",
+  modsNotForThis: "This item takes no modifiers.",
+  hintArrowNavHtml: "<kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> next key",
+  unsavedNote: "Unsaved changes",
+  savedNote: "All saved",
+  hintLayoutHtml: 'Click a key on the picture to edit it; the arrow keys move to the neighbouring key.<br>The layer tabs switch the layer of keys 01–20 (the D-pad, wheel and Hyper are the same on every layer).<br>Layers are switched by keys given a "Layer Switch" item. A layer no key can switch to has a hatched tab.<br>A dot on a key marks a change not saved yet.',
+  hintCaptureHtml: 'Click it, then use your <b>regular keyboard or mouse</b>: that key, click or scroll is assigned.<br>• Keys pressed together become a combination (e.g. W+A+S+D, Ctrl+C). It\'s set once you let go of all of them.<br>• While it waits, Alt+F4 and Win-key shortcuts don\'t reach Windows (it stops after 30 s). For Win+L or Ctrl+Alt+Del, type <code>win l</code> or <code>ctrl alt delete</code> in the search box.<br>• "Layer Switch" items are chosen with the search box or the list.',
+  panelClassicUi: "Classic page",
+  classicUiHtml: 'To use the previous design of this page, write <code>ui = "classic"</code> under <code>[configui]</code> in config.toml, then reload this page. Delete the line (or write <code>ui = "new"</code>) to come back here. The settings are the same in both.',
+});
+Object.assign(I18N.ja, {
+  labelTheme: "テーマ",
+  themeSystem: "Windows に合わせる",
+  themeRazer: "Razer（黒×緑）",
+  themeDark: "ダーク",
+  themeLight: "ライト",
+  labelLanguage: "言語 / Language",
+  labelFindKey: "キーを選ぶ（複数選ぶと組み合わせ）",
+  labelSearchKey: "検索",
+  searchPlaceholder: "検索（例: f13、音量、ctrl c）",
+  searchNoMatch: "見つかりません。",
+  browseAll: "一覧から選ぶ",
+  btnCapture: "キーを押して設定",
+  btnClearKey: "割り当てなし",
+  btnRevertKey: "元に戻す（このキーだけ）",
+  revertDone: "保存してある割り当てに戻しました: ",
+  bindingNone: "割り当てなし",
+  modsNotForThis: "これには修飾キーを付けられません。",
+  hintArrowNavHtml: "<kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> で隣のキーへ",
+  unsavedNote: "保存していない変更があります",
+  savedNote: "保存済み",
+  hintLayoutHtml: '図のキーをクリックすると、そのキーを編集できます。矢印キーで隣のキーに移れます。<br>レイヤーのタブで、キー01〜20 のレイヤーを切り替えます(十字キー・ホイール・Hyper はどのレイヤーでも同じです)。<br>レイヤーは「レイヤー切り替え」を割り当てたキーで切り替えます。どのキーからも切り替えられないレイヤーのタブは斜線で表示されます。<br>キーの右上の点は、まだ保存していない変更のしるしです。',
+  hintCaptureHtml: '押したあと、<b>普通のキーボードかマウス</b>で操作すると、そのキー・クリック・ホイールが割り当てられます。<br>・同時に押すと組み合わせになります(例: W+A+S+D、Ctrl+C)。すべて離すと決まります。<br>・待っている間は、Alt+F4 や Win キーの操作も Windows に届きません(30秒で終わります)。Win+L や Ctrl+Alt+Del は、検索欄に <code>win l</code>・<code>ctrl alt delete</code> のように入れて選んでください。<br>・「レイヤー切り替え」は検索か一覧から選びます。',
+  panelClassicUi: "以前の画面",
+  classicUiHtml: '以前のデザインのこの画面を使うには、config.toml の <code>[configui]</code> に <code>ui = "classic"</code> と書いて、このページを読み込み直してください。その行を消す(または <code>ui = "new"</code> にする)と、この画面に戻ります。設定の中身はどちらでも同じです。',
+});
+
 let currentLang = 'en';
 let KEY_CATEGORIES = { basic: [], media: [], mouse: [] };
 
@@ -1320,6 +1454,10 @@ function applyLanguage(lang) {
   document.querySelectorAll('[data-i18n-html]').forEach(el => {
     el.innerHTML = I18N[lang][el.dataset.i18nHtml];
   });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    el.placeholder = I18N[lang][el.dataset.i18nPlaceholder];
+  });
+  updateDirty();
   document.getElementById('language-select').value = lang;
   if (DEVICE.model) document.getElementById('device-tag').title = I18N[lang].deviceTagTitle;
   renderAutostart();
@@ -1583,6 +1721,7 @@ async function init() {
     fetch('/api/device').then(r => r.json()).catch(() => null), // an older driver: no device info
   ]);
   KEY_CATEGORIES = options;
+  SEARCH_INDEX = null;
   applyDevice(deviceInfo);
   applyLanguage(config.language || 'en');
   loadAutostart();
@@ -1592,8 +1731,7 @@ async function init() {
   }
   applyConfigToPage(config);
   selectSlot('a0');
-  setView(localStorage.getItem('tartarusConfigView') === 'table' ? 'table' : 'layout');
-  setSensView(localStorage.getItem('tartarusSensView') === 'table' ? 'table' : 'layout');
+  setSensView('layout');
   markSaved();
   refreshPresets().catch(() => {}); // an older driver: no presets
 }
@@ -1963,6 +2101,10 @@ function refreshDevice() {
       val.textContent = shortName(slotValue(slot));
     }
     btn.title = val.textContent;
+    const value = slotValue(slot);
+    btn.classList.toggle('empty', isNone(value));
+    const saved = savedSlotValue(slot);
+    btn.classList.toggle('modified', saved !== undefined && saved !== value);
     // Allow a line break after each "+" of a combination.
     val.textContent = val.textContent.replace(/\+/g, '+\u200b');
     btn.replaceChildren(...(num.textContent ? [num] : []), val);
@@ -1972,10 +2114,16 @@ function refreshDevice() {
     b.classList.toggle('active', Number(b.dataset.tabLayer) === currentLayer);
   });
   updateLayerColumnAvailability();
+  queueDirty();
 }
 
 function selectSlot(slot) {
   stopCapture();
+  if (slot !== selectedSlot) {
+    browseCat = null;
+    document.getElementById('key-search').value = '';
+    searchActive = 0;
+  }
   selectedSlot = slot;
   document.getElementById('capture-status').textContent = '';
   refreshDevice();
@@ -2003,17 +2151,341 @@ function editorTitle(slot) {
     : t('editorWheelTitle').replace('{what}', t(def.label));
 }
 
-// Rebuilds the editor (modifier checkboxes + key picker) for selectedSlot.
-// Since v1.1.0 every slot — analog keys, D-pad, wheel and Hyper — takes a
-// combination ("LCTRL+UP", "W+A+S+D"); a layer switch never does (see
-// takesNoModifiers).
+// ---- The editor of the selected key (new page) ----
+// Shows the assignment as key caps, with modifier toggles, a search box over
+// every key name (both languages), a browsable list, "No assignment" and
+// "Undo (this key only)". Reads and writes `state` like the rest of the page.
+const LAYER_FIELDS = ['keys_default', 'keys_layer1', 'keys_layer2'];
+let savedConfig = null; // savedSnapshot, parsed
+function savedSlotValue(slot, layer = currentLayer) {
+  if (!savedConfig || !slot) return undefined;
+  if (slot.startsWith('a')) return (savedConfig[LAYER_FIELDS[layer]] || [])[Number(slot.slice(1))];
+  return savedConfig[slot === 'hyper' ? 'hypershift_key' : slot.replace('-', '_')];
+}
+function noneName() { return (KEY_CATEGORIES.none || [])[0] || 'NONE'; }
+function isNone(name) { return name == null || (KEY_CATEGORIES.none || ['NONE']).includes(name); }
+
 function renderEditor() {
   if (!selectedSlot) return;
-  const slot = selectedSlot;
-  document.getElementById('editor-title').textContent = editorTitle(slot);
-  const { modsEls, keyBox } = makeBindingControls('mod', 'editor-key', () => slotValue(slot), v => setSlotValue(slot, v));
-  document.getElementById('editor-mods').replaceChildren(...modsEls);
-  document.getElementById('editor-key-slot').replaceChildren(keyBox);
+  document.getElementById('editor-title').textContent = editorTitle(selectedSlot);
+  renderBindingDisplay();
+  renderBrowse();
+  runSearch();
+  updateEditorButtons();
+}
+
+function renderBindingDisplay() {
+  const value = slotValue(selectedSlot);
+  const { mods, key, extra } = parseBinding(value);
+  const nodes = [];
+  const plus = () => h('span', { class: 'cap-plus', text: '+' });
+  if (isNone(key)) {
+    nodes.push(h('span', { class: 'binding-none', text: t('bindingNone') }));
+  } else {
+    const modNames = MOD_SHORT[currentLang] || MOD_SHORT.en;
+    for (const m of mods) nodes.push(h('span', { class: 'cap mod', text: modNames[m] || m }), plus());
+    nodes.push(h('span', { class: 'cap', text: keyLabel(key, false) }));
+    extra.forEach((k, idx) => {
+      const x = h('button', { type: 'button', class: 'cap-x', title: t('removeKey'), text: '×', onclick: () => removeExtraKey(idx) });
+      nodes.push(plus(), h('span', { class: 'cap', text: keyLabel(k, false) }, x));
+    });
+  }
+  const caps = h('div', { class: 'caps-row' + (mods.length + extra.length > 3 ? ' many' : '') }, nodes);
+  // The name config.toml uses, when it isn't what the caps already say
+  // (the line is always there, so the box keeps its height).
+  const raw = String(value).toUpperCase() !== shortName(value, false).replace(/ /g, '').toUpperCase() ? value : '';
+  document.getElementById('binding-display').replaceChildren(caps, h('div', { class: 'binding-raw', text: raw }));
+}
+
+function removeExtraKey(idx) {
+  const cur = parseBinding(slotValue(selectedSlot));
+  cur.extra.splice(idx, 1);
+  setSlotValue(selectedSlot, formatBinding(cur.mods, cur.key, cur.extra));
+  renderEditor();
+}
+
+// Sets the selected key's assignment to `name`, with the modifiers typed in
+// the search ("ctrl c") if any. What it had before is replaced as a whole.
+// A layer switch or "No assignment" takes no modifiers.
+function chooseKey(name, mods = null) {
+  if (!selectedSlot) return;
+  stopCapture();
+  const value = !takesNoModifiers(name) && mods && mods.length ? formatBinding(mods, name) : name;
+  setSlotValue(selectedSlot, value);
+  document.getElementById('capture-status').textContent = '';
+  renderEditor();
+}
+
+// A key of the list goes into the selected key's assignment, or comes out of
+// it if it is already there, so picking several makes a combination
+// (Ctrl, then C -> Ctrl+C). A layer switch or "No assignment" replaces the
+// whole assignment, and is replaced by the next key picked.
+function toggleKey(name) {
+  if (!selectedSlot) return;
+  if (takesNoModifiers(name)) { chooseKey(name); return; }
+  const cur = parseBinding(slotValue(selectedSlot));
+  let parts = takesNoModifiers(cur.key) || isNone(cur.key) ? [] : [...cur.mods, cur.key, ...cur.extra].filter(Boolean);
+  parts = parts.includes(name) ? parts.filter(p => p !== name) : [...parts, name];
+  const mods = parts.filter(isModifierName);
+  const keys = parts.filter(p => !isModifierName(p));
+  if (keys.length > MAX_BINDING_KEYS) return;
+  let value;
+  if (!parts.length) value = noneName();
+  else if (keys.length) value = formatBinding(mods, keys[0], keys.slice(1));
+  else value = formatBinding(mods.slice(0, -1), mods[mods.length - 1]);
+  chooseKey(value);
+}
+// Every name in an assignment ("LCTRL+C" -> LCTRL, C).
+function bindingParts(value) {
+  const { mods, key, extra } = parseBinding(value);
+  return [...mods, key, ...extra].filter(Boolean);
+}
+
+function updateEditorButtons() {
+  if (!selectedSlot) return;
+  const value = slotValue(selectedSlot);
+  const saved = savedSlotValue(selectedSlot);
+  document.getElementById('revert-btn').disabled = saved === undefined || saved === value;
+  document.getElementById('clear-btn').disabled = isNone(value);
+}
+
+// ---- Key search ----
+const SEARCH_ALIASES = {
+  ESCAPE: 'esc escape', ENTER: 'return', BACKSPACE: 'bs back', DELETE: 'del', INSERT: 'ins',
+  PAGEUP: 'pgup page up', PAGEDOWN: 'pgdn page down', SPACE: 'space スペース',
+  VOLUME_UP: 'vol volume', VOLUME_DOWN: 'vol volume', VOLUME_MUTE: 'mute vol volume',
+  MEDIA_PLAY_PAUSE: 'play pause media 再生', MEDIA_NEXT: 'next track media', MEDIA_PREV: 'prev previous track media',
+  MEDIA_STOP: 'stop media', LCTRL: 'ctrl control', RCTRL: 'ctrl control', LSHIFT: 'shift', RSHIFT: 'shift',
+  LALT: 'alt', RALT: 'alt', LWIN: 'win windows', RWIN: 'win windows', PLUS: 'plus',
+  LEFT: 'arrow 矢印', RIGHT: 'arrow 矢印', UP: 'arrow 矢印', DOWN: 'arrow 矢印',
+  NONE: 'none なし 無効 disable', MOUSE_LEFT: 'click', MOUSE_RIGHT: 'click', MOUSE_MIDDLE: 'click',
+};
+// Modifier words in a search ("ctrl c", "ctrl+shift+esc").
+const MOD_WORDS = {
+  ctrl: 'LCTRL', control: 'LCTRL', ctl: 'LCTRL', lctrl: 'LCTRL', rctrl: 'RCTRL',
+  shift: 'LSHIFT', lshift: 'LSHIFT', rshift: 'RSHIFT', alt: 'LALT', lalt: 'LALT', ralt: 'RALT',
+  win: 'LWIN', windows: 'LWIN', lwin: 'LWIN', rwin: 'RWIN',
+};
+let SEARCH_INDEX = null;
+function searchIndex() {
+  if (SEARCH_INDEX) return SEARCH_INDEX;
+  const entries = [];
+  const seen = new Set();
+  const add = (name, catKey) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    const labels = [KEY_LABELS.en[name], KEY_LABELS.ja[name], KEY_SHORT_LABELS.en[name], KEY_SHORT_LABELS.ja[name]];
+    entries.push({
+      name,
+      catKey,
+      order: entries.length,
+      nameL: name.toLowerCase(),
+      words: [name, ...labels.filter(Boolean), SEARCH_ALIASES[name] || ''].join(' ').toLowerCase(),
+      cats: [I18N.en[catKey], I18N.ja[catKey]].filter(Boolean).join(' ').toLowerCase(),
+    });
+  };
+  for (const n of KEY_CATEGORIES.none || []) add(n, 'catNone');
+  for (const g of keyboardGroups()) for (const n of g.keys) add(n, KEYBOARD_GROUP_LABELS[g.id] || 'catBasic');
+  for (const n of KEY_CATEGORIES.basic || []) add(n, 'catBasic');
+  for (const n of KEY_CATEGORIES.media || []) add(n, 'catMedia');
+  for (const n of KEY_CATEGORIES.mouse || []) add(n, 'catMouse');
+  for (const n of KEY_CATEGORIES.layer || []) add(n, 'catLayer');
+  SEARCH_INDEX = entries;
+  return entries;
+}
+// "ctrl c" -> { mods: ['LCTRL'], text: 'c' }. A modifier word only counts as
+// a modifier when something follows it ("ctrl" alone finds the Ctrl keys).
+function parseQuery(q) {
+  const raw = q.trim();
+  if (!raw) return null;
+  const tokens = raw.split(/\s+|(?<=\S)\+(?=\S)/).filter(Boolean);
+  const mods = [];
+  const rest = [];
+  tokens.forEach((tk, i) => {
+    const m = MOD_WORDS[tk.toLowerCase()];
+    if (m && i < tokens.length - 1) { if (!mods.includes(m)) mods.push(m); } else rest.push(tk);
+  });
+  return { mods, text: rest.join(' ').toLowerCase() };
+}
+function searchKeys(text) {
+  const scored = [];
+  for (const e of searchIndex()) {
+    let s = 0;
+    // One character ("c", "5") only finds keys named or labelled just that.
+    if (text.length === 1) {
+      if (e.nameL === text) s = 100;
+      else if (e.words.split(' ').includes(text)) s = 80;
+      if (s) scored.push({ e, s });
+      continue;
+    }
+    if (e.nameL === text) s = 100;
+    else if (e.words.split(' ').includes(text)) s = 80;
+    else if (e.words.startsWith(text)) s = 60;
+    else if (e.words.includes(' ' + text)) s = 50;
+    else if (e.words.includes(text)) s = 35;
+    else if (e.cats.includes(text)) s = 20;
+    if (s) scored.push({ e, s });
+  }
+  scored.sort((a, b) => b.s - a.s || a.e.order - b.e.order);
+  return scored.slice(0, 40).map(x => x.e);
+}
+let searchActive = 0;
+let searchHits = [];
+function runSearch() {
+  const input = document.getElementById('key-search');
+  const box = document.getElementById('search-results');
+  const q = parseQuery(input.value);
+  searchHits = [];
+  if (!q) { box.replaceChildren(); return; }
+  const list = q.text ? searchKeys(q.text) : [];
+  if (!list.length) {
+    box.replaceChildren(h('div', { class: 'search-empty', text: t('searchNoMatch') }));
+    return;
+  }
+  searchActive = Math.max(0, Math.min(searchActive, list.length - 1));
+  searchHits = list.map(e => {
+    const mods = takesNoModifiers(e.name) ? [] : q.mods;
+    return { name: e.name, mods: q.mods.length ? mods : null, value: mods.length ? formatBinding(mods, e.name) : e.name, catKey: e.catKey };
+  });
+  box.replaceChildren(...searchHits.map((hit, i) => h('button', {
+    type: 'button',
+    role: 'option',
+    class: i === searchActive ? 'active' : null,
+    onmousemove: () => { if (searchActive !== i) { searchActive = i; markSearchActive(); } },
+    onclick: () => pickSearchHit(i),
+  }, h('span', { text: shortName(hit.value, false) }), h('small', { text: (t(hit.catKey) || '') + ' · ' + hit.value }))));
+}
+function markSearchActive() {
+  const buttons = document.querySelectorAll('#search-results button');
+  buttons.forEach((b, i) => b.classList.toggle('active', i === searchActive));
+  if (buttons[searchActive]) buttons[searchActive].scrollIntoView({ block: 'nearest' });
+}
+function pickSearchHit(i) {
+  const hit = searchHits[i];
+  if (!hit) return;
+  const input = document.getElementById('key-search');
+  input.value = '';
+  searchActive = 0;
+  chooseKey(hit.name, hit.mods);
+  input.focus();
+}
+
+// ---- Browse every key by category ----
+let browseCat = null;
+function browseCategories() {
+  const cats = keyboardGroups().map(g => ({ id: 'kb:' + g.id, label: KEYBOARD_GROUP_LABELS[g.id] || 'catBasic', keys: g.keys }));
+  cats.push(
+    { id: 'media', label: 'catMedia', keys: KEY_CATEGORIES.media || [] },
+    { id: 'mouse', label: 'catMouse', keys: KEY_CATEGORIES.mouse || [] },
+    { id: 'layer', label: 'catLayer', keys: KEY_CATEGORIES.layer || [] },
+  );
+  return cats.filter(c => c.keys.length);
+}
+function renderBrowse() {
+  if (!selectedSlot) return;
+  const cats = browseCategories();
+  if (!cats.length) return;
+  const cur = parseBinding(slotValue(selectedSlot)).key;
+  const picked = bindingParts(slotValue(selectedSlot));
+  if (!browseCat || !cats.some(c => c.id === browseCat)) {
+    browseCat = (cats.find(c => c.keys.includes(cur)) || cats[0]).id;
+  }
+  document.getElementById('browse-cats').replaceChildren(...cats.map(c => h('button', {
+    type: 'button', class: c.id === browseCat ? 'active' : null, text: t(c.label),
+    onclick: () => { browseCat = c.id; renderBrowse(); },
+  })));
+  const cat = cats.find(c => c.id === browseCat);
+  const grid = document.getElementById('browse-grid');
+  grid.classList.toggle('wide', ['media', 'mouse', 'layer'].includes(cat.id));
+  grid.replaceChildren(...cat.keys.map(n => h('button', {
+    type: 'button', class: picked.includes(n) ? 'current' : null, 'aria-pressed': picked.includes(n) ? 'true' : 'false',
+    title: n, text: keyLabel(n, false),
+    onclick: () => toggleKey(n),
+  })));
+}
+
+// ---- Arrow keys: move to the neighbouring key of the picture ----
+function neighbourKey(slot, dx, dy) {
+  const keys = [...document.querySelectorAll('#device .dkey')];
+  const from = keys.find(k => k.dataset.slot === slot);
+  if (!from) return null;
+  const centre = el => ({ x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + el.offsetHeight / 2 });
+  const p = centre(from);
+  let best = null;
+  let bestScore = Infinity;
+  for (const k of keys) {
+    if (k === from) continue;
+    const q = centre(k);
+    const along = (q.x - p.x) * dx + (q.y - p.y) * dy;
+    if (along <= 8) continue;
+    const across = Math.abs((q.x - p.x) * dy) + Math.abs((q.y - p.y) * dx);
+    const score = along + across * 2.5;
+    if (score < bestScore) { bestScore = score; best = k; }
+  }
+  return best;
+}
+const ARROW_DIRS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+document.addEventListener('keydown', (e) => {
+  const dir = ARROW_DIRS[e.key];
+  if (!dir || capture || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (document.querySelector('.section.active')?.dataset.section !== 'keys' || currentView !== 'layout') return;
+  const a = document.activeElement;
+  if (a && a.matches('input, select, textarea, [contenteditable], details.help *')) return;
+  if (document.querySelector('.modal-back')) return;
+  const next = neighbourKey(selectedSlot, ...dir);
+  if (!next) return;
+  e.preventDefault();
+  selectSlot(next.dataset.slot);
+  next.focus({ preventScroll: true });
+});
+
+// ---- Unsaved changes: shown on the Save button ----
+function updateDirty() {
+  const dirty = hasUnsavedChanges();
+  document.getElementById('save-btn').classList.toggle('dirty', dirty);
+  document.getElementById('dirty-note').textContent = dirty ? t('unsavedNote') : (savedSnapshot ? t('savedNote') : '');
+}
+let dirtyQueued = false;
+function queueDirty() {
+  if (dirtyQueued) return;
+  dirtyQueued = true;
+  requestAnimationFrame(() => { dirtyQueued = false; updateDirty(); });
+}
+for (const type of ['input', 'change', 'click']) document.addEventListener(type, queueDirty);
+setInterval(updateDirty, 1500);
+
+// ---- Theme ----
+const THEMES = ['system', 'razer', 'dark', 'light'];
+function setTheme(name) {
+  if (!THEMES.includes(name)) name = 'system';
+  document.documentElement.dataset.theme = name;
+  localStorage.setItem('tartarusConfigTheme', name);
+  document.querySelectorAll('#theme-cards .theme-card').forEach(c => c.setAttribute('aria-checked', String(c.dataset.themeCard === name)));
+}
+// The theme choices on the Settings page, each drawn in its own colors.
+const THEME_SWATCHES = {
+  light: { bg: '#f2f3f5', panel: '#ffffff', line: '#dcdfe4', acc: '#2563eb' },
+  dark: { bg: '#141518', panel: '#1e2024', line: '#33363d', acc: '#5b9bff' },
+  razer: { bg: '#0a0a0a', panel: '#151515', line: '#2a2a2a', acc: '#44d62c' },
+};
+function themePreview(sw) {
+  const style = `--tc-bg:${sw.bg};--tc-panel:${sw.panel};--tc-line:${sw.line};--tc-acc:${sw.acc}`;
+  const box = () => h('span', { class: 'tc-box' }, h('span', { class: 'tc-acc' }));
+  return h('span', { class: 'tc-prev', style },
+    h('span', { class: 'tc-top' }, h('span', { class: 'tc-acc' }), h('span', { class: 'tc-line' })),
+    h('span', { class: 'tc-row' }, box(), box(), box()));
+}
+function buildThemeCards() {
+  const names = { system: 'themeSystem', razer: 'themeRazer', dark: 'themeDark', light: 'themeLight' };
+  const current = document.documentElement.dataset.theme;
+  document.getElementById('theme-cards').replaceChildren(...THEMES.map(name => h('button', {
+    type: 'button', class: 'theme-card', role: 'radio', 'data-theme-card': name, 'aria-checked': String(name === current),
+    onclick: () => setTheme(name),
+  },
+  name === 'system'
+    ? h('span', { class: 'tc-split' }, themePreview(THEME_SWATCHES.light), themePreview(THEME_SWATCHES.dark))
+    : themePreview(THEME_SWATCHES[name]),
+  h('span', { class: 'tc-name', 'data-i18n': names[name], text: t(names[name]) }))));
 }
 
 // Modifier checkboxes, the key picker and the chips of any extra keys
@@ -2178,7 +2650,7 @@ function finishCapture(names) {
   renderEditor();
   const status = document.getElementById('capture-status');
   status.className = tooMany ? 'err' : '';
-  status.textContent = (tooMany ? t('captureTooMany') : t('captureDone')) + shortName(value, false);
+  status.textContent = tooMany ? t('captureTooMany') + shortName(value, false) : '';
 }
 
 // One look at the keys the driver's hook recorded.
@@ -2661,6 +3133,12 @@ function snapshotOf(payload) {
 }
 function markSaved(payload) {
   savedSnapshot = snapshotOf(payload || collectPayload());
+  savedConfig = JSON.parse(savedSnapshot);
+  if (state.analog.length) {
+    refreshDevice();
+    updateEditorButtons();
+  }
+  updateDirty();
 }
 function hasUnsavedChanges() {
   return savedSnapshot !== null && snapshotOf(collectPayload()) !== savedSnapshot;
@@ -3354,6 +3832,8 @@ function setMainTab(name) {
   document.querySelectorAll('.section').forEach(sec => sec.classList.toggle('active', sec.dataset.section === name));
   document.querySelectorAll('#main-tabs button[data-main-tab]').forEach(b => b.classList.toggle('active', b.dataset.mainTab === name));
   localStorage.setItem('tartarusConfigTab', name);
+  // Leaving the page with the measurement ends it, so the keypad types again.
+  if (name !== 'sensitivity' && calibrationTimer) toggleCalibration();
   if (name === 'keys') fitDeviceLabels();
   if (name === 'settings' && !(winusbState && winusbState.busy)) loadWinusb();
 }
@@ -3397,8 +3877,6 @@ function updateGutter() {
   const main = document.querySelector('main');
   document.documentElement.style.setProperty('--gutter', (main.offsetWidth - main.clientWidth) + 'px');
 }
-window.addEventListener('resize', updateGutter);
-updateGutter();
 document.getElementById('language-select').addEventListener('change', (e) => setLanguage(e.target.value));
 // Closing the tab or the browser (or reloading) with unsaved changes: ask
 // first. Browsers show their own fixed wording for this dialog.
@@ -3406,6 +3884,15 @@ window.addEventListener('beforeunload', (e) => {
   if (hasUnsavedChanges()) {
     e.preventDefault();
     e.returnValue = '';
+  }
+});
+// A measurement also ends when the browser tab is hidden (another tab, the
+// window minimised), so the keypad isn't left silent while nobody is looking.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && calibrationTimer) {
+    // The beacon still arrives if the page is being closed right now.
+    navigator.sendBeacon('/api/calibration/stop');
+    toggleCalibration();
   }
 });
 // Only once the page is really going away (not when the leave dialog above
@@ -3459,6 +3946,119 @@ function addSlider(input) {
 }
 for (const id of ['t-on', 't-off', 'sens-ed-ton', 'sens-ed-toff', 'lighting-brightness']) {
   addSlider(document.getElementById(id));
+}
+// ---- New page: theme, search box, browse list, editor buttons ----
+buildThemeCards();
+setTheme(localStorage.getItem('tartarusConfigTheme') || 'system');
+{
+  const input = document.getElementById('key-search');
+  input.addEventListener('input', () => { searchActive = 0; runSearch(); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!searchHits.length) return;
+      e.preventDefault();
+      searchActive = (searchActive + (e.key === 'ArrowDown' ? 1 : -1) + searchHits.length) % searchHits.length;
+      markSearchActive();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      pickSearchHit(searchActive);
+    } else if (e.key === 'Escape' && input.value) {
+      e.preventDefault();
+      input.value = '';
+      runSearch();
+    }
+  });
+}
+document.getElementById('clear-btn').addEventListener('click', () => chooseKey(noneName()));
+document.getElementById('revert-btn').addEventListener('click', () => {
+  const saved = savedSlotValue(selectedSlot);
+  if (saved === undefined) return;
+  stopCapture();
+  setSlotValue(selectedSlot, saved);
+  renderEditor();
+});
+// Narrow window (the editor under the picture): a click on a key brings the
+// editor into view when it is out of sight.
+document.getElementById('device').addEventListener('click', (e) => {
+  if (!e.target.closest('.dkey')) return;
+  const grid = document.getElementById('layout-view');
+  if (getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length > 1) return;
+  const ed = document.getElementById('editor');
+  if (ed.getBoundingClientRect().top > window.innerHeight - 160) ed.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+// The pictures (Keys, Sensitivity) grow to fill their panel and the window's
+// height, and shrink to fit a narrow window. Their keys are drawn at a fixed
+// size, so the whole picture is zoomed.
+function fitPicture(dev, w, h) {
+  const card = dev.parentElement;
+  if (!card || !card.offsetParent) return;
+  const main = document.querySelector('main');
+  const cs = getComputedStyle(card);
+  const padW = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  const padH = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  const single = getComputedStyle(card.parentElement).gridTemplateColumns.trim().split(/\s+/).length === 1;
+  let scale = (card.clientWidth - padW) / w;
+  if (single) {
+    scale = Math.min(scale, 1);
+  } else {
+    const top = card.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
+    const room = main.clientHeight - top - parseFloat(getComputedStyle(main).paddingBottom) - padH;
+    scale = Math.min(scale, room / h);
+  }
+  scale = Math.round(Math.max(0.55, Math.min(scale, 2.2)) * 100) / 100;
+  if (Number(dev.style.zoom || 1) !== scale) dev.style.zoom = scale;
+}
+function fitPictures() {
+  fitPicture(document.getElementById('device'), 490, 474);
+  fitPicture(document.getElementById('sens-device'), 408, 280);
+}
+{
+  let queued = false;
+  const queueFit = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; fitPictures(); });
+  };
+  const ro = new ResizeObserver(queueFit);
+  for (const el of [document.querySelector('main'), document.querySelector('.keys-body'), document.querySelector('.sens-body')]) ro.observe(el);
+  window.addEventListener('resize', queueFit);
+}
+// "?" bubbles are placed on the window itself (position: fixed), so a panel
+// or the sidebar that scrolls can't cut them off. Kept inside the window,
+// and shown above the "?" when there's no room below it.
+function placeHelpBubble(d) {
+  const bubble = d.querySelector('.hint');
+  if (!d.open || !bubble) return;
+  const r = d.querySelector('summary').getBoundingClientRect();
+  const vw = document.documentElement.clientWidth;
+  const vh = document.documentElement.clientHeight;
+  Object.assign(bubble.style, { position: 'fixed', right: 'auto', top: '0px', left: '0px', maxHeight: (vh - 24) + 'px', overflowY: 'auto' });
+  const b = bubble.getBoundingClientRect();
+  const left = Math.max(12, Math.min(r.left, vw - b.width - 12));
+  let top = r.bottom + 6;
+  if (top + b.height > vh - 12) top = Math.max(12, r.top - 6 - b.height);
+  bubble.style.left = left + 'px';
+  bubble.style.top = top + 'px';
+}
+document.querySelectorAll('details.help').forEach(d => d.addEventListener('toggle', () => placeHelpBubble(d)));
+// When the page scrolls or the window changes size, an open bubble follows its "?".
+const placeOpenHelpBubbles = () => document.querySelectorAll('details.help[open]').forEach(placeHelpBubble);
+window.addEventListener('resize', placeOpenHelpBubbles);
+document.addEventListener('scroll', (e) => {
+  if (e.target.closest && e.target.closest('details.help')) return; // scrolling inside a bubble
+  placeOpenHelpBubbles();
+}, true);
+// A message left in the key box once "Press a key to set" has stopped (it
+// timed out, a key that can't be assigned, ...) goes away after a while.
+{
+  const status = document.getElementById('capture-status');
+  let timer = null;
+  new MutationObserver(() => {
+    clearTimeout(timer);
+    if (!status.textContent || capture) return;
+    const text = status.textContent;
+    timer = setTimeout(() => { if (!capture && status.textContent === text) status.textContent = ''; }, 5000);
+  }).observe(status, { childList: true, characterData: true, subtree: true });
 }
 init();
 </script>

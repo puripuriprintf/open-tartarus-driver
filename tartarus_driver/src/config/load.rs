@@ -90,6 +90,7 @@ struct RawLayerIndicator {
 #[derive(Deserialize, Default)]
 struct RawConfigui {
     language: Option<String>,
+    ui: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -312,6 +313,13 @@ fn apply_layer_indicator(target: &mut Option<LayerIndicatorConfig>, provided: &O
 // default ("en") with a warning rather than affecting anything functional.
 fn apply_configui(target: &mut ConfiguiSettings, provided: &Option<RawConfigui>) {
     let Some(raw) = provided else { return };
+    match raw.ui.as_deref() {
+        None => {}
+        Some(ui @ ("new" | "classic")) => target.ui = ui.to_string(),
+        Some(ui) => eprintln!(
+            "WARNING: config.toml [configui] ui = \"{ui}\" is not \"new\" or \"classic\"; using \"new\"."
+        ),
+    }
     let Some(lang) = &raw.language else { return };
     if lang == "en" || lang == "ja" {
         target.language = lang.clone();
@@ -647,12 +655,22 @@ mod tests {
     #[test]
     fn apply_configui_rejects_unknown_language_and_applies_a_good_one() {
         let mut settings = ConfiguiSettings::default();
-        let bad = Some(RawConfigui { language: Some("fr".to_string()) });
+        let bad = Some(RawConfigui { language: Some("fr".to_string()), ui: None });
         apply_configui(&mut settings, &bad);
         assert_eq!(settings.language, "en"); // unchanged, falls back to default
 
-        let good = Some(RawConfigui { language: Some("ja".to_string()) });
+        let good = Some(RawConfigui { language: Some("ja".to_string()), ui: None });
         apply_configui(&mut settings, &good);
         assert_eq!(settings.language, "ja");
+    }
+
+    #[test]
+    fn configui_ui_is_new_unless_classic_is_asked_for() {
+        let mut settings = ConfiguiSettings::default();
+        assert_eq!(settings.ui, "new");
+        apply_configui(&mut settings, &Some(RawConfigui { language: None, ui: Some("classic".to_string()) }));
+        assert_eq!(settings.ui, "classic");
+        apply_configui(&mut settings, &Some(RawConfigui { language: None, ui: Some("old".to_string()) }));
+        assert_eq!(settings.ui, "classic"); // unknown: unchanged
     }
 }

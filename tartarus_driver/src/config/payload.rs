@@ -251,11 +251,19 @@ impl ConfigPayload {
     /// validate()s, then overwrites config.toml wholesale on success.
     pub fn validate_and_save(&self) -> Result<(), String> {
         self.validate()?;
-        std::fs::write(crate::config_path(), self.to_toml_string())
+        // [configui] ui is set by hand in config.toml only (the pages never
+        // send it, and presets must not switch it): keep what's there.
+        let ui = super::load::try_reload().map_or_else(|| "new".to_string(), |c| c.configui.ui);
+        std::fs::write(crate::config_path(), self.to_toml_with_ui(&ui))
             .map_err(|e| format!("config.tomlへの書き込みに失敗しました: {e}"))
     }
 
+    #[cfg(test)]
     fn to_toml_string(&self) -> String {
+        self.to_toml_with_ui("new")
+    }
+
+    fn to_toml_with_ui(&self, ui: &str) -> String {
         use std::fmt::Write as _;
         // Key names may be the symbols " and \ (v1.1.0), so they're written
         // as escaped TOML strings.
@@ -316,7 +324,7 @@ impl ConfigPayload {
             toml_list(&self.layer_indicator_layer2_lamps)
         )
         .unwrap();
-        write!(s, "\n[configui]\nlanguage = \"{}\"\n", self.language).unwrap();
+        write!(s, "\n[configui]\nlanguage = \"{}\"\nui = \"{ui}\"\n", self.language).unwrap();
         s
     }
 }

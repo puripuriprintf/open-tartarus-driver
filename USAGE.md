@@ -105,17 +105,22 @@ cd tartarus_driver
 cargo run --release -- configui
 ```
 
-Open the URL shown in the console (`http://127.0.0.1:7878/`) in your browser. The page fits on one screen: the top bar has the language switch and the "Save" button (which saves every tab at once), and the row below it has three tabs — "Keys", "Sensitivity" and "Lighting". In a narrow window the editor moves below the picture and the page scrolls; the language switch and "Save" always stay visible. Longer explanations are behind the small "?" buttons. On the "Keys" tab, the "Key Layout" panel shows the 20 analog keys, the D-pad, the wheel, middle-click and the "Hyper" thumb button as a picture laid out roughly like the device, with Default/Layer1/Layer2 tabs above it (the D-pad, wheel and Hyper are shared by every layer). Click a key on the picture and set it in the editor on the right:
+Open the URL shown in the console (`http://127.0.0.1:7878/`) in your browser. The menu on the left switches between "Keys", "Sensitivity", "Lighting" and "Settings"; below it are the language list and, at the bottom, the "Save" button, which saves every page at once and shows "Unsaved changes" while something isn't saved yet. The preset list is at the top right of every page. In a narrow window the menu becomes a bar at the top, with the language and "Save" still in it. Longer explanations are behind the small "?" buttons.
 
-- **Modifiers** (every key: the analog keys, the D-pad, the wheel's up / click / down and Hyper): tick Ctrl/Shift/Alt/Win to send a combination such as Ctrl+C (always the left-hand modifier key).
-- **Key**: a category dropdown ("Keyboard", "Media Control", "Mouse" or "Layer Switch") next to the key list. "Keyboard" adds a second dropdown that narrows the list: "Letters", "Digits", "Symbols", "Modifiers", "Function keys", "Numpad", "Arrows / editing" and "Other" (Space, Enter, Tab, Esc, Backspace). "Symbols" has every symbol a keyboard types (`` ! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~ ``): the driver types it with your keyboard layout, adding Shift when the layout needs it (`{` is Shift+`[`), so `@` works on a Japanese and on a US keyboard alike. "Press to set" takes a symbol key as the symbol it types (Shift+`[` gives `{`). "Mouse" has the buttons (left/right/middle/back/forward) and the wheel (up/down/left/right — one notch per press). "Layer Switch" makes the key switch layers (see section 6); it takes no modifiers.
-- **Press to set**: click it, then press the key — or several keys at once, e.g. W+A+S+D or Ctrl+W+A — on your **regular keyboard** and let go of all of them, or click / scroll the **mouse**. The keys are sent in the order you pressed them; extra keys show as chips under the key list, each with a × to remove it (a Tartarus key would type its remapped key while the driver runs). While it waits, the driver holds on to the whole keyboard, so Alt+F4, Alt+Tab and Win-key combinations can be set too without acting on Windows (it lets go after 30 seconds at most, or as soon as the page stops asking). Win+L and Ctrl+Alt+Del still go to Windows; pick those from the lists.
+The theme is chosen on the "Settings" page, from small pictures drawn in each theme's colors: "Match Windows" (the default: light or dark as Windows is set), "Razer (black × green)", "Dark" and "Light". The browser remembers the choice.
+
+On the "Keys" page, the 20 analog keys, the D-pad, the wheel, middle-click and the "Hyper" thumb button are drawn roughly as on the device, with Default/Layer1/Layer2 tabs above (the D-pad, wheel and Hyper are shared by every layer). Click a key and change it in the editor beside the picture (below it in a narrow window). The arrow keys move to the neighbouring key. A dot on a key marks a change not saved yet. The editor shows the assignment as key caps (`Ctrl` + `C`) and has:
+
+- **Press a key to set** (the large button): click it, then press the key — or several keys at once, e.g. W+A+S+D or Ctrl+W+A — on your **regular keyboard** and let go of all of them, or click / scroll the **mouse**. The keys are sent in the order you pressed them; a × on a key cap removes that key (a Tartarus key would type its remapped key while the driver runs). While it waits, the driver holds on to the whole keyboard, so Alt+F4, Alt+Tab and Win-key combinations can be set too without acting on Windows (it lets go after 30 seconds at most, or as soon as the page stops asking). Win+L and Ctrl+Alt+Del still go to Windows; type `win l` or `ctrl alt delete` in the search box instead.
+- **Choose keys**: every key is listed by group under the button. Picking a key adds it to the assignment and picking it again takes it out, so picking several makes a combination: Ctrl (under "Modifiers"), then C gives Ctrl+C. To start over with one key, use "No assignment" first. A layer switch or "No assignment" replaces the whole assignment. The groups are: letters, digits, symbols, modifiers, function keys, numpad, arrows / editing, other (Space, Enter, Tab, Esc, Backspace), media, mouse and layer switch. "Symbols" has every symbol a keyboard types (`` ! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~ ``): the driver types it with your keyboard layout, adding Shift when the layout needs it (`{` is Shift+`[`), so `@` works on a Japanese and on a US keyboard alike; "Press a key to set" takes a symbol key as the symbol it types. "Mouse" has the buttons (left/right/middle/back/forward) and the wheel (up/down/left/right — one notch per press). "Layer switch" makes the key switch layers (see section 6).
+- **Search**: type `f13`, `volume`, `音量`, `numpad` or `ctrl c` and pick from the list (Enter takes the highlighted one, ↑ / ↓ move). Modifier words in front (`ctrl c`, `ctrl+shift+esc`) make a combination (always the left-hand modifier key); unlike the list, a search replaces the whole assignment. A layer switch or "No assignment" takes none.
+- **No assignment** makes the key do nothing; **Undo (this key only)** puts back what is saved for that key.
 
 "Hyper" is set the same way (by default it is "Layer1 while held"). Click "Save" when done.
 
-Prefer the old table? The "Layout / Table" switch at the top right of the panel brings back the pre-v1.1.0 table (the 20 keys of the layer chosen with the tabs, each with its modifiers, then the D-pad, the wheel and Hyper). Both views edit the same settings, and the browser remembers which one you used last.
+Switching the language re-translates the page at once and is saved right away (independent of "Save") — it's remembered in `config.toml`'s `[configui]` section. Defaults to English.
 
-The page itself has a language switcher (top right, English/日本語). Switching it re-translates the page immediately and is saved right away (independent of the "Save" button below) — it's remembered the next time you open `configui`, in `config.toml`'s `[configui]` section. Defaults to English.
+To go back to the previous design of the page, write `ui = "classic"` under `[configui]` in `config.toml` and reload the page; delete the line (or write `ui = "new"`) to come back. Both pages edit the same settings, and saving from either keeps the choice.
 
 **Notes**:
 - `configui` is not the driver itself — it's only a config editor. It never reads HID data or sends keystrokes.
@@ -124,7 +129,7 @@ The page itself has a language switcher (top right, English/日本語). Switchin
 
 #### Presets, and importing from Razer Synapse 4
 
-At the right of the tab row ("Keys" / "Sensitivity" / "Lighting" / "Settings") is a "Preset" pulldown with a "⋯" button (in a narrow window they move to their own row above the tabs). A preset is a whole set of settings — keys, sensitivity and lighting — and the pulldown switches between them; picking one applies it at once. "Save" saves the page into the preset in use. The "⋯" menu has:
+At the top right of every page is a "Preset" list with a "⋯" button (in the classic page, at the right of the tab row). A preset is a whole set of settings — keys, sensitivity and lighting — and the pulldown switches between them; picking one applies it at once. "Save" saves the page into the preset in use. The "⋯" menu has:
 
 - **New preset…** — starts from the settings on screen and is applied right away.
 - **Rename…** / **Delete** — the last preset can't be deleted.
@@ -329,17 +334,22 @@ cd tartarus_driver
 cargo run --release -- configui
 ```
 
-コンソールに表示されるURL(`http://127.0.0.1:7878/`)をブラウザで開く。画面は一画面に収まる作りで、上の帯に言語の切り替えと「保存」ボタン(全タブの内容をまとめて保存)、その下の行に「キー割り当て」「感度」「ライティング」の3つのタブがある。ウィンドウを細くすると、設定欄は図の下に移り、ページ全体がスクロールする(言語の切り替えと「保存」は常に見える)。長い説明は小さな「?」を押したときだけ出る。「キー割り当て」タブの「キー配置」に、20個のアナログキー・十字キー・ホイール・中クリック・親指の「Hyper」ボタンが実機におおよそ似せた配置で並び、上のタブで通常/Layer1/Layer2を切り替える(十字キー・ホイール・Hyper はどのレイヤーでも共通)。図のキーをクリックすると、右の設定欄で変えられる:
+コンソールに表示されるURL(`http://127.0.0.1:7878/`)をブラウザで開く。左のメニューで「キー割り当て」「キー感度」「ライティング」「設定」を切り替える。その下に言語の選択欄があり、いちばん下の「保存」ボタンで全ページの内容をまとめて保存する(保存していない変更があるあいだは「保存していない変更があります」と出る)。プリセットの選択欄は、どのページでも右上にある。ウィンドウが狭いときは、メニューが上の帯に移る(言語と「保存」もそこにある)。長い説明は小さな「?」を押したときだけ出る。
 
-- **修飾キー**(すべてのキー。アナログキー・十字キー・ホイールの上/クリック/下・Hyper): Ctrl/Shift/Alt/Win にチェックを入れると、Ctrl+C のような組み合わせを送る(修飾キーは常に左側のキーを使う)。
-- **キー**: 「キーボード」「メディア操作」「マウス」「レイヤー切り替え」のカテゴリ選択の横にキーの一覧がある。「キーボード」を選ぶと、その右の選択欄で「英字」「数字」「記号」「修飾キー」「ファンクションキー」「テンキー」「矢印・編集」「その他」(Space・Enter・Tab・Esc・BackSpace)に絞り込める。「記号」にはキーボードで打てる記号がすべてある(`` ! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~ ``)。ドライバーが今のキーボード配列で打ち、配列で Shift が要る記号(`{` など)は Shift も押すので、日本語配列でも英語配列でも同じように使える。「押して設定」で記号のキーを押すと、その記号として入る(Shift+`[` なら `{`)。「マウス」にはボタン(左・右・中・戻る・進む)とホイール(上・下・左・右。1回押すと1目盛り)がある。「レイヤー切り替え」を選ぶと、そのキーでレイヤーを切り替える(6. を参照)。修飾キーは付けられない。
-- **押して設定**: 押してから、**普通のキーボード**で割り当てたいキーを押して離すか、**マウス**をクリック/ホイール操作する。複数のキーを同時に押すと(例: W+A+S+D、Ctrl+W+A)、すべて離した時点でまとめて割り当て、押した順に送る。2つ目以降のキーはキーの一覧の下に並び、× で外せる。ドライバ動作中に Tartarus のキーを押すと置き換え後のキーが入るので注意。待っている間はドライバーがキーボードの入力をすべて受け取るので、Alt+F4・Alt+Tab・Win キーとの組み合わせも、Windows に反応させずに設定できる(長くても30秒、またはページからの問い合わせが途切れたらすぐに受け付けを終える)。Win+L と Ctrl+Alt+Del は Windows が先に受け取るので、一覧から選ぶ。
+テーマは「設定」のページで、それぞれの色で描いた小さな見本から選ぶ。「Windows に合わせる」(既定。Windows のライト/ダークの設定に従う)、「Razer(黒×緑)」「ダーク」「ライト」の4つ。選んだテーマはブラウザーが覚えている。
+
+「キー割り当て」のページには、20個のアナログキー・十字キー・ホイール・中クリック・親指の「Hyper」ボタンが実機におおよそ似せた配置で並び、上のタブで通常/Layer1/Layer2を切り替える(十字キー・ホイール・Hyper はどのレイヤーでも共通)。図のキーをクリックすると、図の横(狭いウィンドウでは下)の編集欄で変えられる。矢印キーで隣のキーに移れる。キーの右上の点は、まだ保存していない変更のしるし。編集欄には今の割り当てがキーの形(`Ctrl` + `C`)で大きく出て、次の操作ができる:
+
+- **キーを押して設定**(大きなボタン): 押してから、**普通のキーボード**で割り当てたいキーを押して離すか、**マウス**をクリック/ホイール操作する。複数のキーを同時に押すと(例: W+A+S+D、Ctrl+W+A)、すべて離した時点でまとめて割り当て、押した順に送る。キーの形の × で、そのキーを外せる。ドライバ動作中に Tartarus のキーを押すと置き換え後のキーが入るので注意。待っている間はドライバーがキーボードの入力をすべて受け取るので、Alt+F4・Alt+Tab・Win キーとの組み合わせも、Windows に反応させずに設定できる(長くても30秒、またはページからの問い合わせが途切れたらすぐに受け付けを終える)。Win+L と Ctrl+Alt+Del は Windows が先に受け取るので、検索欄に `win l`・`ctrl alt delete` のように入れて設定する。
+- **キーを選ぶ**: ボタンの下に、英字・数字・記号・修飾キー・ファンクションキー・テンキー・矢印・編集・その他(Space・Enter・Tab・Esc・BackSpace)・メディア操作・マウス・レイヤー切り替えの分類ごとにすべてのキーが並ぶ。キーを選ぶと割り当てに加わり、もう一度選ぶと外れるので、複数選ぶと組み合わせになる(「修飾キー」の左Ctrl、続けて C で Ctrl+C)。1つのキーから選び直すときは、先に「割り当てなし」を押す。レイヤー切り替えと「割り当てなし」は、割り当て全体を置き換える。「記号」にはキーボードで打てる記号がすべてある(`` ! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~ ``)。ドライバーが今のキーボード配列で打ち、配列で Shift が要る記号(`{` など)は Shift も押すので、日本語配列でも英語配列でも同じように使える。「キーを押して設定」で記号のキーを押すと、その記号として入る(Shift+`[` なら `{`)。「マウス」にはボタン(左・右・中・戻る・進む)とホイール(上・下・左・右。1回押すと1目盛り)がある。「レイヤー切り替え」を選ぶと、そのキーでレイヤーを切り替える(6. を参照)。
+- **検索**: `f13`・`音量`・`volume`・`テンキー`・`ctrl c` のように入れると候補が出るので、選ぶ(Enter で選択中の候補、↑ / ↓ で移動)。前に修飾キーの名前を付けると(`ctrl c`、`ctrl+shift+esc`)、組み合わせになる(修飾キーは常に左側のキー)。一覧と違い、検索で選ぶと割り当て全体が置き換わる。レイヤー切り替えと「割り当てなし」には付けられない。
+- **割り当てなし** でそのキーを何もしないキーにし、**元に戻す(このキーだけ)** で、そのキーだけ保存してある割り当てに戻す。
 
 「Hyper」も同じように設定する(既定は「押している間 Layer1」)。終わったら「保存」を押す。
 
-前の表のほうが使いやすければ、パネル右上の「レイアウト / テーブル」で v1.1.0 より前の表(上のタブで選んだレイヤーの20キーと、それぞれの修飾キー。その下に十字キー・ホイール・Hyper)に切り替えられる。どちらで変えても同じ設定になり、最後に使った表示はブラウザーが覚えている。
+言語を切り替えると、その場でページ全体が翻訳され、すぐに保存される(「保存」ボタンとは別)。`config.toml`の`[configui]`セクションに記録される。既定は英語。
 
-ページ右上に言語切り替え(English/日本語)がある。切り替えるとその場でページ全体が翻訳され、即座に保存される(下の「保存」ボタンとは独立)。次回`configui`を開いたときも覚えている(`config.toml`の`[configui]`セクションに記録)。既定は英語。
+以前のデザインの画面に戻すには、`config.toml` の `[configui]` に `ui = "classic"` と書いて、ページを読み込み直す。その行を消す(または `ui = "new"` にする)と、新しい画面に戻る。どちらの画面でも設定の中身は同じで、どちらから保存してもこの選択はそのまま残る。
 
 **注意点**:
 - `configui`はドライバ本体ではない。設定画面を出すだけで、HID読み取りやキー送信は一切行わない。
@@ -348,7 +358,7 @@ cargo run --release -- configui
 
 #### プリセットと、Razer Synapse 4 からの読み込み
 
-タブ(「キー割り当て」「キー感度」「ライティング」「設定」)の並びの右端に、「プリセット」の選択欄と「⋯」ボタンがある(ウィンドウが狭いときはタブの上の行に移る)。プリセットは、キー割り当て・キー感度・ライティングをまとめた一式の設定で、選択欄で切り替えるとすぐに反映される。「保存」は、今使っているプリセットに画面の内容を保存する。「⋯」のメニューでは次のことができる。
+どのページでも右上に、「プリセット」の選択欄と「⋯」ボタンがある(以前の画面ではタブの並びの右端)。プリセットは、キー割り当て・キー感度・ライティングをまとめた一式の設定で、選択欄で切り替えるとすぐに反映される。「保存」は、今使っているプリセットに画面の内容を保存する。「⋯」のメニューでは次のことができる。
 
 - **新しいプリセット…** — 今の画面の設定をもとに作り、すぐに使い始める。
 - **名前を変える…** / **削除** — 最後の1つは削除できない。
