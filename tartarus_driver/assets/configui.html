@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tartarus Pro Key Remap Settings</title>
+<title>Tartarus series Key Remap Settings</title>
 <style>
   :root {
     color-scheme: light dark;
@@ -502,6 +502,7 @@
   .setting-note { color: var(--muted); font-size: 0.85rem; margin: 0.55rem 0 0; max-width: 46rem; line-height: 1.55; }
   .setting-note[hidden] { display: none; }
   .setting-note.warn, .setting-note.err { color: var(--err); }
+  .setting-note b.alert { color: var(--err); }
   .setting-note.ok { color: var(--ok); }
   .setting-note code { font-size: 0.8rem; word-break: break-all; }
   .winusb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
@@ -565,7 +566,7 @@
 <body>
   <header class="topbar">
     <div class="title-group">
-      <h1 data-i18n="pageTitle">Tartarus Pro Key Remap Settings</h1>
+      <h1 data-i18n="pageTitle">Tartarus series Key Remap Settings</h1>
       <span id="version-tag" class="version-tag"></span>
       <span id="device-tag" class="device-tag" hidden></span>
       <details class="help"><summary>?</summary><p class="hint" data-i18n-html="subtitleHtml"></p></details>
@@ -876,7 +877,9 @@
 <script>
 const I18N = {
   en: {
-    pageTitle: "Tartarus Pro Key Remap Settings",
+    pageTitle: "Tartarus series Key Remap Settings",
+    deviceTag: "Tartarus Pro",
+    deviceTagTitle: "The keypad plugged in.",
     panelAnalog: "Analog Keys (20 keys)",
     tabKeys: "Keys",
     tabSensitivity: "Sensitivity",
@@ -1035,7 +1038,7 @@ const I18N = {
     impSynapse3: "This is a Razer Synapse 3 file. Open the profile in Synapse 4, export it again and import the new .synapse4 file.",
     impUnknownFile: "This file isn't a Synapse 4 export (.synapse4) or a preset file (.tartarus.json).",
     impNoProfiles: "No profiles could be read from this Synapse file.",
-    impOtherDevice: "This export is for \"{device}\", not the Tartarus Pro, so the keys may not line up.",
+    impOtherDevice: "This export is for \"{device}\", not the keypad plugged in, so the keys may not line up.",
     impKeymaps: "The profile has {count} keymaps; only \"{name}\" was imported.",
     impHypershiftSuffix: " (Hypershift)",
     impNoSuchKey: "{key} isn't a key this driver can send",
@@ -1054,29 +1057,29 @@ const I18N = {
     winusbOn: "On",
     winusbOff: "Off",
     winusbPartial: "Only half set up",
-    winusbNotConnected: "Tartarus Pro isn't connected",
+    winusbNotConnected: "Tartarus series isn't connected",
     winusbBusyInstall: "Setting up…",
     winusbBusyRemove: "Removing…",
     winusbBtnInstall: "Turn WinUSB on",
     winusbBtnRemove: "Turn WinUSB off",
     winusbBtnRetry: "Set up again",
-    winusbAboutHtml: "With WinUSB on, this driver can remap the D-pad, the Hyper Response button and the wheel.<br>While it is on, <b>Razer Synapse can't find the Tartarus Pro, even with this driver stopped</b>. Turn it off to use Synapse.<br>Windows asks for administrator rights each time. Takes effect right away; no need to Save.",
+    winusbAboutHtml: "With WinUSB on, this driver can remap the D-pad, the Hyper Response button and the wheel.<br>While it is on, <b class='alert'>Razer Synapse can't find the Tartarus series, even with this driver stopped</b>. Turn it off to use Synapse.<br>Windows asks for administrator rights each time. Takes effect right away; no need to Save.",
     winusbNoScripts: "The winusb folder isn't next to tartarus_driver.exe, so this can't be changed here.",
-    winusbConnectFirst: "Plug in the Tartarus Pro to change this.",
+    winusbConnectFirst: "Plug in the Tartarus series to change this.",
     winusbWaitUac: "Please allow the administrator prompt from Windows.",
     winusbDoneInstallAuto: "WinUSB is on. The driver is reconnecting to the keypad (a few seconds).",
     winusbDoneInstallManual: "WinUSB is on. If the driver is running, restart it.",
-    winusbDoneRemoveAuto: "WinUSB is off. Razer Synapse can find the Tartarus Pro again. The driver is reconnecting to the keypad (a few seconds).",
-    winusbDoneRemoveManual: "WinUSB is off. Razer Synapse can find the Tartarus Pro again. If the driver is running, restart it.",
+    winusbDoneRemoveAuto: "WinUSB is off. Razer Synapse can find the Tartarus series again. The driver is reconnecting to the keypad (a few seconds).",
+    winusbDoneRemoveManual: "WinUSB is off. Razer Synapse can find the Tartarus series again. If the driver is running, restart it.",
     winusbCancelled: "The administrator prompt was declined, so nothing changed.",
     winusbUnchanged: "The switch didn't finish. Unplugging and replugging the keypad, or restarting Windows, may help. If tartarus_driver_console.exe is running, close it and try again.",
     winusbFailed: "Couldn't run the script: ",
     winusbLog: "Log: ",
     winusbLostTrack: "No answer from the driver. Reload this page to see the current state.",
     dlgWinusbOnTitle: "Turn WinUSB on?",
-    dlgWinusbOnText: "The D-pad, the Hyper Response button and the wheel can then be remapped. Razer Synapse won't find the Tartarus Pro until you turn it off again. Windows asks for administrator rights.",
+    dlgWinusbOnText: "The D-pad, the Hyper Response button and the wheel can then be remapped. Razer Synapse won't find the Tartarus series until you turn it off again. Windows asks for administrator rights.",
     dlgWinusbOffTitle: "Turn WinUSB off?",
-    dlgWinusbOffText: "The D-pad, the Hyper Response button and the wheel go back to their normal behavior (arrows, Alt, scrolling), and Razer Synapse can find the Tartarus Pro again. Windows asks for administrator rights.",
+    dlgWinusbOffText: "The D-pad, the Hyper Response button and the wheel go back to their normal behavior (arrows, Alt, scrolling), and Razer Synapse can find the Tartarus series again. Windows asks for administrator rights.",
     dlgWinusbOn: "Turn on",
     dlgWinusbOff: "Turn off",
     statusSaving: "Saving...",
@@ -1088,7 +1091,9 @@ const I18N = {
     unknownKeySuffix: "(unknown key)",
   },
   ja: {
-    pageTitle: "Tartarus Pro キーリマップ設定",
+    pageTitle: "Tartarus series キーリマップ設定",
+    deviceTag: "Tartarus Pro",
+    deviceTagTitle: "つながっているキーパッドです。",
     panelAnalog: "アナログキー (20キー)",
     tabKeys: "キー割り当て",
     tabSensitivity: "キー感度",
@@ -1247,7 +1252,7 @@ const I18N = {
     impSynapse3: "これは Razer Synapse 3 のファイルです。Synapse 4 でプロファイルを開いて書き出し直し、新しい .synapse4 ファイルを読み込んでください。",
     impUnknownFile: "Synapse 4 で書き出したファイル(.synapse4)でも、プリセットのファイル(.tartarus.json)でもありません。",
     impNoProfiles: "この Synapse のファイルからは、プロファイルを読み取れませんでした。",
-    impOtherDevice: "このファイルは Tartarus Pro ではなく「{device}」のものなので、キーの位置が合わないことがあります。",
+    impOtherDevice: "このファイルは、つながっているキーパッドではなく「{device}」のものなので、キーの位置が合わないことがあります。",
     impKeymaps: "プロファイルにキーマップが{count}個あり、「{name}」だけを読み込みました。",
     impHypershiftSuffix: "(Hypershift)",
     impNoSuchKey: "{key} はこのドライバーでは送れないキーです",
@@ -1266,15 +1271,15 @@ const I18N = {
     winusbOn: "オン",
     winusbOff: "オフ",
     winusbPartial: "途中までしか入っていません",
-    winusbNotConnected: "Tartarus Pro がつながっていません",
+    winusbNotConnected: "Tartarus series がつながっていません",
     winusbBusyInstall: "入れています…",
     winusbBusyRemove: "外しています…",
     winusbBtnInstall: "WinUSB を入れる",
     winusbBtnRemove: "WinUSB を外す",
     winusbBtnRetry: "入れ直す",
-    winusbAboutHtml: "WinUSB を入れると、このドライバーで十字キー・Hyper Response・ホイールの割り当てを変えられます。<br>入れている間は、<b>このドライバーを止めていても Razer Synapse が Tartarus Pro を認識しません</b>。Synapse を使うときは外してください。<br>切り替えるたびに Windows の管理者の確認が出ます。すぐに反映され、「保存」は要りません。",
+    winusbAboutHtml: "WinUSB を入れると、このドライバーで十字キー・Hyper Response・ホイールの割り当てを変えられます。<br>入れている間は、<b class='alert'>このドライバーを止めていても Razer Synapse が Tartarus series を認識しません</b>。Synapse を使うときは外してください。<br>切り替えるたびに Windows の管理者の確認が出ます。すぐに反映され、「保存」は要りません。",
     winusbNoScripts: "tartarus_driver.exe と同じ場所に winusb フォルダーがないため、ここでは切り替えられません。",
-    winusbConnectFirst: "切り替えるには Tartarus Pro をつないでください。",
+    winusbConnectFirst: "切り替えるには Tartarus series をつないでください。",
     winusbWaitUac: "Windows の管理者の確認で「はい」を選んでください。",
     winusbDoneInstallAuto: "WinUSB を入れました。ドライバーがキーパッドにつなぎ直しています（数秒かかります）。",
     winusbDoneInstallManual: "WinUSB を入れました。ドライバーを動かしている場合は、起動し直してください。",
@@ -1286,7 +1291,7 @@ const I18N = {
     winusbLog: "ログ: ",
     winusbLostTrack: "ドライバーから返事がありません。このページを読み込み直すと、今の状態がわかります。",
     dlgWinusbOnTitle: "WinUSB を入れますか？",
-    dlgWinusbOnText: "十字キー・Hyper Response・ホイールの割り当てを変えられるようになります。外すまでは Razer Synapse が Tartarus Pro を認識しません。Windows の管理者の確認が出ます。",
+    dlgWinusbOnText: "十字キー・Hyper Response・ホイールの割り当てを変えられるようになります。外すまでは Razer Synapse が Tartarus series を認識しません。Windows の管理者の確認が出ます。",
     dlgWinusbOffTitle: "WinUSB を外しますか？",
     dlgWinusbOffText: "十字キー・Hyper Response・ホイールは普通の動き（矢印キー・Alt・スクロール）に戻り、Razer Synapse で認識できるようになります。Windows の管理者の確認が出ます。",
     dlgWinusbOn: "入れる",
@@ -1316,7 +1321,7 @@ function applyLanguage(lang) {
     el.innerHTML = I18N[lang][el.dataset.i18nHtml];
   });
   document.getElementById('language-select').value = lang;
-  if (DEVICE.model === 'v2') document.getElementById('device-tag').title = I18N[lang].deviceTagTitle;
+  if (DEVICE.model) document.getElementById('device-tag').title = I18N[lang].deviceTagTitle;
   renderAutostart();
   renderWinusb();
   renderPresetSelect();
@@ -1496,9 +1501,9 @@ const V2_TEXT = {
   en: {
     panelAnalog: "Keys (20 keys)",
     panelWinusb: "WinUSB (all keys, D-pad, thumb button, wheel)",
-    winusbAboutHtml: "On the Tartarus V2, WinUSB is needed to remap <b>any</b> of its keys: with it on, this driver reads every key, the D-pad, the thumb button and the wheel.<br>While it is on, <b>Razer Synapse can't find the Tartarus V2, even with this driver stopped</b>, and the keypad types nothing unless this driver is running. Turn it off to use Synapse.<br>Support for the V2 is experimental (never tried on a real one): if its keys don't respond, turn WinUSB off again.<br>Windows asks for administrator rights each time. Takes effect right away; no need to Save.",
+    winusbAboutHtml: "On the Tartarus V2, WinUSB is needed to remap <b>any</b> of its keys: with it on, this driver reads every key, the D-pad, the thumb button and the wheel.<br>While it is on, <b class='alert'>Razer Synapse can't find the Tartarus series, even with this driver stopped</b>, and the keypad types nothing unless this driver is running. Turn it off to use Synapse.<br>Support for the V2 is experimental (never tried on a real one): if its keys don't respond, turn WinUSB off again.<br>Windows asks for administrator rights each time. Takes effect right away; no need to Save.",
     dlgWinusbOnText: "Every key, the D-pad, the thumb button and the wheel can then be remapped. The Tartarus V2 types nothing while this driver isn't running, and Razer Synapse won't find it until you turn WinUSB off again. Support for the V2 is experimental: if its keys don't respond, turn WinUSB off. Windows asks for administrator rights.",
-    dlgWinusbOffText: "All of its keys go back to their normal behavior, and Razer Synapse can find the Tartarus V2 again. Windows asks for administrator rights.",
+    dlgWinusbOffText: "All of its keys go back to their normal behavior, and Razer Synapse can find the Tartarus series again. Windows asks for administrator rights.",
     panelLayerIndicator: "Layer Indicator",
     hintLayerIndicatorHtml: 'When on, a side lamp lights up while Layer1 or Layer2 is in use (off on Default).<br>It\'s a separate lamp from the key lighting, so it doesn\'t get in its way.<br>If it doesn\'t light up, see <code>logs\\run.log</code>.',
     deviceTag: "Tartarus V2 · experimental",
@@ -1507,9 +1512,9 @@ const V2_TEXT = {
   ja: {
     panelAnalog: "キー (20キー)",
     panelWinusb: "WinUSB（すべてのキー・十字キー・親指ボタン・ホイール）",
-    winusbAboutHtml: "Tartarus V2 では、<b>どのキー</b>の割り当てを変えるにも WinUSB が要ります。入れると、このドライバーがすべてのキー・十字キー・親指ボタン・ホイールを読み取ります。<br>入れている間は、<b>このドライバーを止めていても Razer Synapse が Tartarus V2 を認識せず</b>、このドライバーが動いていないとキーを押しても何も入力されません。Synapse を使うときは外してください。<br>V2 への対応は試験的です（実機では確かめていません）。キーが反応しないときは WinUSB を外してください。<br>切り替えるたびに Windows の管理者の確認が出ます。すぐに反映され、「保存」は要りません。",
+    winusbAboutHtml: "Tartarus V2 では、<b>どのキー</b>の割り当てを変えるにも WinUSB が要ります。入れると、このドライバーがすべてのキー・十字キー・親指ボタン・ホイールを読み取ります。<br>入れている間は、<b class='alert'>このドライバーを止めていても Razer Synapse が Tartarus series を認識せず</b>、このドライバーが動いていないとキーを押しても何も入力されません。Synapse を使うときは外してください。<br>V2 への対応は試験的です（実機では確かめていません）。キーが反応しないときは WinUSB を外してください。<br>切り替えるたびに Windows の管理者の確認が出ます。すぐに反映され、「保存」は要りません。",
     dlgWinusbOnText: "すべてのキー・十字キー・親指ボタン・ホイールの割り当てを変えられるようになります。このドライバーが動いていない間は Tartarus V2 を押しても何も入力されず、外すまでは Razer Synapse も認識しません。V2 への対応は試験的なので、キーが反応しないときは外してください。Windows の管理者の確認が出ます。",
-    dlgWinusbOffText: "すべてのキーが普通の動きに戻り、Razer Synapse で Tartarus V2 を認識できるようになります。Windows の管理者の確認が出ます。",
+    dlgWinusbOffText: "すべてのキーが普通の動きに戻り、Razer Synapse で Tartarus series を認識できるようになります。Windows の管理者の確認が出ます。",
     panelLayerIndicator: "レイヤー表示ランプ",
     hintLayerIndicatorHtml: '有効にすると、Layer1・Layer2 を使っている間、側面のランプが点灯します(通常レイヤーでは消えます)。<br>キーの照明とは別のランプなので、照明の邪魔はしません。<br>点灯しないときは <code>logs\\run.log</code> を見てください。',
     deviceTag: "Tartarus V2・試験的",
@@ -1517,14 +1522,14 @@ const V2_TEXT = {
   },
 };
 
-// "Tartarus Pro" -> "Tartarus V2", "Hyper Response" -> the thumb button.
+// "Hyper Response" -> the thumb button.
 function v2Text(text, lang) {
   if (lang === 'ja') {
-    return text.replace(/Hyper Response ?(\(親指のボタン\)|ボタン)?/g, '親指ボタン').replace(/Tartarus Pro/g, 'Tartarus V2');
+    return text.replace(/Hyper Response ?(\(親指のボタン\)|ボタン)?/g, '親指ボタン');
   }
   return text.replace(/Hyper Response \(thumb button\)/g, 'Thumb button').replace(/Hyper Response button/g, 'thumb button')
     .replace(/(, | and | the )Hyper Response/g, (m, w) => (w === ' the ' ? ' the ' : w + 'the ') + 'thumb button')
-    .replace(/Hyper Response/g, 'Thumb button').replace(/Tartarus Pro/g, 'Tartarus V2');
+    .replace(/Hyper Response/g, 'Thumb button');
 }
 
 // The Pro's layer indicator: the lamp checkboxes and/or the key colors, as
@@ -1554,6 +1559,9 @@ function getLamps(n) {
 function applyDevice(info) {
   if (!info || !info.model) return;
   DEVICE = info;
+  const tag = document.getElementById('device-tag');
+  tag.dataset.i18n = 'deviceTag';
+  tag.hidden = false;
   if (info.model !== 'v2') return;
   for (const lang of Object.keys(I18N)) {
     for (const [k, v] of Object.entries(I18N[lang])) {
@@ -1561,9 +1569,6 @@ function applyDevice(info) {
     }
     Object.assign(I18N[lang], V2_TEXT[lang] || V2_TEXT.en);
   }
-  const tag = document.getElementById('device-tag');
-  tag.dataset.i18n = 'deviceTag';
-  tag.hidden = false;
   document.querySelector('#main-tabs [data-main-tab="sensitivity"]').hidden = true;
   document.getElementById('layer-indicator-color-field').style.display = '';
   updateIndicatorFields();
