@@ -4,6 +4,9 @@
 ;   MI_00 - boot keyboard: D-pad arrows and the Hyper Response thumb button
 ;   MI_02 - mouse: scroll wheel, wheel click, and Razer's control channel
 ; Interface 1 (analog keys) is left on the normal HID driver.
+; Tartarus V2 (PID 022B, experimental, never tried on a real one):
+;   MI_00 - keyboard: every key, the D-pad and the thumb button
+;   MI_01 - mouse: scroll wheel, wheel click, and Razer's control channel
 ; No driver binaries ship with this package: it only references winusb.sys.
 
 [Version]
@@ -21,6 +24,8 @@ PnpLockdown = 1
 [TartarusDevices.NTamd64]
 %DeviceName0% = WinUsb_Install, USB\VID_1532&PID_0244&MI_00
 %DeviceName2% = WinUsb_Install, USB\VID_1532&PID_0244&MI_02
+%DeviceNameV2_0% = WinUsb_Install, USB\VID_1532&PID_022B&MI_00
+%DeviceNameV2_1% = WinUsb_Install, USB\VID_1532&PID_022B&MI_01
 
 [WinUsb_Install]
 Include = winusb.inf
@@ -40,3 +45,5 @@ HKR,,DeviceInterfaceGUIDs,0x10000,"{8C1F3B2E-6D0A-4F4E-9B7A-3E2D1C0B5A94}"
 ProviderName = "open-tartarus-driver"
 DeviceName0  = "Tartarus Pro D-pad + thumb (WinUSB)"
 DeviceName2  = "Tartarus Pro wheel + control (WinUSB)"
+DeviceNameV2_0 = "Tartarus V2 keys + D-pad + thumb (WinUSB)"
+DeviceNameV2_1 = "Tartarus V2 wheel + control (WinUSB)"

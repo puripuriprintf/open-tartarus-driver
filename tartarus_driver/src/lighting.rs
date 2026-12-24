@@ -119,10 +119,17 @@ pub fn apply(ctrl: &crate::ControlChannel, lighting: &LightingConfig) {
     });
 
     if let Some(brightness) = lighting.brightness {
-        let args = [ARG_VARSTORE_BACKLIGHT[0], ARG_VARSTORE_BACKLIGHT[1], brightness];
+        let args = brightness_args(crate::model::current(), brightness);
         let cmd = crate::build_razer_cmd(LIGHTING_TXN, CLASS_MATRIX, CMD_SET_BRIGHTNESS, &args);
         send_control_command(ctrl, cmd, "lighting brightness", || format!("Lighting: brightness set to {brightness}."));
     }
+}
+
+/// The Tartarus V2 (experimental): OpenRazer sets its brightness on
+/// ZERO_LED (0x00) rather than BACKLIGHT_LED; everything else is as the Pro's.
+fn brightness_args(model: crate::model::Model, brightness: u8) -> [u8; 3] {
+    let led = if model.analog() { ARG_VARSTORE_BACKLIGHT[1] } else { 0x00 };
+    [ARG_VARSTORE_BACKLIGHT[0], led, brightness]
 }
 
 // ===========================================================================
@@ -201,8 +208,8 @@ pub struct LayerIndicatorConfig {
 /// exactly like the main lighting effect, this has no bearing on analog
 /// keys, D-pad, or Hypershift itself continuing to work correctly.
 pub fn set_layer_indicator(ctrl: &crate::ControlChannel, color: &ProfileLedColor, on: bool) {
-    let args = [ARG_NOSTORE, color.led_id(), on as u8];
-    let cmd = crate::build_razer_cmd(LAYER_INDICATOR_TXN, CLASS_STANDARD_LED, CMD_SET_LED_STATE, &args);
+    let (txn, args) = layer_indicator_command(crate::model::current(), color, on);
+    let cmd = crate::build_razer_cmd(txn, CLASS_STANDARD_LED, CMD_SET_LED_STATE, &args);
     send_control_command(ctrl, cmd, "layer indicator LED", || {
         format!(
             "Layer indicator: {} LED {}.",
@@ -210,6 +217,17 @@ pub fn set_layer_indicator(ctrl: &crate::ControlChannel, color: &ProfileLedColor
             if on { "on (Layer1 active)" } else { "off (Default layer)" }
         )
     });
+}
+
+/// (transaction id, args) of the set-LED-state command. The Tartarus V2
+/// (experimental) gets exactly what OpenRazer sends it — VARSTORE with
+/// transaction 0xFF, as for the original Tartarus and the Orbweaver.
+fn layer_indicator_command(model: crate::model::Model, color: &ProfileLedColor, on: bool) -> (u8, [u8; 3]) {
+    if model.analog() {
+        (LAYER_INDICATOR_TXN, [ARG_NOSTORE, color.led_id(), on as u8])
+    } else {
+        (0xFF, [ARG_VARSTORE_BACKLIGHT[0], color.led_id(), on as u8])
+    }
 }
 
 /// Parses a 6-hex-digit "RRGGBB" string (case-insensitive, no leading '#').
@@ -253,6 +271,15 @@ mod tests {
             assert_eq!(color.name(), name);
         }
         assert!(ProfileLedColor::from_name("purple").is_none());
+    }
+
+    #[test]
+    fn the_v2_gets_its_own_brightness_and_indicator_commands() {
+        use crate::model::Model;
+        assert_eq!(brightness_args(Model::Pro, 200), [0x01, 0x05, 200]);
+        assert_eq!(brightness_args(Model::V2, 200), [0x01, 0x00, 200]);
+        assert_eq!(layer_indicator_command(Model::Pro, &ProfileLedColor::Red, true), (0x1f, [0x00, 0x0C, 1]));
+        assert_eq!(layer_indicator_command(Model::V2, &ProfileLedColor::Blue, false), (0xFF, [0x01, 0x0E, 0]));
     }
 
     #[test]

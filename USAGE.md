@@ -215,6 +215,15 @@ Some games ignore this driver's input entirely, or refuse to launch while it's r
 | A real keyboard/mouse started behaving oddly | WinUSB is only bound to the Tartarus Pro's own interfaces (VID 0x1532/PID 0x0244, interfaces 0 and 2), and the driver hooks nothing. If this still happens, it's a bug; please save `logs/run.log` for investigation |
 | Lighting was configured but nothing changes | Check `logs/run.log` for a `Lighting: effect set to "..."` line (if missing, `[lighting]`'s `effect` is still `"none"`, or the config wasn't loaded). A `WARNING: failed to send lighting ...` means the HID write itself failed |
 
+### 9. Tartarus V2 (experimental)
+
+The driver also recognizes the Razer Tartarus V2 (PID `0x022B`); this support was built without a real V2 and has never been tried on one (see the README). In short:
+
+- Turn WinUSB on (Settings tab of `configui`, or `winusb\setup-winusb.bat`): on the V2 **every key** is read through it, so without it nothing is remapped. While it is on, the V2 types nothing unless the driver is running.
+- Keys are found by what they type out of the box (key01 = `1` … key20 = Space, thumb button = Left Alt), so undo any assignments stored in the keypad itself by Synapse first.
+- Set keys, the D-pad, the wheel, the thumb button and layers as for the Pro. The Sensitivity tab is hidden and `[actuation]` doesn't apply; `configui` shows "Tartarus V2 · experimental" in its title bar.
+- If the keys don't respond, turn WinUSB off. The startup log says `Tartarus V2 (PID 0x022b) found. Its support is EXPERIMENTAL ...`, followed by the first raw reports (`[winusb] raw keyboard report: ...`) and any of an unexpected shape (`... report of an unexpected shape ...`) — that log is what is needed to fix the support.
+
 ---
 
 <a name="japanese"></a>
@@ -428,3 +437,11 @@ key = "LAYER1_HOLD"   # 既定: 押している間 Layer1(もとからの動き)
 | 実キーボード/実マウスの動きが変になった | WinUSB を割り当てるのは Tartarus Pro 自身のインターフェース(VID 0x1532/PID 0x0244 のインターフェース 0 と 2)だけで、ドライバーはフックも使わない。それでも問題が起きた場合はバグなので、`logs/run.log`を保存して調査する |
 | ライティングを設定したのに光り方が変わらない | `logs/run.log`に`Lighting: effect set to "..."`が出ているか確認(出ていなければ`[lighting]`の`effect`が`"none"`のまま、または設定が読み込まれていない)。`WARNING: failed to send lighting ...`が出ていればHID書き込み自体が失敗している |
 
+### 9. Tartarus V2(試験的)
+
+Razer Tartarus V2(PID `0x022B`)も認識する。ただし実機なしで作った対応で、V2 の実機では一度も試していない(README を参照)。要点は次のとおり。
+
+- WinUSB を入れる(`configui` の「設定」タブ、または `winusb\setup-winusb.bat`)。V2 では **すべてのキー**を WinUSB 経由で読むので、入れないと何も割り当てが変わらない。入れている間は、ドライバーが動いていないと V2 を押しても何も入力されない。
+- キーは出荷時に入力する文字で見分ける(キー01 = `1` … キー20 = Space、親指ボタン = 左 Alt)。Synapse で本体に割り当てを書き込んでいる場合は、先に元に戻しておく。
+- キー・十字キー・ホイール・親指ボタン・レイヤーは Pro と同じように設定する。「キー感度」タブは出ず、`[actuation]` は使われない。`configui` の見出しの横に「Tartarus V2・試験的」と出る。
+- キーが反応しないときは WinUSB を外す。起動時のログに `Tartarus V2 (PID 0x022b) found. Its support is EXPERIMENTAL ...` と出て、そのあとにキーパッドから最初に届いたデータ(`[winusb] raw keyboard report: ...`)と、想定と違う形のデータ(`... report of an unexpected shape ...`)が続く。対応を直すにはこのログが必要になる。

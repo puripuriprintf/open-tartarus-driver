@@ -21,7 +21,7 @@ This is a write-up of the protocol reverse-engineering behind `tartarus_driver` 
 
 ### 1. Device basics and HID interfaces
 
-VID `0x1532` / PID `0x0244` identifies a Razer Tartarus Pro. (Watch out: the Tartarus V2 is `0x0217` and the original Tartarus is `0x010B` — easy to mix up if you're searching for prior art.)
+VID `0x1532` / PID `0x0244` identifies a Razer Tartarus Pro. (Watch out: per OpenRazer's `razerkbd_driver.h`, the Tartarus V2 is `0x022B`, the original Tartarus `0x0201` and the Tartarus Chroma `0x0208` — easy to mix up if you're searching for prior art. An earlier version of this note gave the V2 as `0x0217`, which is the BlackWidow X Ultimate.)
 
 There's essentially no official protocol documentation, and OpenRazer — the most complete open-source Razer driver project — only implements lighting for this device, not the analog key data itself. Its Report Descriptor is recorded as unavailable in several of its own GitHub issues. Getting anywhere required capturing and manually decoding raw USB traffic.
 
@@ -127,7 +127,7 @@ None of the three approaches we're aware of (`SendInput` keystrokes, a ViGEmBus 
 
 ### 1. デバイス基本情報とHIDインターフェース
 
-VID `0x1532` / PID `0x0244`がRazer Tartarus Proの識別子です(Tartarus V2は`0x0217`、無印Tartarusは`0x010B`と別PIDなので、前例を探す際は混同注意)。
+VID `0x1532` / PID `0x0244`がRazer Tartarus Proの識別子です(OpenRazer の `razerkbd_driver.h` によると、Tartarus V2 は`0x022B`、無印 Tartarus は`0x0201`、Tartarus Chroma は`0x0208`と別PIDなので、前例を探す際は混同注意。以前このメモでは V2 を`0x0217`としていたが、これは BlackWidow X Ultimate のもの)。
 
 公式のプロトコルドキュメントは実質皆無で、最も充実したオープンソースのRazerドライバであるOpenRazerでさえ、この機種についてはライティング制御のみを実装しており、アナログキーデータ自体は扱っていません。Report Descriptorも複数のOpenRazer自身のissueで「取得不可」と記録されています。結局、生のUSB通信をキャプチャして手作業で解析するしかありませんでした。
 

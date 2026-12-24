@@ -4,6 +4,8 @@
 // and 2 (see winusb.rs). While it is bound, Razer Synapse can't find the
 // keypad at all, even with this driver stopped, so the settings page lets
 // the user switch back and forth without hunting for the .bat files.
+// (The experimental Tartarus V2 uses its interfaces 0 and 1 instead; the
+// scripts handle whichever keypad is plugged in.)
 //
 // The scripts need administrator rights: they're started through
 // `Start-Process -Verb RunAs`, so Windows shows its usual UAC prompt, and
@@ -33,7 +35,11 @@ use windows::Win32::Devices::DeviceAndDriverInstallation::{
 /// the driver.
 pub(crate) static RECONNECTS_ITSELF: AtomicBool = AtomicBool::new(false);
 
-const INTERFACE_PREFIXES: [&str; 2] = ["USB\\VID_1532&PID_0244&MI_00\\", "USB\\VID_1532&PID_0244&MI_02\\"];
+/// The instance-id prefixes of a keypad's two WinUSB interfaces (Pro: 0 and
+/// 2; the experimental V2: 0 and 1, see model.rs).
+fn interface_prefixes(model: crate::model::Model) -> [String; 2] {
+    model.winusb_interfaces().map(|i| format!("{}\\", model.hardware_id(i)))
+}
 const ERROR_CANCELLED: i32 = 1223;
 
 #[derive(Serialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -163,9 +169,11 @@ fn log_for(action: Action) -> std::path::PathBuf {
     })
 }
 
-/// The service (driver) of each present interface 0 / 2 of the keypad,
-/// uppercased; None for an interface that isn't present.
+/// The service (driver) of each of the keypad's two WinUSB interfaces,
+/// uppercased; None for an interface that isn't present. The keypad plugged
+/// in now is asked about (the Pro if none is).
 fn interface_services() -> [Option<String>; 2] {
+    let prefixes = interface_prefixes(crate::model::detect().unwrap_or(crate::model::Model::Pro));
     let mut found: [Option<String>; 2] = [None, None];
     unsafe {
         let Ok(set) = SetupDiGetClassDevsW(None, windows::core::w!("USB"), None, DIGCF_PRESENT | DIGCF_ALLCLASSES)
@@ -184,7 +192,7 @@ fn interface_services() -> [Option<String>; 2] {
                 continue;
             }
             let id = utf16_until_nul(&id).to_uppercase();
-            let Some(slot) = INTERFACE_PREFIXES.iter().position(|p| id.starts_with(p)) else {
+            let Some(slot) = prefixes.iter().position(|p| id.starts_with(p.as_str())) else {
                 continue;
             };
             let mut buf = [0u8; 256];
@@ -376,6 +384,19 @@ mod tests {
         assert_eq!(last_as_arg().as_deref(), Some("remove:cancelled"));
         remember("install:ok");
         assert_eq!(last_as_arg().as_deref(), Some("install:ok"));
+    }
+
+    #[test]
+    fn each_model_has_its_own_interfaces() {
+        use crate::model::Model;
+        assert_eq!(
+            interface_prefixes(Model::Pro),
+            ["USB\\VID_1532&PID_0244&MI_00\\".to_string(), "USB\\VID_1532&PID_0244&MI_02\\".to_string()]
+        );
+        assert_eq!(
+            interface_prefixes(Model::V2),
+            ["USB\\VID_1532&PID_022B&MI_00\\".to_string(), "USB\\VID_1532&PID_022B&MI_01\\".to_string()]
+        );
     }
 
     #[test]

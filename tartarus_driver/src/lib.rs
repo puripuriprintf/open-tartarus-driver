@@ -12,6 +12,7 @@ mod emulate;
 mod hypershift;
 mod keycapture;
 mod lighting;
+mod model;
 mod presets;
 mod repeat;
 mod tray;
@@ -204,7 +205,8 @@ fn set_cfg(new_cfg: config::DriverConfig) {
     *CONFIG.write().unwrap() = Some(Arc::new(new_cfg));
 }
 
-const VID: u16 = 0x1532;
+const VID: u16 = model::VID;
+// The Tartarus Pro's; the V2 (model.rs) has no analog interface.
 const PID: u16 = 0x0244;
 
 // Interface 1 / endpoint 0x82 emits this report ID for the 20 analog keys.
@@ -687,7 +689,9 @@ pub(crate) fn process_key_depths(
 ) {
     for i in 0..NUM_KEYS {
         let depth = depths[i];
-        let (t_on, t_off) = cfg().actuation.for_key(i);
+        // v1.1.0: a keypad with plain on/off keys (the Tartarus V2) sends
+        // 0 / 255, so sensitivity settings don't apply to it.
+        let (t_on, t_off) = if model::current().analog() { cfg().actuation.for_key(i) } else { (127, 128) };
         if pressed_vk[i].is_none() && depth > t_on {
             let b = cfg().analog.layers[layer][i];
             pressed_vk[i] = Some(b);
@@ -790,14 +794,23 @@ impl ControlChannel {
 }
 
 fn open_razer_control_device(api: &HidApi) -> Option<ControlChannel> {
+    let model = model::current();
     let info = api
         .device_list()
-        .find(|d| d.vendor_id() == VID && d.product_id() == PID && d.usage_page() == 0x0001 && d.usage() == 0x0002)
+        .find(|d| {
+            d.vendor_id() == VID
+                && d.product_id() == model.pid()
+                && d.usage_page() == 0x0001
+                && d.usage() == 0x0002
+        })
         .cloned();
     if let Some(info) = info {
         match info.open_device(api) {
             Ok(d) => return Some(ControlChannel::Hid(d)),
-            Err(e) => eprintln!("[razer] Interface 2 (Razer Control Device) open failed: {e}"),
+            Err(e) => eprintln!(
+                "[razer] Interface {} (Razer Control Device) open failed: {e}",
+                model.control_interface()
+            ),
         }
     }
     winusb::device().map(ControlChannel::WinUsb)
@@ -999,9 +1012,7 @@ fn run_tray_mode() {
     // settings page stay available meanwhile.
     let mut announced = false;
     loop {
-        if let Ok(api) = HidApi::new()
-            && !analog_device_infos(&api).is_empty()
-        {
+        if keypad_ready() {
             break;
         }
         if SHUTDOWN_REQUESTED.load(Ordering::SeqCst) {
@@ -1011,7 +1022,7 @@ fn run_tray_mode() {
             restart_tray_copy(&["--winusb", action.as_arg()]);
         }
         if !announced {
-            println!("Waiting for the Tartarus Pro to be plugged in...");
+            println!("Waiting for the Tartarus Pro or Tartarus V2 to be plugged in...");
             announced = true;
         }
         std::thread::sleep(Duration::from_secs(2));
@@ -1031,6 +1042,16 @@ fn run_tray_mode() {
             Some(action) => restart_tray_copy(&["--winusb", action.as_arg()]),
             None => restart_tray_copy(&[]),
         }
+    }
+}
+
+/// A keypad is plugged in and ready to be opened: the Pro once its analog
+/// interface is up, the V2 as soon as it is listed.
+fn keypad_ready() -> bool {
+    match model::detect() {
+        Some(model::Model::Pro) => HidApi::new().is_ok_and(|api| !analog_device_infos(&api).is_empty()),
+        Some(model::Model::V2) => true,
+        None => false,
     }
 }
 
@@ -1079,13 +1100,26 @@ fn restart_tray_copy(extra: &[&str]) -> ! {
 fn run_driver(run_forever: bool, duration_secs: u64) {
     let api = HidApi::new().expect("hidapi init failed");
 
+    // v1.1.0: the Tartarus Pro, or the experimental Tartarus V2 (model.rs).
+    let model = model::detect().unwrap_or(model::Model::Pro);
+    model::set_current(model);
+    if model.experimental() {
+        println!(
+            "{} (PID {:#06x}) found. Its support is EXPERIMENTAL and was never tried on a real one: \
+             the log below shows what it sends.",
+            model.name(),
+            model.pid()
+        );
+    }
+
     // Reverse-engineered 2026-07-18 (see try_razer_mode / docs/research_internal.md
     // §2): the device only streams analog reports on Interface 1
     // after Interface 2 (Razer Control Device) is told to enter "device mode 3"
     // via this class-0x00/cmd-0x04 feature report. Synapse sends this at
     // startup and mode 0 on exit; this is the *entire* lock/unlock mechanism —
     // no Synapse process needs to be running, we just need to send this once.
-    let devices = open_analog_devices(&api);
+    // The V2 has plain keys, read through WinUSB below: nothing to open here.
+    let devices = if model.analog() { open_analog_devices(&api) } else { Vec::new() };
 
     // Phase 4: load config.toml (or built-in placeholder defaults) once,
     // before the WinUSB reader threads start — they read it via cfg() fresh
@@ -1105,10 +1139,14 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
     let ctrl = open_razer_control_device(&api);
     match &ctrl {
         Some(ctrl) => {
-            let cmd = build_razer_cmd(0x01, 0x00, 0x04, &[0x03, 0x00]);
-            match ctrl.send_feature_report(&cmd) {
-                Ok(()) => println!("Sent device-mode-3 unlock command to Interface 2."),
-                Err(e) => eprintln!("WARNING: failed to send unlock command: {e} (analog data may not flow)"),
+            // Only the Pro needs it (it unlocks the analog reports). On
+            // other keypads "driver mode" changes what the keys send.
+            if model.analog() {
+                let cmd = build_razer_cmd(0x01, 0x00, 0x04, &[0x03, 0x00]);
+                match ctrl.send_feature_report(&cmd) {
+                    Ok(()) => println!("Sent device-mode-3 unlock command to Interface 2."),
+                    Err(e) => eprintln!("WARNING: failed to send unlock command: {e} (analog data may not flow)"),
+                }
             }
             if let Some(lighting_cfg) = &cfg().lighting {
                 lighting::apply(ctrl, lighting_cfg);
@@ -1119,10 +1157,19 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
                 lighting::set_layer_indicator(ctrl, &indicator.color, false);
             }
         }
-        None => eprintln!("WARNING: Interface 2 (Razer Control Device) not found; analog data may not flow."),
+        None if model.analog() => {
+            eprintln!("WARNING: Interface 2 (Razer Control Device) not found; analog data may not flow.")
+        }
+        None => eprintln!("WARNING: the {}'s control interface wasn't found; lighting stays as it is.", model.name()),
     }
 
-    if run_forever {
+    if !model.analog() {
+        println!(
+            "Running {} — press keys on the {} now.",
+            if run_forever { "until Ctrl+C".to_string() } else { format!("for {duration_secs}s") },
+            model.name()
+        );
+    } else if run_forever {
         println!(
             "Opened {} HID interface(s). Running until Ctrl+C — press keys on the Tartarus Pro now.",
             devices.len()
@@ -1139,13 +1186,26 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
     // no longer used: kernel-level anti-cheat flags it. Without WinUSB set
     // up, those inputs simply stay as Windows' normal arrows / Alt / wheel,
     // and nothing hooks or blocks the user's real keyboard.
-    if !winusb::spawn_input_threads() {
-        eprintln!(
-            "WARNING: WinUSB isn't set up for the keypad, so the D-pad, the Hyper Response button and \
-             the wheel keep their normal Windows behavior (no remapping) — {}.",
-            winusb::SETUP_HINT
-        );
+    // The V2's keys come from the WinUSB keyboard thread as on/off edges.
+    let (digital_tx, digital_rx) = std::sync::mpsc::channel::<(usize, bool)>();
+    let digital_tx = if model.analog() { None } else { Some(digital_tx) };
+    if !winusb::spawn_input_threads(digital_tx) {
+        if model.analog() {
+            eprintln!(
+                "WARNING: WinUSB isn't set up for the keypad, so the D-pad, the Hyper Response button and \
+                 the wheel keep their normal Windows behavior (no remapping) — {}.",
+                winusb::SETUP_HINT
+            );
+        } else {
+            eprintln!(
+                "WARNING: WinUSB isn't set up for the {}, so none of its keys are remapped (they type what \
+                 they normally do) — {}.",
+                model.name(),
+                winusb::SETUP_HINT
+            );
+        }
     }
+    let mut digital_depths = [0u8; NUM_KEYS];
 
     // NOTE: reading these HidDevice handles from a *different* thread than the
     // one that opened them silently returned zero reports in testing on
@@ -1256,6 +1316,18 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
         }
         muted_prev = muted;
 
+        // The V2: apply every key edge that came in since the last pass.
+        let mut digital_changed = false;
+        while let Ok((i, pressed)) = digital_rx.try_recv() {
+            if i < NUM_KEYS {
+                digital_depths[i] = if pressed { 255 } else { 0 };
+                digital_changed = true;
+            }
+        }
+        if digital_changed && !muted {
+            process_key_depths(&digital_depths, layer, &mut pressed_vk, start);
+        }
+
         let mut any_alive = false;
         for (_interface, device) in &devices {
             if let Ok(len) = device.read(&mut buf) {
@@ -1267,7 +1339,17 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
                 process_key_depths(&depths, layer, &mut pressed_vk, start);
             }
         }
-        if any_alive {
+        if !model.analog() {
+            // Nothing is read here: check now and then that it's still
+            // plugged in (its WinUSB threads also notice a lost connection).
+            if last_alive.elapsed() > Duration::from_secs(2) {
+                if model::detect() == Some(model) {
+                    last_alive = Instant::now();
+                } else if run_forever {
+                    request_restart("the keypad was unplugged (or went to sleep)");
+                }
+            }
+        } else if any_alive {
             last_alive = Instant::now();
         } else if run_forever && last_alive.elapsed() > Duration::from_secs(3) {
             request_restart("the keypad stopped responding (sleep, or unplugged)");

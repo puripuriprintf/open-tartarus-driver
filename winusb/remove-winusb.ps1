@@ -1,6 +1,7 @@
 # Undoes setup-winusb.ps1: removes the WinUSB package from the Tartarus Pro's
-# interfaces 0 and 2 (Windows puts its normal keyboard/mouse drivers back) and
-# removes the package's certificate. Must run as administrator.
+# interfaces 0 and 2 (the Tartarus V2's 0 and 1; Windows puts its normal
+# keyboard/mouse drivers back) and removes the package's certificate. Must run
+# as administrator.
 param([string]$LogPath = "$env:TEMP\tartarus-winusb-remove.log")
 $ErrorActionPreference = 'Continue'
 Start-Transcript -Path $LogPath -Force | Out-Null
@@ -19,7 +20,7 @@ foreach ($oem in $published) {
 }
 
 # Reinstall the interfaces so Windows picks their normal drivers again.
-Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -match '^USB\\VID_1532&PID_0244&MI_0[02]\\' } | ForEach-Object {
+Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -match '^USB\\VID_1532&PID_(0244&MI_0[02]|022B&MI_0[01])\\' } | ForEach-Object {
     Write-Host "Reinstalling $($_.InstanceId)..."
     pnputil /remove-device "$($_.InstanceId)"
 }

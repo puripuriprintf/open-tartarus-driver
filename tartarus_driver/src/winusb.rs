@@ -21,9 +21,17 @@
 //
 // Without WinUSB set up, nothing here runs: the D-pad, the thumb button and
 // the wheel keep their normal Windows behavior (arrows, Alt, scrolling).
+//
+// v1.1.0, Tartarus V2 (experimental, see model.rs): its interfaces 0 and 1
+// are used instead. Interface 0 is taken to carry every key, so here the
+// twenty keys are read too and handed to the driver loop as on/off "depths"
+// (DigitalKeys); the D-pad, the thumb button and the wheel work as on the
+// Pro. Its first raw reports, and any of a shape this file doesn't expect,
+// are logged so a real capture can show what it actually sends.
 
 use crate::config::DpadKeymap;
 use crate::vkname::KeyBinding;
+use crate::model::Model;
 use crate::{cfg, dpad, eprintln, hypershift, println, send_key, vkname};
 use futures_lite::future::block_on;
 use nusb::transfer::{Control, ControlType, Recipient, RequestBuffer};
@@ -35,16 +43,18 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_LBUTTON, VK_RBUTTON, VK_XBUTTON1, VK_XBUTTON2,
 };
 
-const VID: u16 = 0x1532;
-const PID: u16 = 0x0244;
 const KEYBOARD_EP: u8 = 0x81;
-const MOUSE_EP: u8 = 0x83;
-const CONTROL_INTERFACE: u16 = 2;
+
+/// The mouse interface's interrupt IN endpoint (0x81 + interface number).
+fn mouse_ep(model: Model) -> u8 {
+    0x80 | (model.winusb_interfaces()[1] + 1)
+}
 
 /// Where the setup script lives, for log messages.
 pub const SETUP_HINT: &str = "run winusb\\setup-winusb.bat (as administrator) to enable it";
 
 pub struct WinUsbDevice {
+    model: Model,
     keyboard: nusb::Interface,
     mouse: nusb::Interface,
 }
@@ -60,7 +70,10 @@ pub fn device() -> Option<&'static WinUsbDevice> {
 }
 
 fn open() -> Option<WinUsbDevice> {
-    let info = nusb::list_devices().ok()?.find(|d| d.vendor_id() == VID && d.product_id() == PID)?;
+    let model = crate::model::current();
+    let [kbd_if, mouse_if] = model.winusb_interfaces();
+    let info =
+        nusb::list_devices().ok()?.find(|d| d.vendor_id() == crate::model::VID && d.product_id() == model.pid())?;
     let dev = match info.open() {
         Ok(d) => d,
         Err(e) => {
@@ -68,22 +81,29 @@ fn open() -> Option<WinUsbDevice> {
             return None;
         }
     };
-    let keyboard = match dev.claim_interface(0) {
+    let keyboard = match dev.claim_interface(kbd_if) {
         Ok(i) => i,
         Err(e) => {
-            println!("[winusb] not in use (interface 0: {e}) — {SETUP_HINT}");
+            println!("[winusb] not in use (interface {kbd_if}: {e}) — {SETUP_HINT}");
             return None;
         }
     };
-    let mouse = match dev.claim_interface(2) {
+    let mouse = match dev.claim_interface(mouse_if) {
         Ok(i) => i,
         Err(e) => {
-            println!("[winusb] not in use (interface 2: {e})");
+            println!("[winusb] not in use (interface {mouse_if}: {e})");
             return None;
         }
     };
-    println!("[winusb] interfaces 0 and 2 claimed (D-pad, thumb button, wheel, control channel)");
-    Some(WinUsbDevice { keyboard, mouse })
+    if model.analog() {
+        println!("[winusb] interfaces 0 and 2 claimed (D-pad, thumb button, wheel, control channel)");
+    } else {
+        println!(
+            "[winusb] {} interfaces {kbd_if} and {mouse_if} claimed (keys, D-pad, thumb button, wheel, control channel)",
+            model.name()
+        );
+    }
+    Some(WinUsbDevice { model, keyboard, mouse })
 }
 
 impl WinUsbDevice {
@@ -98,7 +118,7 @@ impl WinUsbDevice {
                     recipient: Recipient::Interface,
                     request: 0x09,  // SET_REPORT
                     value: 0x0300, // feature report, ID 0
-                    index: CONTROL_INTERFACE,
+                    index: self.model.control_interface() as u16,
                 },
                 payload,
                 Duration::from_secs(1),
@@ -108,19 +128,31 @@ impl WinUsbDevice {
     }
 }
 
-/// Starts the D-pad/thumb and wheel reader threads. Returns false (starting
-/// nothing) if WinUSB isn't set up.
-pub fn spawn_input_threads() -> bool {
+/// A key of a keypad without analog keys (the Tartarus V2) going down
+/// (true) or up: its index (0 = key01) and state, for the driver loop.
+pub type DigitalKeys = Sender<(usize, bool)>;
+
+/// Starts the D-pad/thumb and wheel reader threads (on the V2 also the keys,
+/// sent to `digital`). Returns false (starting nothing) if WinUSB isn't set up.
+pub fn spawn_input_threads(digital: Option<DigitalKeys>) -> bool {
     let Some(dev) = device() else {
         return false;
     };
+    let model = dev.model;
     let keyboard = dev.keyboard.clone();
     let mouse = dev.mouse.clone();
     let (tx, rx) = std::sync::mpsc::channel();
     let _ = BUTTON_EDGES.set(tx);
     std::thread::spawn(move || debounce_loop(rx));
-    std::thread::spawn(move || read_loop(keyboard, KEYBOARD_EP, KeyboardState::default(), handle_keyboard_report));
-    std::thread::spawn(move || read_loop(mouse, MOUSE_EP, MouseState::default(), handle_mouse_report));
+    if model.analog() {
+        std::thread::spawn(move || read_loop(keyboard, KEYBOARD_EP, 8, KeyboardState::default(), handle_keyboard_report));
+        std::thread::spawn(move || read_loop(mouse, mouse_ep(model), 8, MouseState::default(), handle_mouse_report));
+    } else {
+        let state = DigitalKeyboardState { keys: Vec::new(), digital, raw: RawLog::new("keyboard") };
+        std::thread::spawn(move || read_loop(keyboard, KEYBOARD_EP, 64, state, handle_digital_keyboard_report));
+        let state = (MouseState::default(), RawLog::new("mouse"));
+        std::thread::spawn(move || read_loop(mouse, mouse_ep(model), 64, state, handle_digital_mouse_report));
+    }
     let c = cfg();
     println!(
         "[winusb] D-pad/thumb/wheel remap running (D-pad -> {}/{}/{}/{}, wheel -> {}/{}, wheel click -> {}, \
@@ -137,10 +169,10 @@ pub fn spawn_input_threads() -> bool {
     true
 }
 
-fn read_loop<S>(iface: nusb::Interface, ep: u8, mut state: S, handle: fn(&mut S, &[u8])) {
+fn read_loop<S>(iface: nusb::Interface, ep: u8, size: usize, mut state: S, handle: fn(&mut S, &[u8])) {
     let mut queue = iface.interrupt_in_queue(ep);
     for _ in 0..4 {
-        queue.submit(RequestBuffer::new(8));
+        queue.submit(RequestBuffer::new(size));
     }
     let mut consecutive_errors = 0u32;
     loop {
@@ -163,7 +195,7 @@ fn read_loop<S>(iface: nusb::Interface, ep: u8, mut state: S, handle: fn(&mut S,
                 std::thread::sleep(Duration::from_millis(100));
             }
         }
-        queue.submit(RequestBuffer::reuse(completion.data, 8));
+        queue.submit(RequestBuffer::reuse(completion.data, size));
     }
 }
 
@@ -240,6 +272,162 @@ fn handle_keyboard_report(state: &mut KeyboardState, report: &[u8]) {
             }
         }
     }
+}
+
+// ------------------------------------------- keyboard without analog keys
+//
+// The Tartarus V2 (experimental, see model.rs). Every key is taken to type
+// what it types out of the box, so it is found by that: key01..key20 = 1 2
+// 3 4 5 / Tab Q W E R / Caps Lock A S D F / Left Shift Z X C / Space — the
+// same keys Synapse names the Pro's after — the D-pad = the arrows and the
+// thumb button = Left Alt. A keypad whose keys were rebound in its own memory
+// (by Synapse) can't be read this way.
+
+/// HID usage -> key index (0 = key01). Modifiers are usages 0xE0-0xE7.
+const DIGITAL_KEY_USAGES: [u8; 20] = [
+    0x1E, 0x1F, 0x20, 0x21, 0x22, // 1 2 3 4 5
+    0x2B, 0x14, 0x1A, 0x08, 0x15, // Tab Q W E R
+    0x39, 0x04, 0x16, 0x07, 0x09, // Caps Lock A S D F
+    0xE1, 0x1D, 0x1B, 0x06, // Left Shift Z X C
+    0x2C, // Space (key20, the thumb key)
+];
+const USAGE_LEFT_ALT: u8 = 0xE2;
+const USAGE_RIGHT_ALT: u8 = 0xE6;
+
+struct DigitalKeyboardState {
+    /// Usages held, modifiers included (0xE0 + bit).
+    keys: Vec<u8>,
+    digital: Option<DigitalKeys>,
+    raw: RawLog,
+}
+
+#[derive(Debug, PartialEq)]
+enum DigitalEdge {
+    /// key01.. (index 0..) pressed (true) / released.
+    Key(usize, bool),
+    Hyper(bool),
+    /// A D-pad arrow usage (0x4F-0x52).
+    Dpad(u8, bool),
+    /// A usage this keypad isn't expected to send.
+    Other(u8, bool),
+}
+
+/// The 8-byte boot-keyboard part of a report, or None for a report of
+/// another shape. A 9-byte report starting with report ID 1 is taken as the
+/// same with an ID in front.
+fn boot_keyboard_part(report: &[u8]) -> Option<&[u8]> {
+    match report.len() {
+        8 => Some(report),
+        9 if report[0] == 0x01 => Some(&report[1..]),
+        _ => None,
+    }
+}
+
+/// The usages one boot-keyboard report holds, modifiers as 0xE0 + bit; None
+/// for a rollover-error report (keep the previous state).
+fn usages_held(report: &[u8]) -> Option<Vec<u8>> {
+    if report[2..8].contains(&0x01) {
+        return None;
+    }
+    let mut held: Vec<u8> = (0..8u8).filter(|b| report[0] & (1 << b) != 0).map(|b| 0xE0 + b).collect();
+    held.extend(report[2..8].iter().copied().filter(|&k| k != 0));
+    Some(held)
+}
+
+fn digital_edge(usage: u8, pressed: bool) -> DigitalEdge {
+    if let Some(i) = DIGITAL_KEY_USAGES.iter().position(|&u| u == usage) {
+        DigitalEdge::Key(i, pressed)
+    } else if usage == USAGE_LEFT_ALT || usage == USAGE_RIGHT_ALT {
+        DigitalEdge::Hyper(pressed)
+    } else if (0x4F..=0x52).contains(&usage) {
+        DigitalEdge::Dpad(usage, pressed)
+    } else {
+        DigitalEdge::Other(usage, pressed)
+    }
+}
+
+/// Releases before presses, as for the Pro's D-pad.
+fn digital_edges(keys: &mut Vec<u8>, report: &[u8]) -> Vec<DigitalEdge> {
+    let Some(held) = usages_held(report) else { return Vec::new() };
+    let mut edges: Vec<DigitalEdge> =
+        keys.iter().filter(|k| !held.contains(k)).map(|&k| digital_edge(k, false)).collect();
+    edges.extend(held.iter().filter(|k| !keys.contains(k)).map(|&k| digital_edge(k, true)));
+    *keys = held;
+    edges
+}
+
+fn handle_digital_keyboard_report(state: &mut DigitalKeyboardState, report: &[u8]) {
+    let Some(boot) = boot_keyboard_part(report) else {
+        state.raw.unexpected(report);
+        return;
+    };
+    state.raw.first(report);
+    for edge in digital_edges(&mut state.keys, boot) {
+        match edge {
+            DigitalEdge::Key(i, pressed) => {
+                if let Some(tx) = &state.digital {
+                    let _ = tx.send((i, pressed));
+                }
+            }
+            DigitalEdge::Hyper(pressed) => button_edge(Button::Hyper, pressed),
+            DigitalEdge::Dpad(usage, pressed) => button_edge(Button::Dpad(usage), pressed),
+            DigitalEdge::Other(usage, pressed) => println!(
+                "{} [winusb] unexpected key usage {usage:#04x} {} on the keyboard interface (ignored)",
+                crate::log_time(),
+                if pressed { "down" } else { "up" }
+            ),
+        }
+    }
+}
+
+fn handle_digital_mouse_report(state: &mut (MouseState, RawLog), report: &[u8]) {
+    if report.len() != 8 {
+        state.1.unexpected(report);
+        return;
+    }
+    state.1.first(report);
+    handle_mouse_report(&mut state.0, report);
+}
+
+/// Logs a keypad's raw reports while its format is a guess: the first few,
+/// and up to a limit of any shape the parser doesn't expect.
+struct RawLog {
+    what: &'static str,
+    first: u32,
+    unexpected: u32,
+}
+
+impl RawLog {
+    const FIRST: u32 = 20;
+    const UNEXPECTED: u32 = 100;
+
+    fn new(what: &'static str) -> Self {
+        RawLog { what, first: 0, unexpected: 0 }
+    }
+
+    fn first(&mut self, report: &[u8]) {
+        if self.first < Self::FIRST {
+            self.first += 1;
+            println!("{} [winusb] raw {} report: {}", crate::log_time(), self.what, hex(report));
+        }
+    }
+
+    fn unexpected(&mut self, report: &[u8]) {
+        if self.unexpected < Self::UNEXPECTED {
+            self.unexpected += 1;
+            println!(
+                "{} [winusb] {} report of an unexpected shape ({} bytes, ignored): {}",
+                crate::log_time(),
+                self.what,
+                report.len(),
+                hex(report)
+            );
+        }
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ")
 }
 
 // ------------------------------------------------------------------- mouse
@@ -517,6 +705,62 @@ mod tests {
         assert_eq!(keyboard_edges(&mut s, &[0; 8]), vec![KeyboardEdge::Key(0x4F, false)]);
         // Short reports are ignored.
         assert_eq!(keyboard_edges(&mut s, &[0x04, 0]), vec![]);
+    }
+
+    #[test]
+    fn digital_keypad_reports_become_key_hyper_and_dpad_edges() {
+        let mut keys = Vec::new();
+        // key01 ('1') and key16 (Left Shift) down.
+        assert_eq!(
+            digital_edges(&mut keys, &[0x02, 0, 0x1E, 0, 0, 0, 0, 0]),
+            vec![DigitalEdge::Key(15, true), DigitalEdge::Key(0, true)]
+        );
+        // key01 up, thumb (Left Alt) and key20 (Space) down, D-pad up.
+        assert_eq!(
+            digital_edges(&mut keys, &[0x06, 0, 0x2C, 0x52, 0, 0, 0, 0]),
+            vec![
+                DigitalEdge::Key(0, false),
+                DigitalEdge::Hyper(true),
+                DigitalEdge::Key(19, true),
+                DigitalEdge::Dpad(0x52, true)
+            ]
+        );
+        // A rollover error changes nothing; an unknown usage is reported.
+        assert_eq!(digital_edges(&mut keys, &[0, 0, 1, 1, 1, 1, 1, 1]), vec![]);
+        assert_eq!(
+            digital_edges(&mut keys, &[0, 0, 0x28, 0, 0, 0, 0, 0]),
+            vec![
+                DigitalEdge::Key(15, false),
+                DigitalEdge::Hyper(false),
+                DigitalEdge::Key(19, false),
+                DigitalEdge::Dpad(0x52, false),
+                DigitalEdge::Other(0x28, true)
+            ]
+        );
+    }
+
+    #[test]
+    fn every_digital_key_has_its_own_usage() {
+        for (i, u) in DIGITAL_KEY_USAGES.iter().enumerate() {
+            assert!(!DIGITAL_KEY_USAGES[..i].contains(u));
+            assert!(matches!(digital_edge(*u, true), DigitalEdge::Key(j, true) if j == i));
+        }
+    }
+
+    #[test]
+    fn boot_keyboard_reports_are_found_with_or_without_a_report_id() {
+        let r = [0x02, 0, 0x1E, 0, 0, 0, 0, 0];
+        assert_eq!(boot_keyboard_part(&r), Some(&r[..]));
+        let with_id = [0x01, 0x02, 0, 0x1E, 0, 0, 0, 0, 0];
+        assert_eq!(boot_keyboard_part(&with_id), Some(&r[..]));
+        assert_eq!(boot_keyboard_part(&[0x04; 16]), None);
+        assert_eq!(hex(&[0x0A, 0xFF]), "0A FF");
+    }
+
+    #[test]
+    fn mouse_endpoints_follow_the_interface() {
+        assert_eq!(mouse_ep(Model::Pro), 0x83);
+        assert_eq!(mouse_ep(Model::V2), 0x82);
     }
 
     #[test]

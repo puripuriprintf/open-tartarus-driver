@@ -272,6 +272,26 @@ struct AutostartPayload {
     enabled: bool,
 }
 
+// v1.1.0: GET /api/device.
+#[derive(Serialize)]
+struct DeviceInfo {
+    model: Option<crate::model::Model>,
+    name: Option<&'static str>,
+    analog: bool,
+    experimental: bool,
+}
+
+impl DeviceInfo {
+    fn of(model: Option<crate::model::Model>) -> Self {
+        DeviceInfo {
+            model,
+            name: model.map(|m| m.name()),
+            analog: model.is_none_or(|m| m.analog()),
+            experimental: model.is_some_and(|m| m.experimental()),
+        }
+    }
+}
+
 // v1.1.0: body of POST /api/winusb (winusb_setup.rs).
 #[derive(Deserialize)]
 struct WinUsbRequest {
@@ -564,6 +584,13 @@ fn handle_request(request: tiny_http::Request) {
         (Method::Get, "/api/version") => {
             request.respond(json_response(format!("{{\"version\":{:?}}}", crate::VERSION), 200))
         }
+        // v1.1.0: which keypad is plugged in, so the page can fit itself to
+        // it (null when none is).
+        (Method::Get, "/api/device") => {
+            let json = serde_json::to_string(&DeviceInfo::of(crate::model::detect()))
+                .unwrap_or_else(|_| "{\"model\":null}".to_string());
+            request.respond(json_response(json, 200))
+        }
         (Method::Get, "/api/config") => {
             let cfg: DriverConfig = crate::config::load();
             let payload = ConfigPayload::from_driver_config(&cfg);
@@ -615,6 +642,14 @@ fn respond_ignore_error(result: std::io::Result<()>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn device_info_tells_the_page_what_is_plugged_in() {
+        let v2 = serde_json::to_value(DeviceInfo::of(Some(crate::model::Model::V2))).unwrap();
+        assert_eq!(v2, serde_json::json!({"model": "v2", "name": "Tartarus V2", "analog": false, "experimental": true}));
+        let none = serde_json::to_value(DeviceInfo::of(None)).unwrap();
+        assert_eq!(none, serde_json::json!({"model": null, "name": null, "analog": true, "experimental": false}));
+    }
 
     #[test]
     fn input_is_muted_while_the_measurement_marker_exists() {

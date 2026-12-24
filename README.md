@@ -87,6 +87,16 @@ To undo it, run `winusb\remove-winusb.bat`: Windows puts its normal keyboard/mou
 
 **Anti-cheat-protected games may ignore this driver's input, or refuse to launch at all.** This driver sends keystrokes via Windows' `SendInput` API — the same mechanism virtually every keyboard remapping/macro tool uses — which carries an OS-level "synthetic input" signal that some anti-cheat engines specifically detect and discard, independent of administrator privileges (this is a deliberate anti-cheat policy decision, not a Windows permission issue admin rights can override). Third-party kernel drivers like Interception (used before v1.1.0) have also been reported to trigger some anti-cheat engines' launch-block checks. **Confirmed on real hardware**: Valorant (Riot Vanguard) accepts this driver's input normally; Apex Legends (Easy Anti-Cheat) does not. There is no reliable way around this for an EAC-protected title — it's intentional anti-cheat design, and reports even of stripping the OS-level injected-input flag before it reaches the game were still blocked. Because anti-cheat systems generally can't distinguish a legitimate hardware remapper from a macro/cheat tool at this level (the underlying technique is identical either way), using this driver with anti-cheat-protected competitive games may also carry account-suspension risk — use your own judgment per title. Switching to a hardware/virtual-controller-based workaround instead is **not** a safe alternative either: besides technical detection risk, some publishers now ban this class of device by policy regardless of detection — e.g. Respawn's March 2026 Apex Legends policy update classifies input adapters like Cronus Zen/Titan Two as cheating outright, with permanent, non-appealable bans.
 
+### Tartarus V2 (experimental)
+
+Since v1.1.0 the driver also recognizes the **Razer Tartarus V2** (PID `0x022B`). **This support was built from public information (OpenRazer's driver) without a real V2 and has never been tried on one**, so parts of it may not work.
+
+- **Keys**: the V2's keys are plain on/off keys (no analog depth), and Windows sees them as an ordinary keyboard. To remap them the driver reads them through WinUSB, so on the V2 **WinUSB is needed for every key**, not only the D-pad, the thumb button and the wheel. Set it up as above (the scripts bind the V2's interfaces 0 and 1). While WinUSB is on, the V2 types nothing unless this driver is running.
+- Each key is recognized by what it types out of the box: key01–05 = 1–5, key06–10 = Tab Q W E R, key11–15 = Caps Lock A S D F, key16–19 = Left Shift Z X C, key20 = Space, the thumb button = Left Alt, the D-pad = the arrow keys. If the keys were rebound in the keypad's own memory with Synapse, reset them there first.
+- Keys, the D-pad, the wheel, the thumb button and layers are set exactly as for the Pro (`[keys.*]` and so on). `configui` hides the Sensitivity tab, and `[actuation]` doesn't apply.
+- Lighting and the layer indicator LED use the commands OpenRazer sends the V2.
+- If the keys don't respond, turn WinUSB off again (Settings tab, or `winusb\remove-winusb.bat`). `logs\run.log` records the first raw reports the keypad sent (`[winusb] raw ... report`); sharing them in an issue helps make the support work.
+
 ### License
 
 Licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**.
@@ -173,6 +183,16 @@ Synapseは不要。起動時に自動でアナログストリームの有効化�
 元に戻すときは `winusb\remove-winusb.bat` を実行する(Windows の普通のキーボード・マウスのドライバーに戻り、証明書も削除される)。セットアップしていない場合、`tartarus_driver` は警告を出し、十字キー・親指ボタン・ホイールは Windows の普通の動き(矢印キー・Alt・スクロール)のままになる。それ以外は通常どおり動く。
 
 **アンチチート導入済みのゲームでは、本ドライバの入力が無視される、またはゲーム自体が起動しないことがある。** 本ドライバはWindowsの`SendInput` API(キーボードリマップ・マクロツールのほぼ全てが使う仕組み)でキー入力を送信しているが、これにはOSレベルで「合成された入力である」ことを示す情報が付随しており、一部のアンチチートエンジンはこれを検知して意図的に無視する — これは管理者権限では回避できない(Windowsの権限問題ではなく、アンチチート側の意図的な設計判断のため)。サードパーティのカーネルドライバ(v1.1.0 より前に使っていた Interception 等)自体がアンチチートの起動ブロック判定のトリガーになったという報告もある。**実機で確認済み**: Valorant(Riot Vanguard)は本ドライバの入力を正常に受け付けるが、Apex Legends(Easy Anti-Cheat)は受け付けない。EAC保護下のタイトルに対する確実な回避策は無い(意図的なアンチチート設計であり、OSレベルの「注入フラグ」を剥がす試みですらブロックされ続けたという報告もある)。アンチチート側は「正規のハードウェアリマップツール」と「マクロ/チートツール」をこのレベルでは区別できないため(内部的に使う技術が同一のため)、アンチチート導入済みの競技性の高いゲームで本ドライバを使うことはアカウント停止のリスクも伴い得る — タイトルごとにご自身の判断で利用してください。ハードウェア変換アダプタや仮想コントローラー方式への切り替えも安全な代替策ではない — 検知リスクとは別に、一部のパブリッシャーは検知の有無にかかわらずポリシーとしてこの種のデバイスを禁止している。例えば2026年3月のRespawnのApex Legendsポリシー更新では、Cronus Zen/Titan Two等の入力アダプタを明確にチート行為として分類し、異議申し立て不可の恒久BAN対象としている。
+
+### Tartarus V2(試験的)
+
+v1.1.0 から **Razer Tartarus V2**(PID `0x022B`)も認識する。**この対応は、公開されている情報(OpenRazer のドライバー)をもとに、実機なしで作ったもので、V2 の実機では一度も試していない**。動かないところがあるかもしれない。
+
+- **キー**: V2 のキーはアナログではない普通のオン/オフのキーで、Windows からは普通のキーボードに見える。割り当てを変えるためにドライバーが WinUSB 経由で読むので、V2 では十字キー・親指ボタン・ホイールだけでなく **すべてのキーに WinUSB が必要**。セットアップは上と同じ(スクリプトが V2 のインターフェース 0 と 1 に割り当てる)。WinUSB を入れている間は、このドライバーが動いていないと V2 を押しても何も入力されない。
+- 各キーは、出荷時に入力する文字で見分ける: キー01〜05 = 1〜5、06〜10 = Tab Q W E R、11〜15 = Caps Lock A S D F、16〜19 = 左 Shift Z X C、キー20 = Space、親指ボタン = 左 Alt、十字キー = 矢印キー。Synapse で本体のメモリーに割り当てを書き込んでいる場合は、先に Synapse で元に戻しておく。
+- キー・十字キー・ホイール・親指ボタン・レイヤーは Pro と同じように設定できる(`[keys.*]` など)。`configui` では「キー感度」タブが出ず、`[actuation]` は使われない。
+- ライティングとレイヤー表示の LED は、OpenRazer が V2 に送るのと同じ命令を使う。
+- キーが反応しないときは WinUSB を外す(「設定」タブ、または `winusb\remove-winusb.bat`)。`logs\run.log` に、キーパッドから最初に届いたデータ(`[winusb] raw ... report`)が残る。Issue で知らせてもらえると、対応を仕上げる助けになる。
 
 ### ライセンス
 

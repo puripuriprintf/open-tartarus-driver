@@ -1,5 +1,7 @@
 # Switches the Tartarus Pro's interfaces 0 (D-pad/thumb) and 2 (wheel/control)
 # to Microsoft's inbox WinUSB driver. Must run as administrator.
+# The Tartarus V2 (experimental) uses its interfaces 0 (keys/D-pad/thumb) and
+# 1 (wheel/control) instead; whichever keypad is plugged in is switched.
 #
 # The package contains only an INF that points at winusb.sys (which ships with
 # Windows). Windows still requires a signed catalog for it, so this script:
@@ -45,7 +47,13 @@ try {
 public static extern bool UpdateDriverForPlugAndPlayDevices(IntPtr hwnd, string hardwareId, string infPath, uint flags, out bool rebootRequired);
 '@
     $INSTALLFLAG_FORCE = 1
-    foreach ($hwid in 'USB\VID_1532&PID_0244&MI_00', 'USB\VID_1532&PID_0244&MI_02') {
+    # Only the interfaces of a keypad plugged in now can be switched.
+    $candidates = 'USB\VID_1532&PID_0244&MI_00', 'USB\VID_1532&PID_0244&MI_02',
+                  'USB\VID_1532&PID_022B&MI_00', 'USB\VID_1532&PID_022B&MI_01'
+    $present = @(Get-PnpDevice -PresentOnly | ForEach-Object { $_.InstanceId.ToUpper() })
+    $hwids = @($candidates | Where-Object { $id = "$_\"; $present | Where-Object { $_.StartsWith($id) } })
+    if ($hwids.Count -eq 0) { throw "No Tartarus Pro or Tartarus V2 is plugged in." }
+    foreach ($hwid in $hwids) {
         $reboot = $false
         Write-Host "Installing WinUSB on $hwid..."
         if (-not [Tartarus.NewDev]::UpdateDriverForPlugAndPlayDevices([IntPtr]::Zero, $hwid, $inf, $INSTALLFLAG_FORCE, [ref]$reboot)) {
