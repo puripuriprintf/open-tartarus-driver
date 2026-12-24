@@ -169,3 +169,25 @@ color = "FFFFFF"
 brightness = 255
 wave_direction = "left"
 reactive_speed = 2
+
+# Layer indicator: shows which Hypershift layer is in use. On the Tartarus
+# Pro, `mode` says where:
+#   "lamp" — the side lamps listed for the layer in use light
+#            (default_lamps / layer1_lamps / layer2_lamps; "orange",
+#            "green", "blue": the 3 lamps on the side, any number of
+#            them); all go out when the driver quits
+#   "keys" — the key lighting, static in layer1_color / layer2_color
+#            ("RRGGBB"); back to [lighting] (or spectrum when
+#            effect = "none") on Default
+#   "both" — both
+# On the Tartarus V2 (experimental), the side lamp of `color`
+# ("red" | "green" | "blue") lights instead.
+[layer_indicator]
+enabled = false
+color = "green"
+mode = "lamp"
+default_lamps = []
+layer1_lamps = ["orange"]
+layer2_lamps = ["blue"]
+layer1_color = "FF6000"
+layer2_color = "00A0FF"

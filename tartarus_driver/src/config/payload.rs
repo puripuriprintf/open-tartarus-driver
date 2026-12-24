@@ -4,7 +4,10 @@
 // error message — see the module doc comment in config/mod.rs.
 
 use super::{build_effect, DriverConfig};
-use crate::lighting::{Effect, LightingConfig, ProfileLedColor, WaveDirection};
+use crate::lighting::{
+    lamps_from_names, lamps_to_names, parse_hex_color, Effect, IndicatorMode, LightingConfig, ProfileLedColor,
+    WaveDirection, DEFAULT_LAYER_COLORS, DEFAULT_LAYER_LAMPS,
+};
 use crate::vkname::{binding_from_name, binding_to_name};
 use crate::NUM_KEYS;
 use serde::{Deserialize, Serialize};
@@ -37,6 +40,23 @@ pub struct ConfigPayload {
     pub lighting_reactive_speed: u8,     // 1-4, relevant for reactive
     pub layer_indicator_enabled: bool,
     pub layer_indicator_color: String, // "red" | "green" | "blue"
+    // The Tartarus Pro: where the layer shows ("lamp" | "keys" | "both"), and
+    // the colors for Layer1 / Layer2, "RRGGBB". Absent from older pages:
+    // the defaults.
+    #[serde(default = "default_indicator_mode")]
+    pub layer_indicator_mode: String,
+    #[serde(default = "default_layer1_color")]
+    pub layer_indicator_layer1_color: String,
+    #[serde(default = "default_layer2_color")]
+    pub layer_indicator_layer2_color: String,
+    // The Tartarus Pro's side lamps lit on Default / Layer1 / Layer2
+    // ("orange" | "green" | "blue", any number).
+    #[serde(default)]
+    pub layer_indicator_default_lamps: Vec<String>,
+    #[serde(default = "default_layer1_lamps")]
+    pub layer_indicator_layer1_lamps: Vec<String>,
+    #[serde(default = "default_layer2_lamps")]
+    pub layer_indicator_layer2_lamps: Vec<String>,
     pub language: String,              // "en" | "ja" — configui's own display language
 }
 
@@ -96,6 +116,17 @@ impl ConfigPayload {
                 .as_ref()
                 .map(|l| l.color.name().to_string())
                 .unwrap_or_else(|| "green".to_string()),
+            layer_indicator_mode: cfg
+                .layer_indicator
+                .as_ref()
+                .map_or(IndicatorMode::Lamp, |l| l.mode)
+                .name()
+                .to_string(),
+            layer_indicator_layer1_color: layer_color_hex(cfg, 0),
+            layer_indicator_layer2_color: layer_color_hex(cfg, 1),
+            layer_indicator_default_lamps: layer_lamp_names(cfg, 0),
+            layer_indicator_layer1_lamps: layer_lamp_names(cfg, 1),
+            layer_indicator_layer2_lamps: layer_lamp_names(cfg, 2),
             language: cfg.configui.language.clone(),
         }
     }
@@ -182,6 +213,32 @@ impl ConfigPayload {
                 self.layer_indicator_color
             ));
         }
+        if self.layer_indicator_enabled && IndicatorMode::from_name(&self.layer_indicator_mode).is_none() {
+            return Err(format!(
+                "layer_indicator.mode: \"{}\" は認識できません(lamp/keys/bothのいずれか)",
+                self.layer_indicator_mode
+            ));
+        }
+        if self.layer_indicator_enabled {
+            for (n, c) in [(1, &self.layer_indicator_layer1_color), (2, &self.layer_indicator_layer2_color)] {
+                if parse_hex_color(c).is_none() {
+                    return Err(format!("layer_indicator.layer{n}_color: \"{c}\" は RRGGBB形式の16進数カラーコードではありません"));
+                }
+            }
+        }
+        if self.layer_indicator_enabled {
+            for (n, lamps) in [
+                ("default", &self.layer_indicator_default_lamps),
+                ("layer1", &self.layer_indicator_layer1_lamps),
+                ("layer2", &self.layer_indicator_layer2_lamps),
+            ] {
+                if let Err(bad) = lamps_from_names(lamps) {
+                    return Err(format!(
+                        "layer_indicator.{n}_lamps: \"{bad}\" は認識できないランプです(orange/green/blueのいずれか)"
+                    ));
+                }
+            }
+        }
         if self.language != "en" && self.language != "ja" {
             return Err(format!(
                 "configui.language: \"{}\" は \"en\" または \"ja\" である必要があります",
@@ -248,12 +305,59 @@ impl ConfigPayload {
         .unwrap();
         write!(
             s,
-            "\n[layer_indicator]\nenabled = {}\ncolor = \"{}\"\n",
-            self.layer_indicator_enabled, self.layer_indicator_color
+            "\n[layer_indicator]\nenabled = {}\ncolor = \"{}\"\nmode = \"{}\"\nlayer1_color = \"{}\"\nlayer2_color = \"{}\"\ndefault_lamps = {}\nlayer1_lamps = {}\nlayer2_lamps = {}\n",
+            self.layer_indicator_enabled,
+            self.layer_indicator_color,
+            self.layer_indicator_mode,
+            self.layer_indicator_layer1_color,
+            self.layer_indicator_layer2_color,
+            toml_list(&self.layer_indicator_default_lamps),
+            toml_list(&self.layer_indicator_layer1_lamps),
+            toml_list(&self.layer_indicator_layer2_lamps)
         )
         .unwrap();
         write!(s, "\n[configui]\nlanguage = \"{}\"\n", self.language).unwrap();
         s
+    }
+}
+
+fn default_indicator_mode() -> String {
+    IndicatorMode::Lamp.name().to_string()
+}
+
+fn default_layer1_color() -> String {
+    DEFAULT_LAYER_COLORS[0].to_string()
+}
+
+fn default_layer2_color() -> String {
+    DEFAULT_LAYER_COLORS[1].to_string()
+}
+
+fn default_layer1_lamps() -> Vec<String> {
+    lamps_to_names(DEFAULT_LAYER_LAMPS[1])
+}
+
+fn default_layer2_lamps() -> Vec<String> {
+    lamps_to_names(DEFAULT_LAYER_LAMPS[2])
+}
+
+fn layer_lamp_names(cfg: &DriverConfig, i: usize) -> Vec<String> {
+    lamps_to_names(cfg.layer_indicator.as_ref().map_or(DEFAULT_LAYER_LAMPS[i], |l| l.layer_lamps[i]))
+}
+
+// ["orange", "blue"] as a TOML array (names are validated, plain words).
+fn toml_list(names: &[String]) -> String {
+    let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
+    format!("[{}]", quoted.join(", "))
+}
+
+fn layer_color_hex(cfg: &DriverConfig, i: usize) -> String {
+    match &cfg.layer_indicator {
+        Some(l) => {
+            let c = l.layer_colors[i];
+            format!("{:02X}{:02X}{:02X}", c.r, c.g, c.b)
+        }
+        None => DEFAULT_LAYER_COLORS[i].to_string(),
     }
 }
 
@@ -514,6 +618,31 @@ mod tests {
 
         payload.layer_indicator_color = "red".to_string();
         assert!(payload.validate().is_ok());
+
+        payload.layer_indicator_layer2_color = "12345".to_string();
+        assert!(payload.validate().is_err());
+        payload.layer_indicator_layer2_color = "123456".to_string();
+        assert!(payload.validate().is_ok());
+        assert!(payload.to_toml_string().contains("layer2_color = \"123456\""));
+        assert_eq!(payload.layer_indicator_mode, "lamp");
+        payload.layer_indicator_mode = "side".to_string();
+        assert!(payload.validate().is_err());
+        payload.layer_indicator_mode = "both".to_string();
+        assert!(payload.validate().is_ok());
+        assert!(payload.to_toml_string().contains("mode = \"both\""));
+        assert_eq!(payload.layer_indicator_layer1_lamps, vec!["orange"]);
+        payload.layer_indicator_layer2_lamps = vec!["green".to_string(), "blue".to_string()];
+        assert!(payload.to_toml_string().contains("layer2_lamps = [\"green\", \"blue\"]"));
+        payload.layer_indicator_layer1_lamps = vec![];
+        assert!(payload.validate().is_ok());
+        assert!(payload.to_toml_string().contains("layer1_lamps = []"));
+        payload.layer_indicator_layer1_lamps = vec!["red".to_string()];
+        assert!(payload.validate().is_err());
+        payload.layer_indicator_layer1_lamps = vec![];
+        assert!(payload.layer_indicator_default_lamps.is_empty());
+        payload.layer_indicator_default_lamps = vec!["green".to_string()];
+        assert!(payload.validate().is_ok());
+        assert!(payload.to_toml_string().contains("default_lamps = [\"green\"]"));
     }
 
     #[test]

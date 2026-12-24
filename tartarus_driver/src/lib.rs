@@ -791,6 +791,16 @@ impl ControlChannel {
             ControlChannel::WinUsb(d) => d.send_feature_report(data),
         }
     }
+
+    /// Reads the device's reply to the last command into `buf` (91 bytes,
+    /// `buf[0]` = report ID 0, then the 90-byte razer_report).
+    pub(crate) fn get_feature_report(&self, buf: &mut [u8; 91]) -> Result<(), String> {
+        buf[0] = 0;
+        match self {
+            ControlChannel::Hid(d) => d.get_feature_report(buf).map(|_| ()).map_err(|e| e.to_string()),
+            ControlChannel::WinUsb(d) => d.get_feature_report(&mut buf[1..]),
+        }
+    }
 }
 
 fn open_razer_control_device(api: &HidApi) -> Option<ControlChannel> {
@@ -1152,9 +1162,9 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
                 lighting::apply(ctrl, lighting_cfg);
             }
             if let Some(indicator) = &cfg().layer_indicator {
-                // Start in the "off" (Default layer) state; the loop below
-                // sends the "on" state the moment Hypershift is first held.
-                lighting::set_layer_indicator(ctrl, &indicator.color, false);
+                // Start in the Default-layer state (the side lamp may still
+                // be lit from Synapse); the loop below shows every change.
+                lighting::reset_layer_indicator(ctrl, indicator);
             }
         }
         None if model.analog() => {
@@ -1261,8 +1271,9 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
                             if let Some(lighting_cfg) = &cfg().lighting {
                                 lighting::apply(ctrl, lighting_cfg);
                             }
-                            if let Some(indicator) = &cfg().layer_indicator {
-                                lighting::set_layer_indicator(ctrl, &indicator.color, false);
+                            match &cfg().layer_indicator {
+                                Some(indicator) => lighting::reset_layer_indicator(ctrl, indicator),
+                                None => lighting::release_side_lamps(ctrl, "layer indicator turned off"),
                             }
                         }
                     }
@@ -1276,15 +1287,14 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
 
         let layer = hypershift::CURRENT_LAYER.load(Ordering::SeqCst) as usize;
 
-        // On any Hyper Shift layer change: reflect it on the indicator LED
-        // (if configured — on for any non-Default layer, off for Default;
-        // TASK-009: unverified on real hardware whether this LED actually
-        // lights, kept as a harmless opt-in regardless).
+        // On any Hyper Shift layer change: show it with the layer indicator
+        // (if configured): the side lamp and/or the key lighting on the Pro,
+        // the side LED on the V2.
         if layer != layer_prev
             && let Some(ctrl) = &ctrl
             && let Some(indicator) = &cfg().layer_indicator
         {
-            lighting::set_layer_indicator(ctrl, &indicator.color, layer != 0);
+            lighting::show_layer(ctrl, cfg().lighting.as_ref(), indicator, layer);
         }
         // Force-send KeyUp for every key still logically down, but ONLY on
         // the transition back to Default (from any other layer) — NOT on
@@ -1355,6 +1365,17 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
             request_restart("the keypad stopped responding (sleep, or unplugged)");
         }
         std::thread::sleep(Duration::from_micros(500));
+    }
+
+    // Quitting: the key lighting gets back its Default look (if a layer was
+    // in use), and the side lamps this driver lit go out.
+    if let Some(ctrl) = &ctrl {
+        if layer_prev != 0
+            && let Some(indicator) = &cfg().layer_indicator
+        {
+            lighting::show_layer(ctrl, cfg().lighting.as_ref(), indicator, 0);
+        }
+        lighting::release_side_lamps(ctrl, "quitting");
     }
 
     // Safety: force-release any key still held when the loop ends so we

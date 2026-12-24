@@ -92,6 +92,10 @@ The Tartarus Pro has 3 small fixed-color indicator LEDs on its side (red/green/b
 
 Sending the documented commands to a real Tartarus Pro — with either of the two plausible `transaction_id` values (`0xFF`, matching sibling devices, or `0x1F`, matching this device's main lighting) — completes without any error from the device, but produces no visible change. Whether these side LEDs are even physically present and wired up on this particular unit is genuinely unclear. This is left as an open question rather than something actively being pursued further.
 
+**Update (2026-12-25)**: reading the device's reply after each command settles it. The Pro answers every one of these commands — get or set, LED `0x0C`/`0x0D`/`0x0E`, transaction `0xFF` or `0x1F` — with status `0x05`, "not supported", while the main lighting commands get `0x02`, "success". Asking the main lighting class (`0x0F`) for the brightness of every LED ID from `0x00` to `0x10` finds only `0x00` and `0x05` (the key backlight). So the side lamps can't be driven with OpenRazer's protocol.
+
+**Solved (2026-12-25)**: recording the USB traffic while Razer Synapse switched profiles (USBPcap) shows how Synapse lights the lamp. It doesn't use class `0x03` at all. It uses the main lighting class: `class 0x0F`, `command 0x02` (set effect), with args `01 0B 01 00 01 01 RR GG BB` — VARSTORE, LED `0x0B`, a static effect in one color. Synapse sent green, blue and red for three profiles, and the lamp lit in those colors. The side has three single-color lamps — orange, green and blue — all on LED `0x0B`: the color's red, green and blue set how bright each one is (red → orange). Checked on real hardware: `FF6000` lights the orange lamp fully and the green one dimly. (The brightness probe above found nothing at `0x0B` because the LED doesn't answer the get-brightness command; it does take set-effect.) The driver's layer indicator now lights the lamps chosen for each layer.
+
 ---
 
 ### 5. Why doesn't this work in Apex Legends?
@@ -195,6 +199,10 @@ per-key単位で任意の色を指定する機能(盤面全体1つのエフェ�
 ### 4. プロファイルインジケータLED — 未解決の課題
 
 Tartarus Proの側面には、メインのキー照明とは別に、赤/緑/青の小さな単色インジケータLEDが3つあり、おそらくプロファイルの表示などを想定したものと思われます。これを制御するコマンドプロトコル(`command_class = 0x03`、LED ID `0x0C`/`0x0D`/`0x0E`ごとの個別on/off/エフェクト/明るさコマンド)は、Razer自身のドライバソースに*他の*類似機種(Tartarus Chroma、Tartarus V2、Orbweaver)向けとして完全に文書化されています。しかしOpenRazerはTartarus Proについてはこの機能を実装しておらず、マージ済みのPRのノート自体が「サポートが単に欠けている」と明言しています。
+
+**追記(2026-12-25)**: 命令ごとにキーパッドの返事を読んで、はっきりした。読み取りも設定も、LED `0x0C`/`0x0D`/`0x0E` のどれでも、トランザクション ID が `0xFF` でも `0x1F` でも、Pro はこれらの命令すべてに状態 `0x05`(「対応していない」)と答える。キーの照明の命令には `0x02`(「成功」)と答える。キーの照明の種類(`0x0F`)で LED の番号 `0x00`〜`0x10` の明るさを問い合わせても、応じるのは `0x00` と `0x05`(キーのバックライト)だけだった。つまり、側面のランプは OpenRazer の方式では動かせない。
+
+**解決(2026-12-25)**: Razer Synapse でプロファイルを切り替えている間の USB のやりとりを記録して(USBPcap)、Synapse がランプを点ける方法がわかった。Synapse は `0x03` を使っておらず、キーの照明と同じ種類の命令を送っていた。`class 0x0F`・`command 0x02`(光り方を決める)で、引数は `01 0B 01 00 01 01 RR GG BB`(VARSTORE、LED `0x0B`、1 色の static)。Synapse は 3 つのプロファイルに緑・青・赤を送り、ランプはその色で点いた。側面には単色のランプが 3 つ(オレンジ・グリーン・ブルー)あり、どれも LED `0x0B` で、色の赤・緑・青の値がそれぞれのランプの明るさになる(赤 → オレンジ)。実機で確認した。`FF6000` を送ると、オレンジのランプが明るく、グリーンのランプが少し点く。(上の明るさの問い合わせで `0x0B` が見つからなかったのは、この LED が明るさを聞く命令には応じないため。光り方を決める命令は受け付ける。)このドライバーのレイヤー表示は、レイヤーごとに選んだランプを点けるようにした。
 
 実際のTartarus Proに、ドキュメント通りのコマンドを、考えられる2つの`transaction_id`候補(兄弟機種と同じ`0xFF`、またはこの機種のメイン照明と同じ`0x1F`)のどちらで送っても、デバイス側からエラーは返らず処理は成功しますが、見た目には何も変化しません。この側面LEDがそもそもこの個体に物理的に実装され配線されているのかどうか自体、正直なところ判然としません。これ以上積極的に追及するのではなく、未解決の課題として残しています。
 

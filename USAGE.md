@@ -174,6 +174,8 @@ With `effect = "none"` (the default, same as omitting the section), the driver n
 
 **Hardware verification status (2026-07-21)**: `off`/`static`/`spectrum` visually confirmed. `breathing`/`wave`/`reactive` use the same command shape so likely work, but aren't individually confirmed yet. If it doesn't light up as expected, check for a `Lighting: ...` line in `logs/run.log`, and whether `WARNING: failed to send lighting ...` appears. Per-key individual color control is not implemented.
 
+**Layer indicator (v1.1.0)**: configui's "Layer Indicator" panel, or `[layer_indicator]` in `config.toml` (`enabled = true`, `mode = "lamp"`, `default_lamps = []`, `layer1_lamps = ["orange"]`, `layer2_lamps = ["blue"]`, `layer1_color = "FF6000"`, `layer2_color = "00A0FF"`). It shows on the keypad which layer is in use; `mode` says where: `"lamp"` (the default) lights the side lamps listed for the layer in use, Default included — the side of the keypad has three, `"orange"`, `"green"` and `"blue"`, any number of which can be listed — and they all go out when the driver quits; `"keys"` turns the key lighting static in that layer's color, and back on Default (and when the driver quits) it returns to the `[lighting]` effect, or to `spectrum` when that is `"none"`; `"both"` does both. On the Tartarus V2 (experimental) the side lamp of `color` (`"red"` / `"green"` / `"blue"`) lights instead. Each switch logs `Layer indicator: ...` in `logs/run.log`, with the keypad's answer.
+
 ### 6. Layer switching and the "Hyper Response" thumb button
 
 **Changed in v1.1.0**: switching between `[keys.default]` / `[keys.layer1]` / `[keys.layer2]` is no longer tied to the "Hyper Response" thumb button (next to the D-pad, labeled "D" in Razer's manual). Any key — an analog key, a D-pad direction, the wheel, middle click or the Hyper button — can be assigned one of these (configui's "Layer Switch" category):
@@ -395,6 +397,8 @@ reactive_speed = 2       # 1-4、reactiveで使用
 `effect = "none"`(既定・セクション省略時も同じ)の場合、ドライバはライティングコマンドを一切送信せず、デバイス側の現在の状態(前回設定した効果は本体に保存されている)をそのまま維持する。それ以外を指定すると、ドライバ起動時に毎回そのコマンドを送信する(反応速度への影響なし — 起動時に1〜2回送るだけで、キー入力のメインループとは無関係)。
 
 **実機検証状況(2026-07-21)**: `off`/`static`/`spectrum`は目視確認済み。`breathing`/`wave`/`reactive`は同じコマンド形状のため動作する可能性が高いが未個別確認。期待通りに光らない場合は`logs/run.log`の`Lighting: ...`行、および`WARNING: failed to send lighting ...`が出ていないか確認。per-key単位で1キーずつ違う色を指定する機能は未実装。
+
+**レイヤー表示(v1.1.0)**: configui の「レイヤー表示」パネル、または `config.toml` の `[layer_indicator]`(`enabled = true`、`mode = "lamp"`、`default_lamps = []`、`layer1_lamps = ["orange"]`、`layer2_lamps = ["blue"]`、`layer1_color = "FF6000"`、`layer2_color = "00A0FF"`)で設定する。今どのレイヤーを使っているかがわかるように光らせる。どこで示すかは `mode` で決める。`"lamp"`(既定)は、今のレイヤー(通常レイヤーも)に書いた側面のランプが点き、ドライバーを終了するとすべて消える。側面のランプは `"orange"`・`"green"`・`"blue"` の 3 つで、いくつでも書ける。`"keys"` はキーの照明がそのレイヤーの色(static)になり、通常レイヤーに戻ると(ドライバーを終了したときも)`[lighting]` の光り方に戻る(`"none"` のときは `spectrum`)。`"both"` は両方。Tartarus V2(試験的)では、代わりに `color`(`"red"` / `"green"` / `"blue"`)の側面のランプが点く。切り替えるたびに `logs/run.log` に `Layer indicator: ...` とキーパッドの返事が出る。
 
 ### 6. レイヤーの切り替えと「Hyper Response」ボタン
 

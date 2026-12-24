@@ -126,6 +126,25 @@ impl WinUsbDevice {
             .map(|_| ())
             .map_err(|e| format!("{e:?}"))
     }
+
+    /// Reads the 90-byte reply to the last command (GET_REPORT).
+    pub fn get_feature_report(&self, buf: &mut [u8]) -> Result<(), String> {
+        let n = self
+            .mouse
+            .control_in_blocking(
+                Control {
+                    control_type: ControlType::Class,
+                    recipient: Recipient::Interface,
+                    request: 0x01,  // GET_REPORT
+                    value: 0x0300, // feature report, ID 0
+                    index: self.model.control_interface() as u16,
+                },
+                buf,
+                Duration::from_secs(1),
+            )
+            .map_err(|e| format!("{e:?}"))?;
+        if n < 9 { Err(format!("short reply ({n} bytes)")) } else { Ok(()) }
+    }
 }
 
 /// A key of a keypad without analog keys (the Tartarus V2) going down

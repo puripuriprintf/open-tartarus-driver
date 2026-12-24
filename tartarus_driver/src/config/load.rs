@@ -5,7 +5,10 @@
 // stricter, interactive-save semantics.
 
 use super::{build_effect, Actuation, ConfiguiSettings, DriverConfig, HypershiftConfig};
-use crate::lighting::{LayerIndicatorConfig, LightingConfig, ProfileLedColor};
+use crate::lighting::{
+    lamps_from_names, parse_hex_color, IndicatorMode, LayerIndicatorConfig, LightingConfig, ProfileLedColor,
+    DEFAULT_LAYER_COLORS, DEFAULT_LAYER_LAMPS,
+};
 use crate::vkname::{binding_from_name, vk_from_name, vk_to_name, KeyBinding, VK_LAYER1_HOLD, VK_LAYER1_TOGGLE, VK_LAYER_NEXT};
 use crate::{eprintln, println, NUM_KEYS};
 use serde::Deserialize;
@@ -76,6 +79,12 @@ struct RawLighting {
 struct RawLayerIndicator {
     enabled: Option<bool>,
     color: Option<String>,
+    mode: Option<String>,
+    layer1_color: Option<String>,
+    layer2_color: Option<String>,
+    default_lamps: Option<Vec<String>>,
+    layer1_lamps: Option<Vec<String>>,
+    layer2_lamps: Option<Vec<String>>,
 }
 
 #[derive(Deserialize, Default)]
@@ -252,7 +261,44 @@ fn apply_layer_indicator(target: &mut Option<LayerIndicatorConfig>, provided: &O
     }
     let color_name = raw.color.as_deref().unwrap_or("green");
     match ProfileLedColor::from_name(color_name) {
-        Some(color) => *target = Some(LayerIndicatorConfig { color }),
+        Some(color) => {
+            let layer_colors = [(1, &raw.layer1_color), (2, &raw.layer2_color)].map(|(n, provided)| {
+                let default = DEFAULT_LAYER_COLORS[n - 1];
+                let name = provided.as_deref().unwrap_or(default);
+                parse_hex_color(name).unwrap_or_else(|| {
+                    eprintln!(
+                        "WARNING: config.toml [layer_indicator] layer{n}_color = \"{name}\" is not an \
+                         RRGGBB color; using {default}."
+                    );
+                    parse_hex_color(default).unwrap()
+                })
+            });
+            let mode_name = raw.mode.as_deref().unwrap_or("lamp");
+            let mode = IndicatorMode::from_name(mode_name).unwrap_or_else(|| {
+                eprintln!(
+                    "WARNING: config.toml [layer_indicator] mode = \"{mode_name}\" is not \"lamp\", \"keys\" \
+                     or \"both\"; using \"lamp\"."
+                );
+                IndicatorMode::Lamp
+            });
+            let lamps = [("default", &raw.default_lamps), ("layer1", &raw.layer1_lamps), ("layer2", &raw.layer2_lamps)];
+            let mut layer = 0;
+            let layer_lamps = lamps.map(|(n, provided)| {
+                let default = DEFAULT_LAYER_LAMPS[layer];
+                layer += 1;
+                match provided {
+                    None => default,
+                    Some(names) => lamps_from_names(names).unwrap_or_else(|bad| {
+                        eprintln!(
+                            "WARNING: config.toml [layer_indicator] {n}_lamps has \"{bad}\", which is not \
+                             \"orange\", \"green\" or \"blue\"; using the default lamp."
+                        );
+                        default
+                    }),
+                }
+            });
+            *target = Some(LayerIndicatorConfig { color, mode, layer_colors, layer_lamps })
+        }
         None => eprintln!(
             "WARNING: config.toml [layer_indicator] color = \"{color_name}\" is not recognized \
              (expected \"red\", \"green\", or \"blue\"); the layer indicator LED will not be used \
@@ -550,18 +596,50 @@ mod tests {
     #[test]
     fn apply_layer_indicator_rejects_unknown_color_and_applies_a_good_one() {
         let mut indicator: Option<LayerIndicatorConfig> = None;
-        let bad = Some(RawLayerIndicator { enabled: Some(true), color: Some("purple".to_string()) });
+        let raw = |enabled: bool, color: &str| RawLayerIndicator {
+            enabled: Some(enabled),
+            color: Some(color.to_string()),
+            mode: None,
+            layer1_color: None,
+            layer2_color: None,
+            default_lamps: None,
+            layer1_lamps: None,
+            layer2_lamps: None,
+        };
+        let bad = Some(raw(true, "purple"));
         apply_layer_indicator(&mut indicator, &bad);
         assert!(indicator.is_none());
 
-        let good = Some(RawLayerIndicator { enabled: Some(true), color: Some("blue".to_string()) });
+        let good = Some(raw(true, "blue"));
         apply_layer_indicator(&mut indicator, &good);
-        assert!(matches!(indicator.unwrap().color, ProfileLedColor::Blue));
+        let got = indicator.unwrap();
+        assert!(matches!(got.color, ProfileLedColor::Blue));
+        assert_eq!(got.mode, IndicatorMode::Lamp);
+        assert_eq!(got.layer_colors[0], parse_hex_color(DEFAULT_LAYER_COLORS[0]).unwrap());
+
+        // A bad layer color falls back to its default; a good one is kept.
+        let mut indicator3: Option<LayerIndicatorConfig> = None;
+        let colors = Some(RawLayerIndicator {
+            layer1_color: Some("nope".to_string()),
+            layer2_color: Some("112233".to_string()),
+            mode: Some("both".to_string()),
+            default_lamps: Some(vec!["green".to_string()]),
+            layer1_lamps: Some(vec!["green".to_string(), "blue".to_string()]),
+            layer2_lamps: Some(vec!["purple".to_string()]),
+            ..raw(true, "red")
+        });
+        apply_layer_indicator(&mut indicator3, &colors);
+        let got = indicator3.unwrap();
+        assert_eq!(got.layer_colors[0], parse_hex_color(DEFAULT_LAYER_COLORS[0]).unwrap());
+        assert_eq!(got.layer_colors[1], parse_hex_color("112233").unwrap());
+        assert_eq!(got.mode, IndicatorMode::Both);
+        use crate::lighting::{LAMP_BLUE, LAMP_GREEN};
+        assert_eq!(got.layer_lamps, [LAMP_GREEN, LAMP_GREEN | LAMP_BLUE, DEFAULT_LAYER_LAMPS[2]]);
 
         // enabled = false (or absent) must never turn the indicator on, even
         // with an otherwise-valid color.
         let mut indicator2: Option<LayerIndicatorConfig> = None;
-        let disabled = Some(RawLayerIndicator { enabled: Some(false), color: Some("red".to_string()) });
+        let disabled = Some(raw(false, "red"));
         apply_layer_indicator(&mut indicator2, &disabled);
         assert!(indicator2.is_none());
     }

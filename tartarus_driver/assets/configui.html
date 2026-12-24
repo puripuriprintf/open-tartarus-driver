@@ -202,12 +202,17 @@
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: 1rem;
   }
-  /* Lighting tab: LED and the layer indicator in one panel, fields packed left. */
+  /* The layer indicator's lamp checkboxes, in a row as tall as an input. */
+.lamp-checks { display: flex; gap: 0.7rem; align-items: center; min-height: 2.1rem; }
+.field .lamp-checks label { display: flex; align-items: center; gap: 0.25rem; margin: 0; font-size: 0.9rem; color: var(--text); white-space: nowrap; }
+.field .lamp-checks input { width: auto; margin: 0; }
+/* Lighting tab: LED and the layer indicator in one panel, fields packed left. */
   .light-group + .light-group { border-top: 1px solid var(--border); margin-top: 1.1rem; padding-top: 1rem; }
   .light-group h2 { margin-bottom: 0.7rem; }
   .light-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1.25rem; }
   .light-row .field { width: 11rem; }
   .light-row .field.slider-field { width: 17rem; }
+  .light-row .field.lamp-field { width: auto; }
   .light-row .field select, .light-row .field input:not([type="checkbox"]) { width: 100%; }
   .light-row .field.check label { display: flex; align-items: center; height: 2.1rem; margin: 0; color: var(--text); font-size: 0.9rem; }
   .light-row details.help { margin-bottom: 0.35rem; }
@@ -792,7 +797,47 @@
               <span data-i18n="labelLayerIndicatorEnable">Enable</span>
             </label>
           </div>
-          <div class="field" id="layer-indicator-color-field">
+          <div class="field" id="layer-indicator-mode-field">
+            <label data-i18n="labelIndicatorMode">Show it on</label>
+            <select id="layer-indicator-mode">
+              <option value="lamp" data-i18n="optIndicatorLamp">Side lamps</option>
+              <option value="keys" data-i18n="optIndicatorKeys">Key lighting</option>
+              <option value="both" data-i18n="optIndicatorBoth">Both</option>
+            </select>
+          </div>
+          <div class="field lamp-field" id="layer-indicator-lamps0-field">
+            <label data-i18n="labelLayer0Lamps">Default layer lamps</label>
+            <div class="lamp-checks" id="layer-indicator-lamps0">
+              <label><input type="checkbox" value="orange"><span data-i18n="optLampOrange">Orange</span></label>
+              <label><input type="checkbox" value="green"><span data-i18n="optLampGreen">Green</span></label>
+              <label><input type="checkbox" value="blue"><span data-i18n="optLampBlue">Blue</span></label>
+            </div>
+          </div>
+          <div class="field lamp-field" id="layer-indicator-lamps1-field">
+            <label data-i18n="labelLayer1Lamps">Layer1 lamps</label>
+            <div class="lamp-checks" id="layer-indicator-lamps1">
+              <label><input type="checkbox" value="orange"><span data-i18n="optLampOrange">Orange</span></label>
+              <label><input type="checkbox" value="green"><span data-i18n="optLampGreen">Green</span></label>
+              <label><input type="checkbox" value="blue"><span data-i18n="optLampBlue">Blue</span></label>
+            </div>
+          </div>
+          <div class="field lamp-field" id="layer-indicator-lamps2-field">
+            <label data-i18n="labelLayer2Lamps">Layer2 lamps</label>
+            <div class="lamp-checks" id="layer-indicator-lamps2">
+              <label><input type="checkbox" value="orange"><span data-i18n="optLampOrange">Orange</span></label>
+              <label><input type="checkbox" value="green"><span data-i18n="optLampGreen">Green</span></label>
+              <label><input type="checkbox" value="blue"><span data-i18n="optLampBlue">Blue</span></label>
+            </div>
+          </div>
+          <div class="field" id="layer-indicator-layer1-field">
+            <label data-i18n="labelLayer1Color">Layer1 color</label>
+            <input type="color" id="layer-indicator-layer1">
+          </div>
+          <div class="field" id="layer-indicator-layer2-field">
+            <label data-i18n="labelLayer2Color">Layer2 color</label>
+            <input type="color" id="layer-indicator-layer2">
+          </div>
+          <div class="field" id="layer-indicator-color-field" style="display:none">
             <label data-i18n="labelColor">Color</label>
             <select id="layer-indicator-color">
               <option value="red" data-i18n="optColorRed">Red</option>
@@ -927,7 +972,19 @@ const I18N = {
     optColorRed: "Red",
     optColorGreen: "Green",
     optColorBlue: "Blue",
-    hintLayerIndicatorHtml: 'When on, a side lamp lights up while Layer1 or Layer2 is in use (off on Default).<br>It\'s a separate lamp from the key lighting, so it doesn\'t get in its way.<br>If it doesn\'t light up, see <code>logs\\run.log</code>.',
+    labelIndicatorMode: "Show it on",
+    optIndicatorLamp: "Side lamps",
+    optIndicatorKeys: "Key lighting",
+    optIndicatorBoth: "Both",
+    labelLayer0Lamps: "Default layer lamps",
+    labelLayer1Lamps: "Layer1 lamps",
+    labelLayer2Lamps: "Layer2 lamps",
+    optLampOrange: "Orange",
+    optLampGreen: "Green",
+    optLampBlue: "Blue",
+    labelLayer1Color: "Layer1 key color",
+    labelLayer2Color: "Layer2 key color",
+    hintLayerIndicatorHtml: 'When on, the keypad shows which layer is in use.<br><b>Side lamps</b>: the lamps ticked for the layer in use (orange, green, blue, on the side of the keypad) light, Default included; all go out when the driver quits.<br><b>Key lighting</b>: the keys light in the color chosen for that layer; back on Default they return to the Lighting setting (spectrum when that is "Don\'t change").',
     btnSave: "Save",
     presetLabel: "Preset",
     presetNone: "(none picked)",
@@ -1122,12 +1179,24 @@ const I18N = {
     optDirRight: "右",
     labelSpeed: "速度 (1-4)",
     hintLightingHtml: '「変更しない」を選ぶと、今の光り方のままにします。<br>それ以外を選ぶと、ドライバーの起動時にその光り方にします。<br>思いどおりに光らないときは <code>logs\\run.log</code> を見てください。',
-    panelLayerIndicator: "レイヤー表示ランプ",
+    panelLayerIndicator: "レイヤー表示",
     labelLayerIndicatorEnable: "有効にする",
     optColorRed: "赤",
     optColorGreen: "緑",
     optColorBlue: "青",
-    hintLayerIndicatorHtml: '有効にすると、Layer1・Layer2 を使っている間、側面のランプが点灯します(通常レイヤーでは消えます)。<br>キーの照明とは別のランプなので、照明の邪魔はしません。<br>点灯しないときは <code>logs\\run.log</code> を見てください。',
+    labelIndicatorMode: "表示する場所",
+    optIndicatorLamp: "側面のランプ",
+    optIndicatorKeys: "キーの照明",
+    optIndicatorBoth: "両方",
+    labelLayer0Lamps: "通常レイヤーで点けるランプ",
+    labelLayer1Lamps: "Layer1 で点けるランプ",
+    labelLayer2Lamps: "Layer2 で点けるランプ",
+    optLampOrange: "オレンジ",
+    optLampGreen: "グリーン",
+    optLampBlue: "ブルー",
+    labelLayer1Color: "Layer1 のキーの色",
+    labelLayer2Color: "Layer2 のキーの色",
+    hintLayerIndicatorHtml: '有効にすると、今どのレイヤーを使っているかがわかるように光らせます。<br><b>側面のランプ</b>：キーパッドの側面にあるオレンジ・グリーン・ブルーのランプのうち、今のレイヤー(通常レイヤーも)でチェックしたものが点きます。ドライバーを終了すると、すべて消えます。<br><b>キーの照明</b>：キーがそのレイヤーで選んだ色で光り、通常レイヤーに戻ると「ライティング」の設定に戻ります(「変更しない」のときは spectrum)。',
     btnSave: "保存",
     presetLabel: "プリセット",
     presetNone: "(選んでいません)",
@@ -1430,6 +1499,8 @@ const V2_TEXT = {
     winusbAboutHtml: "On the Tartarus V2, WinUSB is needed to remap <b>any</b> of its keys: with it on, this driver reads every key, the D-pad, the thumb button and the wheel.<br>While it is on, <b>Razer Synapse can't find the Tartarus V2, even with this driver stopped</b>, and the keypad types nothing unless this driver is running. Turn it off to use Synapse.<br>Support for the V2 is experimental (never tried on a real one): if its keys don't respond, turn WinUSB off again.<br>Windows asks for administrator rights each time. Takes effect right away; no need to Save.",
     dlgWinusbOnText: "Every key, the D-pad, the thumb button and the wheel can then be remapped. The Tartarus V2 types nothing while this driver isn't running, and Razer Synapse won't find it until you turn WinUSB off again. Support for the V2 is experimental: if its keys don't respond, turn WinUSB off. Windows asks for administrator rights.",
     dlgWinusbOffText: "All of its keys go back to their normal behavior, and Razer Synapse can find the Tartarus V2 again. Windows asks for administrator rights.",
+    panelLayerIndicator: "Layer Indicator",
+    hintLayerIndicatorHtml: 'When on, a side lamp lights up while Layer1 or Layer2 is in use (off on Default).<br>It\'s a separate lamp from the key lighting, so it doesn\'t get in its way.<br>If it doesn\'t light up, see <code>logs\\run.log</code>.',
     deviceTag: "Tartarus V2 · experimental",
     deviceTagTitle: "Tartarus V2 support was built from public information without a real V2, so parts of it may not work. If keys don't respond, the log (run.log) shows what the keypad sent.",
   },
@@ -1439,6 +1510,8 @@ const V2_TEXT = {
     winusbAboutHtml: "Tartarus V2 では、<b>どのキー</b>の割り当てを変えるにも WinUSB が要ります。入れると、このドライバーがすべてのキー・十字キー・親指ボタン・ホイールを読み取ります。<br>入れている間は、<b>このドライバーを止めていても Razer Synapse が Tartarus V2 を認識せず</b>、このドライバーが動いていないとキーを押しても何も入力されません。Synapse を使うときは外してください。<br>V2 への対応は試験的です（実機では確かめていません）。キーが反応しないときは WinUSB を外してください。<br>切り替えるたびに Windows の管理者の確認が出ます。すぐに反映され、「保存」は要りません。",
     dlgWinusbOnText: "すべてのキー・十字キー・親指ボタン・ホイールの割り当てを変えられるようになります。このドライバーが動いていない間は Tartarus V2 を押しても何も入力されず、外すまでは Razer Synapse も認識しません。V2 への対応は試験的なので、キーが反応しないときは外してください。Windows の管理者の確認が出ます。",
     dlgWinusbOffText: "すべてのキーが普通の動きに戻り、Razer Synapse で Tartarus V2 を認識できるようになります。Windows の管理者の確認が出ます。",
+    panelLayerIndicator: "レイヤー表示ランプ",
+    hintLayerIndicatorHtml: '有効にすると、Layer1・Layer2 を使っている間、側面のランプが点灯します(通常レイヤーでは消えます)。<br>キーの照明とは別のランプなので、照明の邪魔はしません。<br>点灯しないときは <code>logs\\run.log</code> を見てください。',
     deviceTag: "Tartarus V2・試験的",
     deviceTagTitle: "Tartarus V2 への対応は、実機なしに公開されている情報をもとに作ったため、動かないところがあるかもしれません。キーが反応しないときは、ログ（run.log）にキーパッドから届いた内容が出ています。",
   },
@@ -1452,6 +1525,30 @@ function v2Text(text, lang) {
   return text.replace(/Hyper Response \(thumb button\)/g, 'Thumb button').replace(/Hyper Response button/g, 'thumb button')
     .replace(/(, | and | the )Hyper Response/g, (m, w) => (w === ' the ' ? ' the ' : w + 'the ') + 'thumb button')
     .replace(/Hyper Response/g, 'Thumb button').replace(/Tartarus Pro/g, 'Tartarus V2');
+}
+
+// The Pro's layer indicator: the lamp checkboxes and/or the key colors, as
+// "Show it on" says. The V2 has its own field instead (applyDevice).
+const INDICATOR_PRO_FIELDS = {
+  lamp: ['layer-indicator-lamps0-field', 'layer-indicator-lamps1-field', 'layer-indicator-lamps2-field'],
+  keys: ['layer-indicator-layer1-field', 'layer-indicator-layer2-field'],
+};
+function updateIndicatorFields() {
+  const v2 = DEVICE.model === 'v2';
+  const mode = document.getElementById('layer-indicator-mode').value;
+  document.getElementById('layer-indicator-mode-field').style.display = v2 ? 'none' : '';
+  for (const [kind, ids] of Object.entries(INDICATOR_PRO_FIELDS)) {
+    const show = !v2 && (mode === kind || mode === 'both');
+    for (const id of ids) document.getElementById(id).style.display = show ? '' : 'none';
+  }
+}
+function setLamps(n, names) {
+  for (const box of document.querySelectorAll(`#layer-indicator-lamps${n} input`)) {
+    box.checked = names.includes(box.value);
+  }
+}
+function getLamps(n) {
+  return [...document.querySelectorAll(`#layer-indicator-lamps${n} input`)].filter(b => b.checked).map(b => b.value);
 }
 
 function applyDevice(info) {
@@ -1468,6 +1565,8 @@ function applyDevice(info) {
   tag.dataset.i18n = 'deviceTag';
   tag.hidden = false;
   document.querySelector('#main-tabs [data-main-tab="sensitivity"]').hidden = true;
+  document.getElementById('layer-indicator-color-field').style.display = '';
+  updateIndicatorFields();
   if (document.querySelector('.section.active')?.dataset.section === 'sensitivity') setMainTab('keys');
 }
 
@@ -1526,6 +1625,13 @@ function applyConfigToPage(config) {
 
   document.getElementById('layer-indicator-enabled').checked = config.layer_indicator_enabled;
   document.getElementById('layer-indicator-color').value = config.layer_indicator_color;
+  document.getElementById('layer-indicator-mode').value = config.layer_indicator_mode || 'lamp';
+  setLamps(0, config.layer_indicator_default_lamps || []);
+  setLamps(1, config.layer_indicator_layer1_lamps || ['orange']);
+  setLamps(2, config.layer_indicator_layer2_lamps || ['blue']);
+  updateIndicatorFields();
+  document.getElementById('layer-indicator-layer1').value = '#' + (config.layer_indicator_layer1_color || 'FF6000');
+  document.getElementById('layer-indicator-layer2').value = '#' + (config.layer_indicator_layer2_color || '00A0FF');
   if (selectedSlot) selectSlot(selectedSlot);
   if (currentView === 'table') buildTableView();
   markSaved();
@@ -2529,6 +2635,12 @@ function collectPayload() {
     lighting_reactive_speed: Number(document.getElementById('lighting-speed').value),
     layer_indicator_enabled: document.getElementById('layer-indicator-enabled').checked,
     layer_indicator_color: document.getElementById('layer-indicator-color').value,
+    layer_indicator_mode: document.getElementById('layer-indicator-mode').value,
+    layer_indicator_default_lamps: getLamps(0),
+    layer_indicator_layer1_lamps: getLamps(1),
+    layer_indicator_layer2_lamps: getLamps(2),
+    layer_indicator_layer1_color: document.getElementById('layer-indicator-layer1').value.replace('#', '').toUpperCase(),
+    layer_indicator_layer2_color: document.getElementById('layer-indicator-layer2').value.replace('#', '').toUpperCase(),
     language: currentLang,
   };
 }
@@ -3271,6 +3383,7 @@ document.querySelectorAll('#layer-tabs button').forEach(b => {
   b.addEventListener('click', () => setLayerTab(Number(b.dataset.tabLayer)));
 });
 document.getElementById('lighting-effect').addEventListener('change', updateLightingFieldVisibility);
+document.getElementById('layer-indicator-mode').addEventListener('change', updateIndicatorFields);
 document.getElementById('calib-toggle-btn').addEventListener('click', toggleCalibration);
 wireSensEditor();
 // main keeps room for its scrollbar (scrollbar-gutter: stable); tell the
