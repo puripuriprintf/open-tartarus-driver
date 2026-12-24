@@ -400,6 +400,18 @@ fn mouse_input_for(action: vkname::MouseAction, key_up: bool) -> Option<(MOUSE_E
     })
 }
 
+/// Hands one input event to Windows. Under `cargo test` nothing is sent:
+/// tests drive the same key paths as the real driver (emulate.rs presses
+/// key05, which types "5"), and those keys used to land in whatever window
+/// had the focus while the tests ran.
+fn send_input(input: INPUT) {
+    if cfg!(test) {
+        return;
+    }
+    unsafe {
+        SendInput(&[input], std::mem::size_of::<INPUT>() as i32);
+    }
+}
 fn send_mouse(action: vkname::MouseAction, key_up: bool) {
     let Some((flags, data)) = mouse_input_for(action, key_up) else { return };
     let input = INPUT {
@@ -408,9 +420,7 @@ fn send_mouse(action: vkname::MouseAction, key_up: bool) {
             mi: MOUSEINPUT { dx: 0, dy: 0, mouseData: data, dwFlags: flags, time: 0, dwExtraInfo: 0 },
         },
     };
-    unsafe {
-        SendInput(&[input], std::mem::size_of::<INPUT>() as i32);
-    }
+    send_input(input);
 }
 
 fn send_key(vk: VIRTUAL_KEY, key_up: bool) {
@@ -473,9 +483,7 @@ fn send_keyboard(vk: VIRTUAL_KEY, key_up: bool) {
         r#type: INPUT_KEYBOARD,
         Anonymous: INPUT_0 { ki },
     };
-    unsafe {
-        SendInput(&[input], std::mem::size_of::<INPUT>() as i32);
-    }
+    send_input(input);
 }
 
 // v1.1.0: an analog key may hold modifiers around its key ("LCTRL+C"). Two
