@@ -7,9 +7,9 @@
 <a name="english"></a>
 ## English
 
-### v1.2.0
+### v1.1.1
 
-- **Added**: the tray menu has "ログのフォルダーを開く" (open the log folder): it opens `logs` (`run.log`, `run-before-restart.log`) in Explorer.
+- **Changed**: the tray menu has "ログのフォルダーを開く" (open the log folder): it opens `logs` (`run.log`, `run-before-restart.log`) in Explorer.
 
 ### v1.1.0
 
@@ -97,9 +97,9 @@ Initial public release.
 <a name="japanese"></a>
 ## 日本語
 
-### v1.2.0
+### v1.1.1
 
-- **追加**: タスクトレイのメニューに「ログのフォルダーを開く」を加えた。`logs` フォルダー(`run.log`・`run-before-restart.log`)をエクスプローラーで開く。
+- **変更**: タスクトレイのメニューに「ログのフォルダーを開く」を加えた。`logs` フォルダー(`run.log`・`run-before-restart.log`)をエクスプローラーで開く。
 
 ### v1.1.0
 
