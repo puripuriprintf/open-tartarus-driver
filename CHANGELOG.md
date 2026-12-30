@@ -7,6 +7,10 @@
 <a name="english"></a>
 ## English
 
+### v1.2.0
+
+- **Added**: the tray menu has "ログのフォルダーを開く" (open the log folder): it opens `logs` (`run.log`, `run-before-restart.log`) in Explorer.
+
 ### v1.1.0
 
 - **Changed**: `configui` has a new design. A menu on the left (a bar at the top in a narrow window) switches between Keys / Sensitivity / Lighting / Settings and holds the language list and the Save button, which shows when something isn't saved yet; keys with unsaved changes carry a dot. The preset list is at the top right of every page. Four themes, picked on the Settings page from small pictures in their own colors: "Match Windows" (the default), "Razer (black × green)", "Dark" and "Light". Key editing is quicker: the assignment is shown as key caps, "Press a key to set" is the large button, every key is listed by group right under it (picking several makes a combination, e.g. Ctrl then C), a search box finds any key as you type (`f13`, `volume`, `音量`, `ctrl c` — modifier words make a combination) instead of the three dropdowns, "No assignment" and "Undo (this key only)" are one click, and the arrow keys move between the keys of the picture. Nothing on the page moves or resizes when you click something. The Keys and Sensitivity pages no longer have the table view (the classic page still does). The layout keeps working from a phone-sized window up to a wide screen. Every setting is the same as before, and the previous page is kept: `[configui] ui = "classic"` in `config.toml` brings it back.
@@ -92,6 +96,10 @@ Initial public release.
 
 <a name="japanese"></a>
 ## 日本語
+
+### v1.2.0
+
+- **追加**: タスクトレイのメニューに「ログのフォルダーを開く」を加えた。`logs` フォルダー(`run.log`・`run-before-restart.log`)をエクスプローラーで開く。
 
 ### v1.1.0
 

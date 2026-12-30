@@ -14,6 +14,7 @@
 // glance version info; "自動アップデート" turns automatic updates on or off
 // (a check mark when on; update.rs: a check at start, at most every 6 hours;
 // the GitHub page itself is linked from the settings page instead);
+// "ログのフォルダーを開く" opens logs\ (run.log) in Explorer;
 // "終了" sets the same SHUTDOWN_REQUESTED flag the console Ctrl handler uses,
 // so the main analog-read loop exits through its normal cleanup path (force-
 // releasing any held key) exactly the same way either shutdown trigger would.
@@ -43,6 +44,7 @@ const IDM_OPEN_SETTINGS: usize = 1;
 const IDM_QUIT: usize = 2;
 const IDM_VERSION: usize = 3;
 const IDM_AUTO_UPDATE: usize = 4;
+const IDM_OPEN_LOGS: usize = 5;
 const TRAY_ICON_ID: u32 = 1;
 const CLASS_NAME: PCWSTR = w!("TartarusDriverTrayWindowClass");
 const WM_POWERBROADCAST: u32 = 0x0218;
@@ -110,6 +112,7 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
         WM_COMMAND => {
             match wparam.0 & 0xffff {
                 IDM_OPEN_SETTINGS => open_settings_page(),
+                IDM_OPEN_LOGS => open_log_folder(),
                 IDM_AUTO_UPDATE => {
                     let on = !crate::update::load_state(&crate::app_root()).auto;
                     if let Err(e) = crate::update::set_auto(on) {
@@ -164,6 +167,7 @@ fn show_context_menu(hwnd: HWND) {
         let _ = AppendMenuW(menu, MF_STRING, IDM_OPEN_SETTINGS, w!("設定を開く (configui)"));
         // In bold: what double-clicking the icon does.
         let _ = SetMenuDefaultItem(menu, IDM_OPEN_SETTINGS as u32, 0);
+        let _ = AppendMenuW(menu, MF_STRING, IDM_OPEN_LOGS, w!("ログのフォルダーを開く"));
         let version_label = to_wide(&format!("バージョン: v{}", crate::VERSION));
         let _ = AppendMenuW(
             menu,
@@ -188,6 +192,17 @@ fn show_context_menu(hwnd: HWND) {
         // elsewhere.
         let _ = SetForegroundWindow(hwnd);
         let _ = TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_LEFTALIGN, point.x, point.y, 0, hwnd, None);
+    }
+}
+
+/// Opens logs\ (run.log, run-before-restart.log) in Explorer, made first if
+/// it isn't there yet.
+fn open_log_folder() {
+    let dir = crate::app_root().join("logs");
+    let _ = std::fs::create_dir_all(&dir);
+    let path = to_wide(&dir.to_string_lossy());
+    unsafe {
+        let _ = ShellExecuteW(None, w!("open"), PCWSTR(path.as_ptr()), None, None, SW_SHOWNORMAL);
     }
 }
 
