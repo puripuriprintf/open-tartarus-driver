@@ -30,7 +30,8 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyWindow,
-    DispatchMessageW, GetCursorPos, GetMessageW, LoadIconW, PostQuitMessage, RegisterClassExW,
+    DispatchMessageW, GetCursorPos, GetMessageW, GetSystemMetrics, LoadIconW, LoadImageW, PostQuitMessage,
+    RegisterClassExW, IMAGE_ICON, LR_DEFAULTCOLOR, SM_CXSMICON, SM_CYSMICON,
     SetForegroundWindow, SetMenuDefaultItem, TrackPopupMenu, TranslateMessage, HICON,
     IDI_APPLICATION, MF_CHECKED, MF_DISABLED, MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, SW_SHOWNORMAL,
     TPM_LEFTALIGN, TPM_RIGHTBUTTON, WM_APP, WM_COMMAND, WM_DESTROY, WM_LBUTTONDBLCLK,
@@ -244,7 +245,19 @@ pub fn spawn_tray_icon_thread() {
 
         TRAY_HWND.store(hwnd.0 as isize, Ordering::SeqCst);
 
-        let icon: HICON = LoadIconW(None, IDI_APPLICATION).unwrap_or_default();
+        // The exe's own icon (resource 1, assets/icon.rc) at the small-icon
+        // size the tray uses; Windows' plain application icon if it's missing.
+        let icon: HICON = LoadImageW(
+            hinstance,
+            PCWSTR(1 as _),
+            IMAGE_ICON,
+            GetSystemMetrics(SM_CXSMICON),
+            GetSystemMetrics(SM_CYSMICON),
+            LR_DEFAULTCOLOR,
+        )
+        .map(|h| HICON(h.0))
+        .or_else(|_| LoadIconW(None, IDI_APPLICATION))
+        .unwrap_or_default();
         let mut nid = NOTIFYICONDATAW {
             cbSize: size_of::<NOTIFYICONDATAW>() as u32,
             hWnd: hwnd,

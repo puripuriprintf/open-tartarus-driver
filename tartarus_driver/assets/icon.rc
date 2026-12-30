@@ -1,0 +1,3 @@
+// The exe's icon (made by make_icon.py). Resource id 1 is also what the tray
+// icon loads (tray.rs). Windows shows the first icon of an exe as its icon.
+1 ICON "icon.ico"
