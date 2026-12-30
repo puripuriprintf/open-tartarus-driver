@@ -188,6 +188,7 @@
     border: 1px solid currentColor; border-radius: 999px; padding: 0 0.5rem;
     white-space: nowrap; cursor: help;
   }
+  .ext-link { color: var(--accent); font-weight: 600; }
   .main-tabs { display: flex; flex-direction: column; gap: 0.2rem; }
   .main-tabs button {
     display: flex; align-items: center; gap: 0.65rem;
@@ -908,14 +909,6 @@
             <label data-i18n="labelLayer2Color">Layer2 color</label>
             <input type="color" id="layer-indicator-layer2">
           </div>
-          <div class="field" id="layer-indicator-color-field" style="display:none">
-            <label data-i18n="labelColor">Color</label>
-            <select id="layer-indicator-color">
-              <option value="red" data-i18n="optColorRed">Red</option>
-              <option value="green" data-i18n="optColorGreen">Green</option>
-              <option value="blue" data-i18n="optColorBlue">Blue</option>
-            </select>
-          </div>
         </div>
       </div>
     </div>
@@ -943,6 +936,24 @@
         </div>
         <p class="setting-note" id="winusb-msg" hidden></p>
         <p class="setting-note" data-i18n-html="winusbAboutHtml"></p>
+      </div>
+      <div class="light-group" id="update-group" hidden>
+        <div class="group-head"><h2 data-i18n="panelUpdate">Updates</h2></div>
+        <label class="setting-check"><input type="checkbox" id="update-auto"><span data-i18n="updateAutoLabel">Update automatically</span></label>
+        <p class="setting-note" data-i18n="updateAutoHint"></p>
+        <p class="setting-note" id="update-last"></p>
+        <div class="winusb-row update-backup-row">
+          <span class="winusb-state" id="update-backup"></span>
+          <button type="button" id="update-rollback-btn" class="secondary" data-i18n="btnRollback" hidden>Go back to it</button>
+        </div>
+        <p class="setting-note" id="update-msg" hidden></p>
+        <p class="setting-note warn" id="update-tray-only" data-i18n="updateRollbackTrayOnly" hidden></p>
+        <p class="setting-note" data-i18n="updateRollbackHint"></p>
+      </div>
+      <div class="light-group">
+        <div class="group-head"><h2 data-i18n="panelAbout">About</h2></div>
+        <p class="setting-note" data-i18n="aboutText"></p>
+        <p class="setting-note"><a id="github-link" class="ext-link" href="https://github.com/puripuriprintf/open-tartarus-driver" target="_blank" rel="noopener" data-i18n="linkGithub">Open the GitHub page</a></p>
       </div>
       <div class="light-group">
         <div class="group-head"><h2 data-i18n="panelClassicUi">Classic page</h2></div>
@@ -992,6 +1003,13 @@ const I18N = {
     editorAnalogTitle: "key{n} ({layer})",
     editorDpadTitle: "D-pad: {dir}",
     editorWheelTitle: "Wheel: {what}",
+    labelThumbMiddle: "Middle thumb button",
+    labelThumbBottom: "Bottom thumb button",
+    capThumbMiddle: "Middle",
+    capThumbBottom: "Bottom",
+    labelStickPress: "Stick press",
+    deviceStick: "Stick",
+    deviceThumbs: "Thumb buttons",
     subtitleHtml: '"Save" applies the settings. If the driver is running, they take effect within about a second (no restart needed).',
     thKey: "Key",
     thAssignment: "Assigned Key",
@@ -1133,6 +1151,24 @@ const I18N = {
     autostartHint: "Starts tartarus_driver.exe in the tray when you sign in to Windows. Takes effect right away; no need to Save.",
     autostartElsewhereHint: "A tartarus_driver.exe in another folder is set to start with Windows. Untick and tick this again to use the one in this folder instead.",
     panelStartup: "Startup",
+    panelUpdate: "Updates",
+    updateAutoLabel: "Update automatically",
+    updateAutoHint: "When the driver starts in the tray, it checks GitHub for a newer version (not again within 6 hours of the last check). If there is one, it puts it in place and restarts by itself; config.toml, presets and logs stay as they are. The tray menu has the same switch. Takes effect right away; no need to Save.",
+    updateLastCheck: "Last checked: {time}",
+    updateNeverChecked: "Not checked yet.",
+    updateBackupHas: "Previous version kept: v{version}",
+    updateBackupNone: "No previous version kept yet (one is kept at each update).",
+    btnRollback: "Go back to it",
+    updateRollbackHint: "In case the new version has a bug or misbehaves: puts back the version used before the last update and restarts the driver. That newer version isn't installed again by itself (a later one is).",
+    updateRollbackTrayOnly: "Going back works from the tray driver's settings page only.",
+    dlgRollbackTitle: "Go back to v{version}?",
+    dlgRollbackText: "The driver's files are replaced with the previous version's, and the driver restarts. Your settings (config.toml), presets and logs stay as they are. v{current} won't be installed again by itself.",
+    dlgRollbackOk: "Go back",
+    updateRollingBack: "Going back to v{version}; the driver is restarting…",
+    updateRollbackFailed: "Couldn't go back: ",
+    panelAbout: "About",
+    aboutText: "The source code, releases and bug reports are on GitHub.",
+    linkGithub: "Open the GitHub page",
     panelWinusb: "WinUSB (D-pad, Hyper Response, wheel)",
     winusbOn: "On",
     winusbOff: "Off",
@@ -1206,6 +1242,13 @@ const I18N = {
     editorAnalogTitle: "key{n} の設定({layer})",
     editorDpadTitle: "十字キー: {dir}",
     editorWheelTitle: "ホイール: {what}",
+    labelThumbMiddle: "親指ボタン（中）",
+    labelThumbBottom: "親指ボタン（下）",
+    capThumbMiddle: "中",
+    capThumbBottom: "下",
+    labelStickPress: "スティックの押し込み",
+    deviceStick: "スティック",
+    deviceThumbs: "親指ボタン",
     subtitleHtml: '「保存」を押すと設定が反映されます。ドライバーが動いていれば、約1秒で切り替わります(再起動は要りません)。',
     thKey: "キー",
     thAssignment: "割り当てるキー",
@@ -1347,6 +1390,24 @@ const I18N = {
     autostartHint: "Windows にサインインしたときに、tartarus_driver.exe をトレイで起動します。切り替えるとすぐに反映され、「保存」は要りません。",
     autostartElsewhereHint: "別のフォルダーにある tartarus_driver.exe が自動で起動するよう登録されています。チェックを外して付け直すと、このフォルダーの exe に変わります。",
     panelStartup: "起動",
+    panelUpdate: "アップデート",
+    updateAutoLabel: "自動でアップデートする",
+    updateAutoHint: "トレイでドライバーを起動したときに、GitHub に新しい版がないかを確かめます（前に確かめてから 6 時間は確かめません）。新しい版があれば入れ替えて、自動で起動し直します。config.toml・プリセット・ログはそのまま残ります。トレイのメニューからも切り替えられます。切り替えるとすぐに反映され、「保存」は要りません。",
+    updateLastCheck: "最後に確かめた日時：{time}",
+    updateNeverChecked: "まだ確かめていません。",
+    updateBackupHas: "1 つ前の版：v{version}",
+    updateBackupNone: "1 つ前の版はまだありません（アップデートするたびに残します）。",
+    btnRollback: "この版に戻す",
+    updateRollbackHint: "新しい版に不具合や誤作動があったときの保険です。最後のアップデートの前に使っていた版に戻し、ドライバーを起動し直します。戻す前の新しい版は、そのあと自動では入れません（もっと新しい版が出たら入れます）。",
+    updateRollbackTrayOnly: "戻すのは、トレイのドライバーの設定画面からだけできます。",
+    dlgRollbackTitle: "v{version} に戻しますか？",
+    dlgRollbackText: "ドライバーのファイルを 1 つ前の版に入れ替えて、ドライバーを起動し直します。設定（config.toml）・プリセット・ログはそのまま残ります。v{current} は、そのあと自動では入れません。",
+    dlgRollbackOk: "戻す",
+    updateRollingBack: "v{version} に戻しています。ドライバーを起動し直しています…",
+    updateRollbackFailed: "戻せませんでした：",
+    panelAbout: "このソフトについて",
+    aboutText: "ソースコード・リリース・不具合の報告は GitHub にあります。",
+    linkGithub: "GitHub のページを開く",
     panelWinusb: "WinUSB（十字キー・Hyper Response・ホイール）",
     winusbOn: "オン",
     winusbOff: "オフ",
@@ -1462,6 +1523,7 @@ function applyLanguage(lang) {
   if (DEVICE.model) document.getElementById('device-tag').title = I18N[lang].deviceTagTitle;
   renderAutostart();
   renderWinusb();
+  renderUpdate();
   renderPresetSelect();
   updateCalibButtonText();
   if (state.analog.length) {
@@ -1633,8 +1695,12 @@ function pickerValue(idPrefix) {
 // the Tartarus Pro; for the experimental Tartarus V2 its names are swapped,
 // the WinUSB texts say that every key needs it, and the Sensitivity tab
 // (analog keys only) is hidden.
-let DEVICE = { model: null, analog: true, experimental: false };
-const DEVICE_PIDS = { pro: 580, v2: 555 }; // as Synapse exports write them
+let DEVICE = { model: null, analog: true, experimental: false, keys: 20 };
+const DEVICE_PIDS = { pro: 580, v2: 555, v2pro: 747 }; // as Synapse exports write them
+// How many keys (key01..) the keypad has: 27 on the Tartarus V2 Pro. The
+// settings always hold 27; the Pro and the V2 use the first 20.
+const MAX_KEYS = 27;
+function keyCount() { return DEVICE.keys || 20; }
 const V2_TEXT = {
   en: {
     panelAnalog: "Keys (20 keys)",
@@ -1642,8 +1708,6 @@ const V2_TEXT = {
     winusbAboutHtml: "On the Tartarus V2, WinUSB is needed to remap <b>any</b> of its keys: with it on, this driver reads every key, the D-pad, the thumb button and the wheel.<br>While it is on, <b class='alert'>Razer Synapse can't find the Tartarus series, even with this driver stopped</b>, and the keypad types nothing unless this driver is running. Turn it off to use Synapse.<br>Support for the V2 is experimental (never tried on a real one): if its keys don't respond, turn WinUSB off again.<br>Windows asks for administrator rights each time. Takes effect right away; no need to Save.",
     dlgWinusbOnText: "Every key, the D-pad, the thumb button and the wheel can then be remapped. The Tartarus V2 types nothing while this driver isn't running, and Razer Synapse won't find it until you turn WinUSB off again. Support for the V2 is experimental: if its keys don't respond, turn WinUSB off. Windows asks for administrator rights.",
     dlgWinusbOffText: "All of its keys go back to their normal behavior, and Razer Synapse can find the Tartarus series again. Windows asks for administrator rights.",
-    panelLayerIndicator: "Layer Indicator",
-    hintLayerIndicatorHtml: 'When on, a side lamp lights up while Layer1 or Layer2 is in use (off on Default).<br>It\'s a separate lamp from the key lighting, so it doesn\'t get in its way.<br>If it doesn\'t light up, see <code>logs\\run.log</code>.',
     deviceTag: "Tartarus V2 · experimental",
     deviceTagTitle: "Tartarus V2 support was built from public information without a real V2, so parts of it may not work. If keys don't respond, the log (run.log) shows what the keypad sent.",
   },
@@ -1653,12 +1717,44 @@ const V2_TEXT = {
     winusbAboutHtml: "Tartarus V2 では、<b>どのキー</b>の割り当てを変えるにも WinUSB が要ります。入れると、このドライバーがすべてのキー・十字キー・親指ボタン・ホイールを読み取ります。<br>入れている間は、<b class='alert'>このドライバーを止めていても Razer Synapse が Tartarus series を認識せず</b>、このドライバーが動いていないとキーを押しても何も入力されません。Synapse を使うときは外してください。<br>V2 への対応は試験的です（実機では確かめていません）。キーが反応しないときは WinUSB を外してください。<br>切り替えるたびに Windows の管理者の確認が出ます。すぐに反映され、「保存」は要りません。",
     dlgWinusbOnText: "すべてのキー・十字キー・親指ボタン・ホイールの割り当てを変えられるようになります。このドライバーが動いていない間は Tartarus V2 を押しても何も入力されず、外すまでは Razer Synapse も認識しません。V2 への対応は試験的なので、キーが反応しないときは外してください。Windows の管理者の確認が出ます。",
     dlgWinusbOffText: "すべてのキーが普通の動きに戻り、Razer Synapse で Tartarus series を認識できるようになります。Windows の管理者の確認が出ます。",
-    panelLayerIndicator: "レイヤー表示ランプ",
-    hintLayerIndicatorHtml: '有効にすると、Layer1・Layer2 を使っている間、側面のランプが点灯します(通常レイヤーでは消えます)。<br>キーの照明とは別のランプなので、照明の邪魔はしません。<br>点灯しないときは <code>logs\\run.log</code> を見てください。',
     deviceTag: "Tartarus V2・試験的",
     deviceTagTitle: "Tartarus V2 への対応は、実機なしに公開されている情報をもとに作ったため、動かないところがあるかもしれません。キーが反応しないときは、ログ（run.log）にキーパッドから届いた内容が出ています。",
   },
 };
+
+// The Tartarus V2 Pro (experimental): 27 keys, a stick in place of the
+// D-pad, three thumb buttons (the top one in place of Hyper Response), no
+// wheel. WinUSB is needed for all of it.
+const V2PRO_TEXT = {
+  en: {
+    panelAnalog: "Analog Keys (27 keys)",
+    panelWinusb: "WinUSB (all keys, stick, thumb buttons)",
+    winusbAboutHtml: "On the Tartarus V2 Pro, WinUSB is needed to remap <b>any</b> of its keys: with it on, this driver reads every key (with its depth), the stick and the thumb buttons.<br>While it is on, <b class='alert'>Razer Synapse can't find the Tartarus series, even with this driver stopped</b>, and the keypad types nothing unless this driver is running. Turn it off to use Synapse.<br>Support for the V2 Pro is experimental (never tried on a real one): if its keys don't respond, turn WinUSB off again.<br>Windows asks for administrator rights each time. Takes effect right away; no need to Save.",
+    dlgWinusbOnText: "Every key, the stick and the thumb buttons can then be remapped. The Tartarus V2 Pro types nothing while this driver isn't running, and Razer Synapse won't find it until you turn WinUSB off again. Support for the V2 Pro is experimental: if its keys don't respond, turn WinUSB off. Windows asks for administrator rights.",
+    dlgWinusbOffText: "All of its keys go back to their normal behavior, and Razer Synapse can find the Tartarus series again. Windows asks for administrator rights.",
+    deviceTag: "Tartarus V2 Pro · experimental",
+    deviceTagTitle: "Tartarus V2 Pro support was built from public information without a real V2 Pro, so parts of it may not work. If keys don't respond, the log (run.log) shows what the keypad sent.",
+  },
+  ja: {
+    panelAnalog: "アナログキー (27キー)",
+    panelWinusb: "WinUSB（すべてのキー・スティック・親指ボタン）",
+    winusbAboutHtml: "Tartarus V2 Pro では、<b>どのキー</b>の割り当てを変えるにも WinUSB が要ります。入れると、このドライバーがすべてのキー（押し込みの深さも）・スティック・親指ボタンを読み取ります。<br>入れている間は、<b class='alert'>このドライバーを止めていても Razer Synapse が Tartarus series を認識せず</b>、このドライバーが動いていないとキーを押しても何も入力されません。Synapse を使うときは外してください。<br>V2 Pro への対応は試験的です（実機では確かめていません）。キーが反応しないときは WinUSB を外してください。<br>切り替えるたびに Windows の管理者の確認が出ます。すぐに反映され、「保存」は要りません。",
+    dlgWinusbOnText: "すべてのキー・スティック・親指ボタンの割り当てを変えられるようになります。このドライバーが動いていない間は Tartarus V2 Pro を押しても何も入力されず、外すまでは Razer Synapse も認識しません。V2 Pro への対応は試験的なので、キーが反応しないときは外してください。Windows の管理者の確認が出ます。",
+    dlgWinusbOffText: "すべてのキーが普通の動きに戻り、Razer Synapse で Tartarus series を認識できるようになります。Windows の管理者の確認が出ます。",
+    deviceTag: "Tartarus V2 Pro・試験的",
+    deviceTagTitle: "Tartarus V2 Pro への対応は、実機なしに公開されている情報をもとに作ったため、動かないところがあるかもしれません。キーが反応しないときは、ログ（run.log）にキーパッドから届いた内容が出ています。",
+  },
+};
+
+// "Hyper Response" -> the top thumb button, "D-pad" -> the stick.
+function v2proText(text, lang) {
+  if (lang === 'ja') {
+    return text.replace(/Hyper Response ?(\(親指のボタン\)|（親指のボタン）|ボタン)?/g, '親指ボタン（上）')
+      .replace(/十字キー ?\(D-pad\)/g, 'スティック').replace(/十字キー/g, 'スティック');
+  }
+  return text.replace(/Hyper Response \(thumb button\)/g, 'Top thumb button').replace(/Hyper Response button/g, 'top thumb button')
+    .replace(/Hyper Response/g, 'Top thumb button').replace(/D-pad/g, 'Stick').replace(/d-pad/g, 'stick');
+}
 
 // "Hyper Response" -> the thumb button.
 function v2Text(text, lang) {
@@ -1670,18 +1766,16 @@ function v2Text(text, lang) {
     .replace(/Hyper Response/g, 'Thumb button');
 }
 
-// The Pro's layer indicator: the lamp checkboxes and/or the key colors, as
-// "Show it on" says. The V2 has its own field instead (applyDevice).
-const INDICATOR_PRO_FIELDS = {
+// The layer indicator: the lamp checkboxes and/or the key colors, as "Show
+// it on" says. The V2 and the V2 Pro are taken to work as the Pro.
+const INDICATOR_FIELDS = {
   lamp: ['layer-indicator-lamps0-field', 'layer-indicator-lamps1-field', 'layer-indicator-lamps2-field'],
   keys: ['layer-indicator-layer1-field', 'layer-indicator-layer2-field'],
 };
 function updateIndicatorFields() {
-  const v2 = DEVICE.model === 'v2';
   const mode = document.getElementById('layer-indicator-mode').value;
-  document.getElementById('layer-indicator-mode-field').style.display = v2 ? 'none' : '';
-  for (const [kind, ids] of Object.entries(INDICATOR_PRO_FIELDS)) {
-    const show = !v2 && (mode === kind || mode === 'both');
+  for (const [kind, ids] of Object.entries(INDICATOR_FIELDS)) {
+    const show = mode === kind || mode === 'both';
     for (const id of ids) document.getElementById(id).style.display = show ? '' : 'none';
   }
 }
@@ -1700,6 +1794,15 @@ function applyDevice(info) {
   const tag = document.getElementById('device-tag');
   tag.dataset.i18n = 'deviceTag';
   tag.hidden = false;
+  if (info.model === 'v2pro') {
+    for (const lang of Object.keys(I18N)) {
+      for (const [k, v] of Object.entries(I18N[lang])) {
+        if (typeof v === 'string') I18N[lang][k] = v2proText(v, lang);
+      }
+      Object.assign(I18N[lang], V2PRO_TEXT[lang] || V2PRO_TEXT.en);
+    }
+    return;
+  }
   if (info.model !== 'v2') return;
   for (const lang of Object.keys(I18N)) {
     for (const [k, v] of Object.entries(I18N[lang])) {
@@ -1708,8 +1811,6 @@ function applyDevice(info) {
     Object.assign(I18N[lang], V2_TEXT[lang] || V2_TEXT.en);
   }
   document.querySelector('#main-tabs [data-main-tab="sensitivity"]').hidden = true;
-  document.getElementById('layer-indicator-color-field').style.display = '';
-  updateIndicatorFields();
   if (document.querySelector('.section.active')?.dataset.section === 'sensitivity') setMainTab('keys');
 }
 
@@ -1726,6 +1827,7 @@ async function init() {
   applyLanguage(config.language || 'en');
   loadAutostart();
   loadWinusb();
+  loadUpdate();
   if (versionInfo && versionInfo.version) {
     document.getElementById('version-tag').textContent = 'v' + versionInfo.version;
   }
@@ -1737,8 +1839,15 @@ async function init() {
 }
 
 // Puts a whole set of settings (GET /api/config's shape) on the page.
+// Settings from before the Tartarus V2 Pro have 20 keys: the rest are empty.
+function padKeys(list, fill) {
+  const out = (list || []).slice(0, MAX_KEYS);
+  while (out.length < MAX_KEYS) out.push(fill);
+  return out;
+}
+
 function applyConfigToPage(config) {
-  state.analog = [config.keys_default.slice(), config.keys_layer1.slice(), config.keys_layer2.slice()];
+  state.analog = [padKeys(config.keys_default, 'NONE'), padKeys(config.keys_layer1, 'NONE'), padKeys(config.keys_layer2, 'NONE')];
   state.single = {
     'dpad-left': config.dpad_left,
     'dpad-up': config.dpad_up,
@@ -1747,6 +1856,9 @@ function applyConfigToPage(config) {
     'wheel-up': config.wheel_up,
     'wheel-down': config.wheel_down,
     'middle-click': config.middle_click,
+    'thumb-middle': config.thumb_middle || 'NONE',
+    'thumb-bottom': config.thumb_bottom || 'NONE',
+    'stick-press': config.stick_press || 'NONE',
     hyper: config.hypershift_key,
   };
   buildDevice();
@@ -1767,7 +1879,6 @@ function applyConfigToPage(config) {
   updateLightingFieldVisibility();
 
   document.getElementById('layer-indicator-enabled').checked = config.layer_indicator_enabled;
-  document.getElementById('layer-indicator-color').value = config.layer_indicator_color;
   document.getElementById('layer-indicator-mode').value = config.layer_indicator_mode || 'lamp';
   setLamps(0, config.layer_indicator_default_lamps || []);
   setLamps(1, config.layer_indicator_layer1_lamps || ['orange']);
@@ -1780,10 +1891,14 @@ function applyConfigToPage(config) {
   markSaved();
 }
 
+// The per-key thresholds as loaded, for keys this keypad doesn't have.
+let perKeyLoaded = { on: [], off: [] };
 function buildPerKeyActuationTable(config) {
+  perKeyLoaded = { on: padKeys(config.per_key_t_on, null), off: padKeys(config.per_key_t_off, null) };
+  config = { ...config, per_key_t_on: perKeyLoaded.on, per_key_t_off: perKeyLoaded.off };
   const tbody = document.getElementById('perkey-body');
   const rows = [];
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < keyCount(); i++) {
     const label = 'key' + String(i + 1).padStart(2, '0');
     const hasOverride = config.per_key_t_on[i] != null && config.per_key_t_off[i] != null;
 
@@ -1871,10 +1986,38 @@ let selectedSlot = null;
 // bottom), and the thumb cluster underneath: Hyper Response, D-pad and key20
 // in one row, centered on the same line and evenly spaced (40px gaps).
 const KEY_PITCH = 72;
+// The Tartarus V2 Pro: rows of 6, 6, 6, 5 and 4 keys.
+const V2PRO_ROWS = [6, 6, 6, 5, 4];
+function v2proPos(i) {
+  let row = 0;
+  while (i >= V2PRO_ROWS[row]) i -= V2PRO_ROWS[row++];
+  return { x: i * KEY_PITCH, y: row * KEY_PITCH };
+}
 function analogPos(i) {
+  if (DEVICE.model === 'v2pro') return v2proPos(i);
   if (i === 19) return { x: 342, y: 357 }; // key20, right of the D-pad
   return { x: (i % 5) * KEY_PITCH, y: Math.floor(i / 5) * KEY_PITCH };
 }
+// The picture's size (px) on the Keys and Sensitivity tabs.
+function deviceSize() {
+  return DEVICE.model === 'v2pro' ? { w: 600, h: 396 } : { w: 490, h: 474 };
+}
+function sensDeviceSize() {
+  return DEVICE.model === 'v2pro' ? { w: 424, h: 352 } : { w: 408, h: 280 };
+}
+// The V2 Pro's thumb cluster, right of the keys: the three thumb buttons
+// (the top one is the Hyper slot), and under them the stick as four
+// directions around its press.
+const V2PRO_SLOTS = [
+  { id: 'thumb-middle', cls: 'wheel', x: 524, y: 52, label: 'labelThumbMiddle', cap: 'capThumbMiddle', plain: true },
+  { id: 'thumb-bottom', cls: 'wheel', x: 524, y: 104, label: 'labelThumbBottom', cap: 'capThumbBottom', plain: true },
+  { id: 'dpad-up', cls: 'dpad', x: 486, y: 226, label: 'labelUp', arrow: '∧' },
+  { id: 'dpad-left', cls: 'dpad', x: 428, y: 284, label: 'labelLeft', arrow: '' },
+  { id: 'stick-press', cls: 'dpad', x: 486, y: 284, label: 'labelStickPress', arrow: '●', plain: true },
+  { id: 'dpad-right', cls: 'dpad', x: 544, y: 284, label: 'labelRight', arrow: '' },
+  { id: 'dpad-down', cls: 'dpad', x: 486, y: 342, label: 'labelDown', arrow: '' },
+];
+function singleSlots() { return DEVICE.model === 'v2pro' ? V2PRO_SLOTS : SINGLE_SLOTS; }
 const SINGLE_SLOTS = [
   { id: 'wheel-up', cls: 'wheel', x: 406, y: 144, label: 'labelWheelUp', arrow: '', marker: 'up' },
   { id: 'middle-click', cls: 'wheel', x: 406, y: 188, label: 'labelMiddleClick', arrow: '', marker: 'click' },
@@ -2044,6 +2187,13 @@ function makeDeviceKey(slot, cls, x, y) {
 
 function buildDevice() {
   const device = document.getElementById('device');
+  const size = deviceSize();
+  device.style.width = size.w + 'px';
+  device.style.height = size.h + 'px';
+  if (DEVICE.model === 'v2pro') {
+    buildV2ProDevice(device);
+    return;
+  }
   const nodes = [];
   const box = document.createElement('div');
   box.className = 'wheel-box';
@@ -2079,6 +2229,27 @@ function buildDevice() {
   refreshDevice();
 }
 
+function buildV2ProDevice(device) {
+  const nodes = [];
+  const caption = (key, x, y) => {
+    const title = document.createElement('div');
+    title.className = 'wheel-title';
+    title.dataset.i18n = key;
+    title.textContent = t(key);
+    Object.assign(title.style, { left: x + 'px', top: y + 'px' });
+    return title;
+  };
+  nodes.push(caption('deviceThumbs', 444, 16), caption('deviceStick', 428, 204));
+  for (let i = 0; i < keyCount(); i++) {
+    const p = analogPos(i);
+    nodes.push(makeDeviceKey('a' + i, '', p.x, p.y));
+  }
+  nodes.push(makeDeviceKey('hyper', 'hyper', 444, 40));
+  for (const s of V2PRO_SLOTS) nodes.push(makeDeviceKey(s.id, s.cls, s.x, s.y));
+  device.replaceChildren(...nodes);
+  refreshDevice();
+}
+
 function refreshDevice() {
   document.querySelectorAll('#device .dkey').forEach(btn => {
     const slot = btn.dataset.slot;
@@ -2094,10 +2265,10 @@ function refreshDevice() {
       num.textContent = ''; // no caption: the round key is the Hyper button
       val.textContent = shortName(slotValue(slot));
     } else {
-      const def = SINGLE_SLOTS.find(s => s.id === slot);
+      const def = singleSlots().find(s => s.id === slot);
       // A D-pad slot shows its `arrow` caption, even an empty one; the
       // wheel slots (no `arrow`) show their name.
-      num.textContent = 'arrow' in def ? def.arrow : t(def.label);
+      num.textContent = 'arrow' in def ? def.arrow : t(def.cap || def.label);
       val.textContent = shortName(slotValue(slot));
     }
     btn.title = val.textContent;
@@ -2145,7 +2316,8 @@ function editorTitle(slot) {
       .replace('{layer}', layerNames[currentLayer]);
   }
   if (slot === 'hyper') return t('editorHyperTitle');
-  const def = SINGLE_SLOTS.find(s => s.id === slot);
+  const def = singleSlots().find(s => s.id === slot);
+  if (def.plain) return t(def.label);
   return slot.startsWith('dpad')
     ? t('editorDpadTitle').replace('{dir}', t(def.label))
     : t('editorWheelTitle').replace('{what}', t(def.label));
@@ -2761,7 +2933,7 @@ function buildTableView() {
   // same modifier controls as the layout editor.
   const layer = currentLayer;
   const rows = [];
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < keyCount(); i++) {
     const tr = document.createElement('tr');
     const tdLabel = document.createElement('td');
     tdLabel.textContent = 'key' + String(i + 1).padStart(2, '0');
@@ -2781,7 +2953,7 @@ function buildTableView() {
   document.getElementById('analog-body').replaceChildren(...rows);
 
   const singleField = (slot) => {
-    const def = SINGLE_SLOTS.find(s => s.id === slot);
+    const def = singleSlots().find(s => s.id === slot);
     const field = document.createElement('div');
     field.className = 'field';
     const label = document.createElement('label');
@@ -2803,7 +2975,8 @@ function buildTableView() {
     return field;
   };
   document.getElementById('table-dpad').replaceChildren(...['dpad-left', 'dpad-up', 'dpad-right', 'dpad-down'].map(singleField));
-  document.getElementById('table-wheel').replaceChildren(...['wheel-up', 'wheel-down', 'middle-click'].map(singleField));
+  document.getElementById('table-wheel').replaceChildren(
+    ...(DEVICE.model === 'v2pro' ? ['thumb-middle', 'thumb-bottom', 'stick-press'] : ['wheel-up', 'wheel-down', 'middle-click']).map(singleField));
   document.getElementById('table-hyper').replaceChildren(singleField('hyper'));
   updateLayerColumnAvailability();
 }
@@ -2830,7 +3003,7 @@ function setView(view) {
 // background tabs) — a fixed 150 ms interval made the bars visibly choppy.
 const CALIB_POLL_GAP_MS = 16;
 let calibrationTimer = null;
-const observedMax = new Array(20).fill(0);
+const observedMax = new Array(27).fill(0);
 
 function calibrationTick() {
   if (!calibrationTimer) return;
@@ -2882,7 +3055,7 @@ async function pollCalibration() {
       document.getElementById('calib-status').textContent = I18N[currentLang].calibTimeoutMsg;
       return;
     }
-    for (let i = 0; i < 20 && i < data.depths.length; i++) {
+    for (let i = 0; i < keyCount() && i < data.depths.length; i++) {
       const depth = data.depths[i];
       // peaks: the deepest value since the previous poll, so a quick press
       // between two polls still counts towards the observed max.
@@ -2916,8 +3089,8 @@ function updateLightingFieldVisibility() {
 // defaults t-on/t-off) stay the only place these values live: save() reads
 // them, and the layout view only shows and edits them.
 let sensSelected = 0;
-const sensDepth = new Array(20).fill(0);
-const sensPressed = new Array(20).fill(false);
+const sensDepth = new Array(27).fill(0);
+const sensPressed = new Array(27).fill(false);
 
 function sensThresholds(i) {
   const own = document.getElementById('perkey-enable-' + i).checked;
@@ -2929,13 +3102,17 @@ const clampPct = v => Math.max(0, Math.min(100, v / 255 * 100));
 
 function buildSensDevice() {
   const nodes = [];
-  for (let i = 0; i < 20; i++) {
+  const size = sensDeviceSize();
+  const sens = document.getElementById('sens-device');
+  sens.style.width = size.w + 'px';
+  sens.style.height = size.h + 'px';
+  for (let i = 0; i < keyCount(); i++) {
     // key20 sits right after key19 here (not down in the thumb cluster as on
     // the Keys tab): with only the analog keys shown, that leaves no gap.
-    const p = i === 19 ? { x: 4 * KEY_PITCH, y: 3 * KEY_PITCH } : analogPos(i);
+    const p = i === 19 && DEVICE.model !== 'v2pro' ? { x: 4 * KEY_PITCH, y: 3 * KEY_PITCH } : analogPos(i);
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'dkey' + (i === 19 ? ' key20' : '');
+    btn.className = 'dkey' + (i === 19 && DEVICE.model !== 'v2pro' ? ' key20' : '');
     btn.dataset.index = i;
     btn.style.left = p.x + 'px';
     btn.style.top = p.y + 'px';
@@ -3080,7 +3257,11 @@ function updateLayerColumnAvailability() {
 
 function perKeyValues(inputIdPrefix) {
   const values = [];
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < MAX_KEYS; i++) {
+    if (i >= keyCount()) {
+      values.push(perKeyLoaded[inputIdPrefix === 'perkey-ton-' ? 'on' : 'off'][i] ?? null);
+      continue;
+    }
     const enabled = document.getElementById('perkey-enable-' + i).checked;
     values.push(enabled ? Number(document.getElementById(inputIdPrefix + i).value) : null);
   }
@@ -3101,6 +3282,9 @@ function collectPayload() {
     wheel_up: state.single['wheel-up'],
     wheel_down: state.single['wheel-down'],
     middle_click: state.single['middle-click'],
+    thumb_middle: state.single['thumb-middle'],
+    thumb_bottom: state.single['thumb-bottom'],
+    stick_press: state.single['stick-press'],
     t_on: Number(document.getElementById('t-on').value),
     t_off: Number(document.getElementById('t-off').value),
     per_key_t_on: perKeyValues('perkey-ton-'),
@@ -3111,7 +3295,6 @@ function collectPayload() {
     lighting_wave_direction: document.getElementById('lighting-direction').value,
     lighting_reactive_speed: Number(document.getElementById('lighting-speed').value),
     layer_indicator_enabled: document.getElementById('layer-indicator-enabled').checked,
-    layer_indicator_color: document.getElementById('layer-indicator-color').value,
     layer_indicator_mode: document.getElementById('layer-indicator-mode').value,
     layer_indicator_default_lamps: getLamps(0),
     layer_indicator_layer1_lamps: getLamps(1),
@@ -3684,6 +3867,103 @@ document.getElementById('autostart-check').addEventListener('change', async (e) 
     renderAutostart();
   }
 });
+// v1.1.0: automatic updates and the previous version (Settings tab; the
+// driver keeps them in update\state.json, so they change at once and are not
+// part of Save).
+let updateState = null;
+let updateMsg = null; // { text, cls }
+let rollingBack = false;
+function renderUpdate() {
+  const s = updateState;
+  if (!s) return;
+  document.getElementById('update-group').hidden = false;
+  document.getElementById('update-auto').checked = s.auto;
+  document.getElementById('update-last').textContent = s.last_check
+    ? tf('updateLastCheck', { time: new Date(s.last_check * 1000).toLocaleString(currentLang) })
+    : t('updateNeverChecked');
+  const backup = document.getElementById('update-backup');
+  backup.textContent = s.backup ? tf('updateBackupHas', { version: s.backup }) : t('updateBackupNone');
+  backup.className = 'winusb-state' + (s.backup ? ' on' : '');
+  const btn = document.getElementById('update-rollback-btn');
+  btn.hidden = !s.backup;
+  btn.disabled = !s.can_rollback || rollingBack;
+  document.getElementById('update-tray-only').hidden = !(s.backup && !s.can_rollback);
+  const msg = document.getElementById('update-msg');
+  msg.hidden = !updateMsg;
+  if (updateMsg) {
+    msg.textContent = updateMsg.text;
+    msg.className = 'setting-note ' + (updateMsg.cls || '');
+  }
+  if (s.repo_url) document.getElementById('github-link').href = s.repo_url;
+}
+async function loadUpdate() {
+  try {
+    const res = await fetch('/api/update');
+    if (!res.ok) return;
+    updateState = await res.json();
+  } catch (e) {
+    return; // an older driver: keep the group hidden
+  }
+  renderUpdate();
+}
+document.getElementById('update-auto').addEventListener('change', async (e) => {
+  const box = e.target;
+  box.disabled = true;
+  try {
+    const res = await fetch('/api/update/auto', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: box.checked }),
+    });
+    const body = await res.json();
+    if (res.ok && !body.error) {
+      updateState = body;
+      updateMsg = null;
+    } else {
+      updateMsg = { text: t('statusErrorPrefix') + (body.error || res.status), cls: 'err' };
+    }
+  } catch (err) {
+    updateMsg = { text: t('statusNetworkErrorPrefix') + err, cls: 'err' };
+  } finally {
+    box.disabled = false;
+    renderUpdate();
+  }
+});
+document.getElementById('update-rollback-btn').addEventListener('click', async () => {
+  const s = updateState;
+  if (!s || !s.backup || !s.can_rollback || rollingBack) return;
+  const okd = await ask({
+    title: tf('dlgRollbackTitle', { version: s.backup }),
+    text: tf('dlgRollbackText', { current: s.version }),
+    ok: t('dlgRollbackOk'),
+    danger: true,
+  });
+  if (!okd) return;
+  rollingBack = true;
+  renderUpdate();
+  try {
+    const res = await fetch('/api/update/rollback', { method: 'POST' });
+    const body = await res.json();
+    if (!res.ok || body.error) throw new Error(body.error || ('HTTP ' + res.status));
+    updateMsg = { text: tf('updateRollingBack', { version: body.version }), cls: '' };
+    renderUpdate();
+    // Reload once the restarted driver answers with the version put back.
+    const from = s.version;
+    const until = Date.now() + 90000;
+    const tick = async () => {
+      try {
+        const v = await fetch('/api/version').then(r => r.json());
+        if (v && v.version && v.version !== from) { location.reload(); return; }
+      } catch (e) { /* restarting */ }
+      if (Date.now() < until) setTimeout(tick, 1000);
+    };
+    setTimeout(tick, 1500);
+  } catch (err) {
+    rollingBack = false;
+    updateMsg = { text: t('updateRollbackFailed') + err.message, cls: 'err' };
+    renderUpdate();
+  }
+});
 // v1.1.0: WinUSB on/off (Settings tab). The driver runs the setup/removal
 // script elevated in the background; this page polls for the result. In tray
 // mode the driver then restarts itself to reconnect, so the page may lose
@@ -4009,8 +4289,10 @@ function fitPicture(dev, w, h) {
   if (Number(dev.style.zoom || 1) !== scale) dev.style.zoom = scale;
 }
 function fitPictures() {
-  fitPicture(document.getElementById('device'), 490, 474);
-  fitPicture(document.getElementById('sens-device'), 408, 280);
+  const d = deviceSize();
+  const sd = sensDeviceSize();
+  fitPicture(document.getElementById('device'), d.w, d.h);
+  fitPicture(document.getElementById('sens-device'), sd.w, sd.h);
 }
 {
   let queued = false;

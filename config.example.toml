@@ -50,6 +50,9 @@
 # to 6 besides modifiers; pressed in the order written, released in
 # reverse). The [keys.*], [dpad], [wheel], [middle_click] and [hypershift]
 # sections all accept combinations; a LAYER* name combines with nothing.
+#
+# key21..key27 exist only on the Tartarus V2 Pro (experimental; 27 keys, in
+# rows of 6, 6, 6, 5 and 4); the Tartarus Pro and V2 ignore them.
 
 [keys.default]
 key01 = "1"
@@ -72,6 +75,13 @@ key17 = "G"
 key18 = "H"
 key19 = "I"
 key20 = "J"
+key21 = "K"
+key22 = "L"
+key23 = "M"
+key24 = "N"
+key25 = "O"
+key26 = "P"
+key27 = "Q"
 
 [keys.layer1]
 key01 = "F1"
@@ -94,6 +104,13 @@ key17 = "F17"
 key18 = "F18"
 key19 = "F19"
 key20 = "F20"
+key21 = "F21"
+key22 = "F22"
+key23 = "F23"
+key24 = "F24"
+key25 = "NONE"
+key26 = "NONE"
+key27 = "NONE"
 
 # Only reachable once some key is assigned LAYER2_HOLD / LAYER2_TOGGLE /
 # LAYER_NEXT; harmless to leave at its built-in default otherwise.
@@ -118,6 +135,13 @@ key17 = "END"
 key18 = "PAGEUP"
 key19 = "PAGEDOWN"
 key20 = "INSERT"
+key21 = "DELETE"
+key22 = "NONE"
+key23 = "NONE"
+key24 = "NONE"
+key25 = "NONE"
+key26 = "NONE"
+key27 = "NONE"
 
 # What the physical "Hyper Response" thumb button sends (v1.1.0): any single
 # key name from the vocabulary above, like the D-pad. The default,
@@ -147,6 +171,14 @@ down = "P"
 [middle_click]
 key = "M"
 
+# The Tartarus V2 Pro (experimental): its middle and bottom thumb buttons and
+# the stick press. (Its stick is [dpad] above, as four directions; its top
+# thumb button is [hypershift].) "NONE" = nothing.
+[thumb]
+middle = "NONE"
+bottom = "NONE"
+stick_press = "NONE"
+
 # Hysteresis thresholds on the raw 0-255 analog depth scale (see docs/DESIGN.md
 # §6.1). t_off MUST be strictly less than t_on; an invalid pair falls back
 # to these same built-in defaults for both values together.
@@ -170,8 +202,8 @@ brightness = 255
 wave_direction = "left"
 reactive_speed = 2
 
-# Layer indicator: shows which Hypershift layer is in use. On the Tartarus
-# Pro, `mode` says where:
+# Layer indicator: shows which Hypershift layer is in use. `mode` says
+# where:
 #   "lamp" — the side lamps listed for the layer in use light
 #            (default_lamps / layer1_lamps / layer2_lamps; "orange",
 #            "green", "blue": the 3 lamps on the side, any number of
@@ -180,11 +212,10 @@ reactive_speed = 2
 #            ("RRGGBB"); back to [lighting] (or spectrum when
 #            effect = "none") on Default
 #   "both" — both
-# On the Tartarus V2 (experimental), the side lamp of `color`
-# ("red" | "green" | "blue") lights instead.
+# The Tartarus V2 and V2 Pro (experimental) are assumed to work the same
+# way. (`color` of earlier versions is no longer used.)
 [layer_indicator]
 enabled = false
-color = "green"
 mode = "lamp"
 default_lamps = []
 layer1_lamps = ["orange"]

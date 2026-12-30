@@ -181,7 +181,8 @@ mod tests {
         assert_eq!(parse_key_index("1"), Some(0));
         assert_eq!(parse_key_index("20"), Some(19));
         assert_eq!(parse_key_index("0"), None);
-        assert_eq!(parse_key_index("21"), None);
+        assert_eq!(parse_key_index("27"), Some(26)); // the Tartarus V2 Pro's last key
+        assert_eq!(parse_key_index("28"), None);
         assert_eq!(parse_key_index("abc"), None);
     }
 

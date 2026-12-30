@@ -11,9 +11,9 @@
 // Menu: "設定を開く" (the default item, in bold) opens the configui web page (assumed already running —
 // see run_tray_mode in main.rs, which starts it on its own thread before this
 // one) in the default browser; a disabled "バージョン: vX.Y.Z" line for at-a-
-// glance version info; "アップデートを確認" opens the public repo's Releases
-// page (no auto-update check of any kind — this project makes no background
-// network calls on its own, by design; it's just a shortcut to the URL);
+// glance version info; "自動アップデート" turns automatic updates on or off
+// (a check mark when on; update.rs: a check at start, at most every 6 hours;
+// the GitHub page itself is linked from the settings page instead);
 // "終了" sets the same SHUTDOWN_REQUESTED flag the console Ctrl handler uses,
 // so the main analog-read loop exits through its normal cleanup path (force-
 // releasing any held key) exactly the same way either shutdown trigger would.
@@ -25,14 +25,14 @@ use windows::core::PCWSTR;
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Shell::{
-    ShellExecuteW, Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE,
-    NOTIFYICONDATAW,
+    ShellExecuteW, Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_INFO, NIM_ADD,
+    NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyWindow,
     DispatchMessageW, GetCursorPos, GetMessageW, LoadIconW, PostQuitMessage, RegisterClassExW,
     SetForegroundWindow, SetMenuDefaultItem, TrackPopupMenu, TranslateMessage, HICON,
-    IDI_APPLICATION, MF_DISABLED, MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, SW_SHOWNORMAL,
+    IDI_APPLICATION, MF_CHECKED, MF_DISABLED, MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, SW_SHOWNORMAL,
     TPM_LEFTALIGN, TPM_RIGHTBUTTON, WM_APP, WM_COMMAND, WM_DESTROY, WM_LBUTTONDBLCLK,
     WM_RBUTTONUP, WNDCLASSEXW, WS_OVERLAPPED,
 };
@@ -41,7 +41,7 @@ const WM_TRAYICON: u32 = WM_APP + 1;
 const IDM_OPEN_SETTINGS: usize = 1;
 const IDM_QUIT: usize = 2;
 const IDM_VERSION: usize = 3;
-const IDM_CHECK_UPDATES: usize = 4;
+const IDM_AUTO_UPDATE: usize = 4;
 const TRAY_ICON_ID: u32 = 1;
 const CLASS_NAME: PCWSTR = w!("TartarusDriverTrayWindowClass");
 const WM_POWERBROADCAST: u32 = 0x0218;
@@ -68,11 +68,30 @@ pub fn remove_icon() {
     }
 }
 
-// Public repo's Releases page — where a newer version, if any, would be
-// published. This project has no auto-update check of its own (no telemetry,
-// no background network calls by design); this menu item just saves the user
-// from having to remember the URL.
-const RELEASES_URL: &str = "https://github.com/puripuriprintf/open-tartarus-driver/releases";
+/// Shows a notification from the tray icon (Windows' toast for it).
+pub fn notify(title: &str, text: &str) {
+    let raw = TRAY_HWND.load(Ordering::SeqCst);
+    if raw == 0 {
+        return;
+    }
+    let mut nid = NOTIFYICONDATAW {
+        cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: HWND(raw as _),
+        uID: TRAY_ICON_ID,
+        uFlags: NIF_INFO,
+        dwInfoFlags: NIIF_INFO,
+        ..Default::default()
+    };
+    for (dst, src) in nid.szInfoTitle.iter_mut().zip(title.encode_utf16().take(63)) {
+        *dst = src;
+    }
+    for (dst, src) in nid.szInfo.iter_mut().zip(text.encode_utf16().take(255)) {
+        *dst = src;
+    }
+    unsafe {
+        let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
+    }
+}
 
 unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match msg {
@@ -90,7 +109,12 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
         WM_COMMAND => {
             match wparam.0 & 0xffff {
                 IDM_OPEN_SETTINGS => open_settings_page(),
-                IDM_CHECK_UPDATES => open_releases_page(),
+                IDM_AUTO_UPDATE => {
+                    let on = !crate::update::load_state(&crate::app_root()).auto;
+                    if let Err(e) = crate::update::set_auto(on) {
+                        eprintln!("[tray] WARNING: {e}");
+                    }
+                }
                 IDM_QUIT => {
                     println!("[tray] \"終了\"が選択されました。シャットダウンします。");
                     SHUTDOWN_REQUESTED.store(true, Ordering::SeqCst);
@@ -146,7 +170,13 @@ fn show_context_menu(hwnd: HWND) {
             IDM_VERSION,
             PCWSTR(version_label.as_ptr()),
         );
-        let _ = AppendMenuW(menu, MF_STRING, IDM_CHECK_UPDATES, w!("アップデートを確認 (GitHub)"));
+        let auto = crate::update::load_state(&crate::app_root()).auto;
+        let _ = AppendMenuW(
+            menu,
+            MF_STRING | if auto { MF_CHECKED } else { Default::default() },
+            IDM_AUTO_UPDATE,
+            w!("自動アップデート (起動時に確認)"),
+        );
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         let _ = AppendMenuW(menu, MF_STRING, IDM_QUIT, w!("終了"));
         let mut point = Default::default();
@@ -166,13 +196,6 @@ fn open_settings_page() {
         // (legacy ABI quirk), not worth inspecting — worst case the browser
         // just doesn't open, which the user notices immediately.
         let _ = ShellExecuteW(None, w!("open"), w!("http://127.0.0.1:7878/"), None, None, SW_SHOWNORMAL);
-    }
-}
-
-fn open_releases_page() {
-    unsafe {
-        let url = to_wide(RELEASES_URL);
-        let _ = ShellExecuteW(None, w!("open"), PCWSTR(url.as_ptr()), None, None, SW_SHOWNORMAL);
     }
 }
 

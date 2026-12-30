@@ -26,6 +26,8 @@ PnpLockdown = 1
 %DeviceName2% = WinUsb_Install, USB\VID_1532&PID_0244&MI_02
 %DeviceNameV2_0% = WinUsb_Install, USB\VID_1532&PID_022B&MI_00
 %DeviceNameV2_1% = WinUsb_Install, USB\VID_1532&PID_022B&MI_01
+%DeviceNameV2Pro_1% = WinUsb_Install, USB\VID_1532&PID_02EB&MI_01
+%DeviceNameV2Pro_2% = WinUsb_Install, USB\VID_1532&PID_02EB&MI_02
 
 [WinUsb_Install]
 Include = winusb.inf
@@ -47,3 +49,5 @@ DeviceName0  = "Tartarus Pro D-pad + thumb (WinUSB)"
 DeviceName2  = "Tartarus Pro wheel + control (WinUSB)"
 DeviceNameV2_0 = "Tartarus V2 keys + D-pad + thumb (WinUSB)"
 DeviceNameV2_1 = "Tartarus V2 wheel + control (WinUSB)"
+DeviceNameV2Pro_1 = "Tartarus V2 Pro keys + stick + thumb (WinUSB)"
+DeviceNameV2Pro_2 = "Tartarus V2 Pro keyboard (WinUSB)"

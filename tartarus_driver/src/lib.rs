@@ -16,6 +16,8 @@ mod model;
 mod presets;
 mod repeat;
 mod tray;
+mod update;
+mod v2pro;
 mod vkname;
 mod winusb;
 mod winusb_setup;
@@ -215,7 +217,10 @@ const PID: u16 = 0x0244;
 // Confirmed 2026-07-18 (docs/reference/logs/keymap_log.txt): byte offset N == the number
 // printed on keycap N (identity mapping, no permutation).
 const ANALOG_REPORT_ID: u8 = 0x06;
-const NUM_KEYS: usize = 20;
+const PRO_KEYS: usize = 20;
+// v1.1.0: the most keys any supported keypad has (the Tartarus V2 Pro's 27);
+// key21..key27 do nothing on the Pro and the V2 (see Model::key_count).
+const NUM_KEYS: usize = 27;
 
 // Phase v1.0.5 (Hyper Shift redesign): the analog keymap now holds up to 3
 // layers (index 0 = Default, 1 = Layer1, 2 = Layer2) instead of two fixed
@@ -259,6 +264,13 @@ const TEST_KEYMAP: [VIRTUAL_KEY; NUM_KEYS] = [
     VIRTUAL_KEY(0x48), // key18 -> 'H'
     VIRTUAL_KEY(0x49), // key19 -> 'I'
     VIRTUAL_KEY(0x4A), // key20 -> 'J'
+    VIRTUAL_KEY(0x4B), // key21 -> 'K' (the Tartarus V2 Pro's key21..key27)
+    VIRTUAL_KEY(0x4C), // key22 -> 'L'
+    VIRTUAL_KEY(0x4D), // key23 -> 'M'
+    VIRTUAL_KEY(0x4E), // key24 -> 'N'
+    VIRTUAL_KEY(0x4F), // key25 -> 'O'
+    VIRTUAL_KEY(0x50), // key26 -> 'P'
+    VIRTUAL_KEY(0x51), // key27 -> 'Q'
 ];
 
 // TEST/PLACEHOLDER Layer1 (Hypershift) keymap — not a real layout, just enough
@@ -285,6 +297,13 @@ const LAYER1_TEST_KEYMAP: [VIRTUAL_KEY; NUM_KEYS] = [
     VIRTUAL_KEY(0x81), // key18 -> F18
     VIRTUAL_KEY(0x82), // key19 -> F19
     VIRTUAL_KEY(0x83), // key20 -> F20
+    VIRTUAL_KEY(0x84), // key21 -> F21
+    VIRTUAL_KEY(0x85), // key22 -> F22
+    VIRTUAL_KEY(0x86), // key23 -> F23
+    VIRTUAL_KEY(0x87), // key24 -> F24
+    vkname::VK_NONE,   // key25..key27: nothing (no F-keys left)
+    vkname::VK_NONE,
+    vkname::VK_NONE,
 ];
 
 // TEST/PLACEHOLDER Layer2 (3rd layer) keymap — same throwaway style as
@@ -314,6 +333,13 @@ const LAYER2_TEST_KEYMAP: [VIRTUAL_KEY; NUM_KEYS] = [
     VIRTUAL_KEY(0x21), // key18 -> PAGEUP
     VIRTUAL_KEY(0x22), // key19 -> PAGEDOWN
     VIRTUAL_KEY(0x2D), // key20 -> INSERT
+    VIRTUAL_KEY(0x2E), // key21 -> DELETE
+    vkname::VK_NONE,   // key22..key27: nothing
+    vkname::VK_NONE,
+    vkname::VK_NONE,
+    vkname::VK_NONE,
+    vkname::VK_NONE,
+    vkname::VK_NONE,
 ];
 
 // Set by console_ctrl_handler (Ctrl+C, Ctrl+Break, console window closed,
@@ -813,14 +839,15 @@ impl ControlChannel {
 
 fn open_razer_control_device(api: &HidApi) -> Option<ControlChannel> {
     let model = model::current();
+    // The V2 Pro's own interface for them (v2pro.rs); on the others the
+    // mouse collection.
+    let is_control = |d: &hidapi::DeviceInfo| match model {
+        model::Model::V2Pro => d.interface_number() == i32::from(model.control_interface()),
+        _ => d.usage_page() == 0x0001 && d.usage() == 0x0002,
+    };
     let info = api
         .device_list()
-        .find(|d| {
-            d.vendor_id() == VID
-                && d.product_id() == model.pid()
-                && d.usage_page() == 0x0001
-                && d.usage() == 0x0002
-        })
+        .find(|d| d.vendor_id() == VID && d.product_id() == model.pid() && is_control(d))
         .cloned();
     if let Some(info) = info {
         match info.open_device(api) {
@@ -830,6 +857,9 @@ fn open_razer_control_device(api: &HidApi) -> Option<ControlChannel> {
                 model.control_interface()
             ),
         }
+    }
+    if model == model::Model::V2Pro {
+        return None; // never bound to WinUSB
     }
     winusb::device().map(ControlChannel::WinUsb)
 }
@@ -1016,6 +1046,10 @@ fn run_tray_mode() {
 
     std::thread::spawn(configui::run_configui_server);
     tray::spawn_tray_icon_thread();
+    // Not while switching WinUSB: the copy after it checks.
+    if winusb_action.is_none() {
+        update::on_tray_start();
+    }
 
     if let Some(action) = winusb_action {
         winusb_setup::run_now(action);
@@ -1039,8 +1073,12 @@ fn run_tray_mode() {
         if let Some(action) = winusb_setup::handover() {
             restart_tray_copy(&["--winusb", action.as_arg()]);
         }
+        // An update (or a rollback) was put in place: start the new files.
+        if update::RESTART_FOR_UPDATE.load(Ordering::SeqCst) {
+            restart_tray_copy(&[]);
+        }
         if !announced {
-            println!("Waiting for the Tartarus Pro or Tartarus V2 to be plugged in...");
+            println!("Waiting for the Tartarus Pro, Tartarus V2 or Tartarus V2 Pro to be plugged in...");
             announced = true;
         }
         std::thread::sleep(Duration::from_secs(2));
@@ -1068,7 +1106,7 @@ fn run_tray_mode() {
 fn keypad_ready() -> bool {
     match model::detect() {
         Some(model::Model::Pro) => HidApi::new().is_ok_and(|api| !analog_device_infos(&api).is_empty()),
-        Some(model::Model::V2) => true,
+        Some(model::Model::V2 | model::Model::V2Pro) => true,
         None => false,
     }
 }
@@ -1079,7 +1117,14 @@ fn keypad_ready() -> bool {
 fn restart_tray_copy(extra: &[&str]) -> ! {
     {
         tray::remove_icon();
-        match std::env::current_exe() {
+        // After an update the running exe has been renamed to .old: start
+        // the new one, at the exe's usual name.
+        let exe = if update::RESTART_FOR_UPDATE.load(Ordering::SeqCst) {
+            Ok(app_root().join("tartarus_driver.exe"))
+        } else {
+            std::env::current_exe()
+        };
+        match exe {
             Ok(exe) => {
                 use std::os::windows::process::CommandExt;
                 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -1137,7 +1182,7 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
     // startup and mode 0 on exit; this is the *entire* lock/unlock mechanism —
     // no Synapse process needs to be running, we just need to send this once.
     // The V2 has plain keys, read through WinUSB below: nothing to open here.
-    let devices = if model.analog() { open_analog_devices(&api) } else { Vec::new() };
+    let devices = if model == model::Model::Pro { open_analog_devices(&api) } else { Vec::new() };
 
     // Phase 4: load config.toml (or built-in placeholder defaults) once,
     // before the WinUSB reader threads start — they read it via cfg() fresh
@@ -1152,14 +1197,15 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
     let mut last_reload_check = Instant::now();
 
     // Kept open (not just a local inside this block) for the lifetime of the
-    // function: the layer-indicator LED (below) needs to send a command on
+    // function: the layer indicator (below) needs to send a command on
     // every Hypershift press/release, using this same Interface 2 handle.
     let ctrl = open_razer_control_device(&api);
     match &ctrl {
         Some(ctrl) => {
             // Only the Pro needs it (it unlocks the analog reports). On
             // other keypads "driver mode" changes what the keys send.
-            if model.analog() {
+            // (The V2 Pro's is sent below, once WinUSB is known to be on.)
+            if model == model::Model::Pro {
                 let cmd = build_razer_cmd(0x01, 0x00, 0x04, &[0x03, 0x00]);
                 match ctrl.send_feature_report(&cmd) {
                     Ok(()) => println!("Sent device-mode-3 unlock command to Interface 2."),
@@ -1175,13 +1221,13 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
                 lighting::reset_layer_indicator(ctrl, indicator);
             }
         }
-        None if model.analog() => {
+        None if model == model::Model::Pro => {
             eprintln!("WARNING: Interface 2 (Razer Control Device) not found; analog data may not flow.")
         }
         None => eprintln!("WARNING: the {}'s control interface wasn't found; lighting stays as it is.", model.name()),
     }
 
-    if !model.analog() {
+    if model != model::Model::Pro {
         println!(
             "Running {} — press keys on the {} now.",
             if run_forever { "until Ctrl+C".to_string() } else { format!("for {duration_secs}s") },
@@ -1205,10 +1251,23 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
     // up, those inputs simply stay as Windows' normal arrows / Alt / wheel,
     // and nothing hooks or blocks the user's real keyboard.
     // The V2's keys come from the WinUSB keyboard thread as on/off edges.
-    let (digital_tx, digital_rx) = std::sync::mpsc::channel::<(usize, bool)>();
-    let digital_tx = if model.analog() { None } else { Some(digital_tx) };
-    if !winusb::spawn_input_threads(digital_tx) {
-        if model.analog() {
+    let (digital_tx, digital_rx) = std::sync::mpsc::channel::<winusb::KeyInput>();
+    let digital_tx = if model == model::Model::Pro { None } else { Some(digital_tx) };
+    let winusb_on = winusb::spawn_input_threads(digital_tx);
+    // The V2 Pro only sends its keys' depths and its stick in driver mode,
+    // and keeps typing its factory keys then: only with WinUSB on.
+    let v2pro_saved = match &ctrl {
+        Some(ctrl) if winusb_on && model == model::Model::V2Pro => Some(v2pro::enter_driver_mode(ctrl)),
+        _ => None,
+    };
+    if winusb_on && model == model::Model::V2Pro {
+        configui::DEPTHS_FROM_DRIVER.store(true, Ordering::SeqCst);
+    }
+    if winusb_on && model == model::Model::V2Pro && ctrl.is_none() {
+        eprintln!("WARNING: the Tartarus V2 Pro's interface 3 wasn't found, so it can't be put in driver mode: its keys won't respond.");
+    }
+    if !winusb_on {
+        if model == model::Model::Pro {
             eprintln!(
                 "WARNING: WinUSB isn't set up for the keypad, so the D-pad, the Hyper Response button and \
                  the wheel keep their normal Windows behavior (no remapping) — {}.",
@@ -1334,12 +1393,21 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
         }
         muted_prev = muted;
 
-        // The V2: apply every key edge that came in since the last pass.
+        // The V2 and the V2 Pro: apply every key change that came in since
+        // the last pass.
         let mut digital_changed = false;
-        while let Ok((i, pressed)) = digital_rx.try_recv() {
-            if i < NUM_KEYS {
-                digital_depths[i] = if pressed { 255 } else { 0 };
-                digital_changed = true;
+        while let Ok(input) = digital_rx.try_recv() {
+            match input {
+                winusb::KeyInput::Edge(i, pressed) if i < NUM_KEYS => {
+                    digital_depths[i] = if pressed { 255 } else { 0 };
+                    digital_changed = true;
+                }
+                winusb::KeyInput::Edge(..) => {}
+                winusb::KeyInput::Depths(depths) => {
+                    digital_depths = depths;
+                    digital_changed = true;
+                    configui::feed_calibration(&depths);
+                }
             }
         }
         if digital_changed && !muted {
@@ -1350,14 +1418,15 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
         for (_interface, device) in &devices {
             if let Ok(len) = device.read(&mut buf) {
                 any_alive = true;
-                if muted || len < 1 + NUM_KEYS || buf[0] != ANALOG_REPORT_ID {
+                if muted || len < 1 + PRO_KEYS || buf[0] != ANALOG_REPORT_ID {
                     continue;
                 }
-                let depths: [u8; NUM_KEYS] = buf[1..1 + NUM_KEYS].try_into().unwrap();
+                let mut depths = [0u8; NUM_KEYS];
+                depths[..PRO_KEYS].copy_from_slice(&buf[1..1 + PRO_KEYS]);
                 process_key_depths(&depths, layer, &mut pressed_vk, start);
             }
         }
-        if !model.analog() {
+        if model != model::Model::Pro {
             // Nothing is read here: check now and then that it's still
             // plugged in (its WinUSB threads also notice a lost connection).
             if last_alive.elapsed() > Duration::from_secs(2) {
@@ -1376,8 +1445,12 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
     }
 
     // Quitting: the key lighting gets back its Default look (if a layer was
-    // in use), and the side lamps this driver lit go out.
+    // in use), and the side lamps this driver lit go out. The V2 Pro goes
+    // back to its normal mode.
     if let Some(ctrl) = &ctrl {
+        if let Some(saved) = &v2pro_saved {
+            v2pro::leave_driver_mode(ctrl, saved);
+        }
         if layer_prev != 0
             && let Some(indicator) = &cfg().layer_indicator
         {

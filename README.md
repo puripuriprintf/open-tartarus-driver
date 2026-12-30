@@ -94,8 +94,19 @@ Since v1.1.0 the driver also recognizes the **Razer Tartarus V2** (PID `0x022B`)
 - **Keys**: the V2's keys are plain on/off keys (no analog depth), and Windows sees them as an ordinary keyboard. To remap them the driver reads them through WinUSB, so on the V2 **WinUSB is needed for every key**, not only the D-pad, the thumb button and the wheel. Set it up as above (the scripts bind the V2's interfaces 0 and 1). While WinUSB is on, the V2 types nothing unless this driver is running.
 - Each key is recognized by what it types out of the box: key01–05 = 1–5, key06–10 = Tab Q W E R, key11–15 = Caps Lock A S D F, key16–19 = Left Shift Z X C, key20 = Space, the thumb button = Left Alt, the D-pad = the arrow keys. If the keys were rebound in the keypad's own memory with Synapse, reset them there first.
 - Keys, the D-pad, the wheel, the thumb button and layers are set exactly as for the Pro (`[keys.*]` and so on). `configui` hides the Sensitivity tab, and `[actuation]` doesn't apply.
-- Lighting and the layer indicator LED use the commands OpenRazer sends the V2.
+- Lighting uses the commands OpenRazer sends the V2. The layer indicator is assumed to work as on the Pro (side lamps and/or key lighting).
 - If the keys don't respond, turn WinUSB off again (Settings tab, or `winusb\remove-winusb.bat`). `logs\run.log` records the first raw reports the keypad sent (`[winusb] raw ... report`); sharing them in an issue helps make the support work.
+
+### Tartarus V2 Pro (experimental)
+
+Since v1.1.0 the driver also recognizes the **Razer Tartarus V2 Pro** (PID `0x02EB`). **This support was built from public information (secbird's protocol notes, OpenRazer pull request #2980 and opentartarus) without a real V2 Pro and has never been tried on one**, so parts of it may not work.
+
+- **Keys**: its 27 analog keys (rows of 6, 6, 6, 5 and 4: key01–key27) are read with their depth, so the Sensitivity tab and `[actuation]` work as on the Pro. The driver puts the keypad in Razer's "driver mode", where it sends each key's depth, the stick and the thumb buttons; it still types its factory keys then, so **WinUSB is needed for everything** (the scripts bind the V2 Pro's interfaces 1 and 2). While WinUSB is on, the V2 Pro types nothing unless this driver is running.
+- **Stick**: used as four keys, set like the Pro's D-pad (`[dpad]`): a direction is pressed past 40% of the way and let go under 30%.
+- **Thumb buttons**: the top one is set like Hyper Response (`[hypershift]`, Layer1 while held by default); the middle and bottom ones and the stick press are `[thumb]` (`middle`, `bottom`, `stick_press`).
+- Lighting uses the Pro's commands (as OpenRazer does for the V2 Pro). The layer indicator is assumed to work as on the Pro (side lamps and/or key lighting).
+- Measuring key depths works from the tray driver's settings page only (a `configui` started on its own can't read the V2 Pro).
+- If the keys don't respond, turn WinUSB off again. `logs\run.log` records the first raw reports (`[winusb] raw V2 Pro input report`) and any key id it doesn't know; sharing them in an issue helps make the support work.
 
 ### License
 
@@ -191,8 +202,19 @@ v1.1.0 から **Razer Tartarus V2**(PID `0x022B`)も認識する。**この対�
 - **キー**: V2 のキーはアナログではない普通のオン/オフのキーで、Windows からは普通のキーボードに見える。割り当てを変えるためにドライバーが WinUSB 経由で読むので、V2 では十字キー・親指ボタン・ホイールだけでなく **すべてのキーに WinUSB が必要**。セットアップは上と同じ(スクリプトが V2 のインターフェース 0 と 1 に割り当てる)。WinUSB を入れている間は、このドライバーが動いていないと V2 を押しても何も入力されない。
 - 各キーは、出荷時に入力する文字で見分ける: キー01〜05 = 1〜5、06〜10 = Tab Q W E R、11〜15 = Caps Lock A S D F、16〜19 = 左 Shift Z X C、キー20 = Space、親指ボタン = 左 Alt、十字キー = 矢印キー。Synapse で本体のメモリーに割り当てを書き込んでいる場合は、先に Synapse で元に戻しておく。
 - キー・十字キー・ホイール・親指ボタン・レイヤーは Pro と同じように設定できる(`[keys.*]` など)。`configui` では「キー感度」タブが出ず、`[actuation]` は使われない。
-- ライティングとレイヤー表示の LED は、OpenRazer が V2 に送るのと同じ命令を使う。
+- ライティングは、OpenRazer が V2 に送るのと同じ命令を使う。レイヤー表示は Pro と同じように動く(側面のランプ・キーの照明)ものとしている。
 - キーが反応しないときは WinUSB を外す(「設定」タブ、または `winusb\remove-winusb.bat`)。`logs\run.log` に、キーパッドから最初に届いたデータ(`[winusb] raw ... report`)が残る。Issue で知らせてもらえると、対応を仕上げる助けになる。
+
+### Tartarus V2 Pro(試験的)
+
+v1.1.0 から **Razer Tartarus V2 Pro**(PID `0x02EB`)も認識する。**この対応は、公開されている情報(secbird のプロトコルのメモ、OpenRazer の pull request #2980、opentartarus)をもとに、実機なしで作ったもので、V2 Pro の実機では一度も試していない**。動かないところがあるかもしれない。
+
+- **キー**: 27 個のアナログキー(6・6・6・5・4 個の段。キー01〜キー27)を押し込みの深さつきで読むので、「キー感度」タブと `[actuation]` は Pro と同じように使える。ドライバーはキーパッドを Razer の「ドライバーモード」にして、各キーの深さ・スティック・親指ボタンを受け取る。このモードでも出荷時のキーを入力し続けるので、**すべてに WinUSB が必要**(スクリプトが V2 Pro のインターフェース 1 と 2 に割り当てる)。WinUSB を入れている間は、このドライバーが動いていないと V2 Pro を押しても何も入力されない。
+- **スティック**: 4 つのキーとして使い、Pro の十字キーと同じように設定する(`[dpad]`)。40% まで倒すと押したことになり、30% より戻すと離したことになる。
+- **親指ボタン**: 上のボタンは Hyper Response と同じように設定する(`[hypershift]`。既定は押している間 Layer1)。中と下のボタン、スティックの押し込みは `[thumb]`(`middle`・`bottom`・`stick_press`)。
+- ライティングは Pro と同じ命令を使う(OpenRazer が V2 Pro に使うのと同じ)。レイヤー表示は Pro と同じように動く(側面のランプ・キーの照明)ものとしている。
+- 押し込みの深さの測定は、トレイのドライバーの設定画面からだけ使える(単独で起動した `configui` では V2 Pro を読めない)。
+- キーが反応しないときは WinUSB を外す。`logs\run.log` に、最初に届いたデータ(`[winusb] raw V2 Pro input report`)と、知らないキーの番号が残る。Issue で知らせてもらえると、対応を仕上げる助けになる。
 
 ### ライセンス
 

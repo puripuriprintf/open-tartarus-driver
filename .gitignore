@@ -35,3 +35,6 @@ interception.dll
 
 # configui のプリセット(利用者ごとの設定)
 /presets
+
+# 自動アップデートの状態と 1 つ前の版(update.rs)
+/update

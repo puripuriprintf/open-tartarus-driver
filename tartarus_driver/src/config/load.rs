@@ -6,7 +6,7 @@
 
 use super::{build_effect, Actuation, ConfiguiSettings, DriverConfig, HypershiftConfig};
 use crate::lighting::{
-    lamps_from_names, parse_hex_color, IndicatorMode, LayerIndicatorConfig, LightingConfig, ProfileLedColor,
+    lamps_from_names, parse_hex_color, IndicatorMode, LayerIndicatorConfig, LightingConfig,
     DEFAULT_LAYER_COLORS, DEFAULT_LAYER_LAMPS,
 };
 use crate::vkname::{binding_from_name, vk_from_name, vk_to_name, KeyBinding, VK_LAYER1_HOLD, VK_LAYER1_TOGGLE, VK_LAYER_NEXT};
@@ -53,6 +53,15 @@ struct RawMiddleClick {
     key: Option<String>,
 }
 
+// v1.1.0: the Tartarus V2 Pro's middle and bottom thumb buttons and its
+// stick press.
+#[derive(Deserialize, Default)]
+struct RawThumb {
+    middle: Option<String>,
+    bottom: Option<String>,
+    stick_press: Option<String>,
+}
+
 #[derive(Deserialize, Default)]
 struct RawPerKeyActuation {
     t_on: Option<u8>,
@@ -78,7 +87,6 @@ struct RawLighting {
 #[derive(Deserialize, Default)]
 struct RawLayerIndicator {
     enabled: Option<bool>,
-    color: Option<String>,
     mode: Option<String>,
     layer1_color: Option<String>,
     layer2_color: Option<String>,
@@ -100,6 +108,7 @@ struct RawConfig {
     dpad: Option<RawDpad>,
     wheel: Option<RawWheel>,
     middle_click: Option<RawMiddleClick>,
+    thumb: Option<RawThumb>,
     actuation: Option<RawActuation>,
     lighting: Option<RawLighting>,
     layer_indicator: Option<RawLayerIndicator>,
@@ -251,61 +260,50 @@ fn apply_lighting(target: &mut Option<LightingConfig>, provided: &Option<RawLigh
     }
 }
 
-// Applies [layer_indicator], if present. Same all-or-nothing reasoning as
-// apply_lighting: `enabled = true` with no (or an invalid) color can't
-// degrade to "half enabled", so any problem leaves cfg.layer_indicator at
-// None ("don't touch the profile LEDs").
+// Applies [layer_indicator], if present. Bad values fall back to their
+// defaults with a warning. `color` (the profile LED of the first Tartarus
+// builds) is no longer used: the V2 is taken to light its lamps as the Pro.
 fn apply_layer_indicator(target: &mut Option<LayerIndicatorConfig>, provided: &Option<RawLayerIndicator>) {
     let Some(raw) = provided else { return };
     if raw.enabled != Some(true) {
         return;
     }
-    let color_name = raw.color.as_deref().unwrap_or("green");
-    match ProfileLedColor::from_name(color_name) {
-        Some(color) => {
-            let layer_colors = [(1, &raw.layer1_color), (2, &raw.layer2_color)].map(|(n, provided)| {
-                let default = DEFAULT_LAYER_COLORS[n - 1];
-                let name = provided.as_deref().unwrap_or(default);
-                parse_hex_color(name).unwrap_or_else(|| {
-                    eprintln!(
-                        "WARNING: config.toml [layer_indicator] layer{n}_color = \"{name}\" is not an \
-                         RRGGBB color; using {default}."
-                    );
-                    parse_hex_color(default).unwrap()
-                })
-            });
-            let mode_name = raw.mode.as_deref().unwrap_or("lamp");
-            let mode = IndicatorMode::from_name(mode_name).unwrap_or_else(|| {
+    let layer_colors = [(1, &raw.layer1_color), (2, &raw.layer2_color)].map(|(n, provided)| {
+        let default = DEFAULT_LAYER_COLORS[n - 1];
+        let name = provided.as_deref().unwrap_or(default);
+        parse_hex_color(name).unwrap_or_else(|| {
+            eprintln!(
+                "WARNING: config.toml [layer_indicator] layer{n}_color = \"{name}\" is not an \
+                 RRGGBB color; using {default}."
+            );
+            parse_hex_color(default).unwrap()
+        })
+    });
+    let mode_name = raw.mode.as_deref().unwrap_or("lamp");
+    let mode = IndicatorMode::from_name(mode_name).unwrap_or_else(|| {
+        eprintln!(
+            "WARNING: config.toml [layer_indicator] mode = \"{mode_name}\" is not \"lamp\", \"keys\" \
+             or \"both\"; using \"lamp\"."
+        );
+        IndicatorMode::Lamp
+    });
+    let lamps = [("default", &raw.default_lamps), ("layer1", &raw.layer1_lamps), ("layer2", &raw.layer2_lamps)];
+    let mut layer = 0;
+    let layer_lamps = lamps.map(|(n, provided)| {
+        let default = DEFAULT_LAYER_LAMPS[layer];
+        layer += 1;
+        match provided {
+            None => default,
+            Some(names) => lamps_from_names(names).unwrap_or_else(|bad| {
                 eprintln!(
-                    "WARNING: config.toml [layer_indicator] mode = \"{mode_name}\" is not \"lamp\", \"keys\" \
-                     or \"both\"; using \"lamp\"."
+                    "WARNING: config.toml [layer_indicator] {n}_lamps has \"{bad}\", which is not \
+                     \"orange\", \"green\" or \"blue\"; using the default lamp."
                 );
-                IndicatorMode::Lamp
-            });
-            let lamps = [("default", &raw.default_lamps), ("layer1", &raw.layer1_lamps), ("layer2", &raw.layer2_lamps)];
-            let mut layer = 0;
-            let layer_lamps = lamps.map(|(n, provided)| {
-                let default = DEFAULT_LAYER_LAMPS[layer];
-                layer += 1;
-                match provided {
-                    None => default,
-                    Some(names) => lamps_from_names(names).unwrap_or_else(|bad| {
-                        eprintln!(
-                            "WARNING: config.toml [layer_indicator] {n}_lamps has \"{bad}\", which is not \
-                             \"orange\", \"green\" or \"blue\"; using the default lamp."
-                        );
-                        default
-                    }),
-                }
-            });
-            *target = Some(LayerIndicatorConfig { color, mode, layer_colors, layer_lamps })
+                default
+            }),
         }
-        None => eprintln!(
-            "WARNING: config.toml [layer_indicator] color = \"{color_name}\" is not recognized \
-             (expected \"red\", \"green\", or \"blue\"); the layer indicator LED will not be used \
-             this run."
-        ),
-    }
+    });
+    *target = Some(LayerIndicatorConfig { mode, layer_colors, layer_lamps });
 }
 
 // Applies [configui], if present. Purely a UI preference (never read by the
@@ -414,6 +412,11 @@ fn try_reload_from(path: &std::path::Path) -> Option<DriverConfig> {
     if let Some(mc) = &raw.middle_click {
         apply_single_binding(&mut cfg.dpad.middle_click, &mc.key, "middle_click.key");
     }
+    if let Some(thumb) = &raw.thumb {
+        apply_single_binding(&mut cfg.dpad.thumb_middle, &thumb.middle, "thumb.middle");
+        apply_single_binding(&mut cfg.dpad.thumb_bottom, &thumb.bottom, "thumb.bottom");
+        apply_single_binding(&mut cfg.dpad.stick_press, &thumb.stick_press, "thumb.stick_press");
+    }
     apply_actuation(&mut cfg.actuation, &raw.actuation);
     apply_lighting(&mut cfg.lighting, &raw.lighting);
     apply_layer_indicator(&mut cfg.layer_indicator, &raw.layer_indicator);
@@ -512,6 +515,23 @@ mod tests {
     }
 
     #[test]
+    fn try_reload_from_reads_the_v2_pro_keys_and_thumb_buttons() {
+        let path = std::env::temp_dir().join(format!("tartarus_v2pro_test_{}.toml", std::process::id()));
+        std::fs::write(
+            &path,
+            "[keys.default]\nkey27 = \"LCTRL+Z\"\n[thumb]\nmiddle = \"F13\"\nbottom = \"NOPE\"\nstick_press = \"space\"\n",
+        )
+        .unwrap();
+        let cfg = try_reload_from(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(cfg.analog.layers[0][26], binding_from_name("LCTRL+Z").unwrap());
+        assert_eq!(cfg.analog.layers[0][20], KeyBinding::plain(crate::TEST_KEYMAP[20])); // key21: default
+        assert_eq!(cfg.dpad.thumb_middle, binding_from_name("F13").unwrap());
+        assert_eq!(cfg.dpad.thumb_bottom, KeyBinding::plain(crate::vkname::VK_NONE)); // invalid -> default
+        assert_eq!(cfg.dpad.stick_press, binding_from_name("SPACE").unwrap());
+    }
+
+    #[test]
     fn try_reload_from_reads_dpad_combinations() {
         let path = std::env::temp_dir().join(format!("tartarus_dpad_combo_test_{}.toml", std::process::id()));
         std::fs::write(
@@ -602,11 +622,10 @@ mod tests {
     }
 
     #[test]
-    fn apply_layer_indicator_rejects_unknown_color_and_applies_a_good_one() {
+    fn apply_layer_indicator_applies_its_values_and_ignores_the_old_color() {
         let mut indicator: Option<LayerIndicatorConfig> = None;
-        let raw = |enabled: bool, color: &str| RawLayerIndicator {
+        let raw = |enabled: bool| RawLayerIndicator {
             enabled: Some(enabled),
-            color: Some(color.to_string()),
             mode: None,
             layer1_color: None,
             layer2_color: None,
@@ -614,14 +633,9 @@ mod tests {
             layer1_lamps: None,
             layer2_lamps: None,
         };
-        let bad = Some(raw(true, "purple"));
-        apply_layer_indicator(&mut indicator, &bad);
-        assert!(indicator.is_none());
-
-        let good = Some(raw(true, "blue"));
+        let good = Some(raw(true));
         apply_layer_indicator(&mut indicator, &good);
         let got = indicator.unwrap();
-        assert!(matches!(got.color, ProfileLedColor::Blue));
         assert_eq!(got.mode, IndicatorMode::Lamp);
         assert_eq!(got.layer_colors[0], parse_hex_color(DEFAULT_LAYER_COLORS[0]).unwrap());
 
@@ -634,7 +648,7 @@ mod tests {
             default_lamps: Some(vec!["green".to_string()]),
             layer1_lamps: Some(vec!["green".to_string(), "blue".to_string()]),
             layer2_lamps: Some(vec!["purple".to_string()]),
-            ..raw(true, "red")
+            ..raw(true)
         });
         apply_layer_indicator(&mut indicator3, &colors);
         let got = indicator3.unwrap();
@@ -645,11 +659,17 @@ mod tests {
         assert_eq!(got.layer_lamps, [LAMP_GREEN, LAMP_GREEN | LAMP_BLUE, DEFAULT_LAYER_LAMPS[2]]);
 
         // enabled = false (or absent) must never turn the indicator on, even
-        // with an otherwise-valid color.
+        // with otherwise-valid values.
         let mut indicator2: Option<LayerIndicatorConfig> = None;
-        let disabled = Some(raw(false, "red"));
+        let disabled = Some(raw(false));
         apply_layer_indicator(&mut indicator2, &disabled);
         assert!(indicator2.is_none());
+
+        // A config.toml from before still loads: its `color` is ignored.
+        let old: RawLayerIndicator = toml::from_str("enabled = true\ncolor = \"purple\"").unwrap();
+        let mut indicator4: Option<LayerIndicatorConfig> = None;
+        apply_layer_indicator(&mut indicator4, &Some(old));
+        assert_eq!(indicator4.unwrap().mode, IndicatorMode::Lamp);
     }
 
     #[test]

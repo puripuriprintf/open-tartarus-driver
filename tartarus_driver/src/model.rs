@@ -7,9 +7,9 @@
 //   - Lighting: the same group as the Tartarus Pro in every matrix-effect
 //     function (class 0x0F, VARSTORE + BACKLIGHT_LED, transaction 0x1F), so
 //     lighting.rs sends it the very same commands.
-//   - The profile LEDs (red/green/blue, used here as the layer indicator):
-//     class 0x03 set-LED-state with VARSTORE, transaction 0xFF — the group of
-//     the original Tartarus / Orbweaver, not the Pro's.
+//   - Its profile LEDs (red/green/blue) are class 0x03 set-LED-state with
+//     VARSTORE, transaction 0xFF. Not used here: the layer indicator takes
+//     the V2 to have the Pro's side lamps (matrix LED 0x0B), untested.
 //   - The control report goes to report index (wIndex) 1, not the Pro's 2:
 //     taken here as USB interface 1.
 //   - Keys are digital (no analog depth), and arrive as an ordinary keyboard.
@@ -19,6 +19,13 @@
 // Space, thumb = Left Alt); interface 1 carries the wheel as the Pro's
 // interface 2 does. winusb.rs logs the V2's first raw reports so a real
 // capture can correct this.
+//
+// The Tartarus V2 Pro (experimental too, never tried on real hardware; see
+// v2pro.rs for what its support is built on): PID 0x02EB, 27 analog keys,
+// three thumb buttons and a clickable thumbstick (no wheel, no D-pad).
+// Commands go to interface 3 (an HID feature report, transaction 0x1F);
+// its keys, stick and thumb buttons are read from interface 1 and its normal
+// keyboard output (interface 2) is silenced, both through WinUSB.
 
 use serde::Serialize;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -30,16 +37,18 @@ pub const VID: u16 = 0x1532;
 pub enum Model {
     Pro,
     V2,
+    V2Pro,
 }
 
 impl Model {
     /// Preferred first when both are plugged in.
-    pub const ALL: [Model; 2] = [Model::Pro, Model::V2];
+    pub const ALL: [Model; 3] = [Model::Pro, Model::V2Pro, Model::V2];
 
     pub fn pid(self) -> u16 {
         match self {
             Model::Pro => 0x0244,
             Model::V2 => 0x022B,
+            Model::V2Pro => 0x02EB,
         }
     }
 
@@ -51,31 +60,47 @@ impl Model {
         match self {
             Model::Pro => "Tartarus Pro",
             Model::V2 => "Tartarus V2",
+            Model::V2Pro => "Tartarus V2 Pro",
         }
     }
 
     /// Analog keys (depth per key) rather than plain on/off keys.
     pub fn analog(self) -> bool {
-        self == Model::Pro
+        self != Model::V2
     }
 
     /// Never tried on real hardware.
     pub fn experimental(self) -> bool {
-        self == Model::V2
+        self != Model::Pro
     }
 
-    /// The two interfaces bound to WinUSB: the boot keyboard and the mouse
-    /// (which also carries the control channel).
+    /// How many keys (key01..) it has.
+    pub fn key_count(self) -> usize {
+        match self {
+            Model::Pro | Model::V2 => 20,
+            Model::V2Pro => 27,
+        }
+    }
+
+    /// The two interfaces bound to WinUSB, as winusb.rs's "keyboard" and
+    /// "mouse": on the Pro and the V2 the boot keyboard and the mouse (which
+    /// also carries the control channel); on the V2 Pro its normal keyboard
+    /// output (silenced) and the interface with the keys' depths, the stick
+    /// and the thumb buttons.
     pub fn winusb_interfaces(self) -> [u8; 2] {
         match self {
             Model::Pro => [0, 2],
             Model::V2 => [0, 1],
+            Model::V2Pro => [2, 1],
         }
     }
 
     /// The interface Razer's 90-byte control report goes to.
     pub fn control_interface(self) -> u8 {
-        self.winusb_interfaces()[1]
+        match self {
+            Model::V2Pro => 3,
+            _ => self.winusb_interfaces()[1],
+        }
     }
 
     /// Windows' hardware id of one of its interfaces, e.g.
@@ -103,6 +128,7 @@ fn pick(pids: &[u16]) -> Option<Model> {
 pub fn current() -> Model {
     match CURRENT.load(Ordering::SeqCst) {
         2 => Model::V2,
+        3 => Model::V2Pro,
         _ => Model::Pro,
     }
 }
@@ -112,6 +138,7 @@ pub fn set_current(m: Model) {
         match m {
             Model::Pro => 1,
             Model::V2 => 2,
+            Model::V2Pro => 3,
         },
         Ordering::SeqCst,
     );
@@ -129,6 +156,10 @@ mod tests {
         assert_eq!(pick(&[0x0084, 0x022B]), Some(Model::V2));
         assert_eq!(pick(&[0x022B, 0x0244]), Some(Model::Pro));
         assert_eq!(pick(&[0x0084]), None);
+        assert_eq!(Model::from_pid(0x02EB), Some(Model::V2Pro));
+        assert_eq!(pick(&[0x022B, 0x02EB]), Some(Model::V2Pro));
+        assert_eq!(Model::V2Pro.key_count(), 27);
+        assert!(Model::V2Pro.analog() && Model::V2Pro.experimental() && !Model::V2.analog());
     }
 
     #[test]
@@ -137,5 +168,8 @@ mod tests {
         assert_eq!(Model::V2.control_interface(), 1);
         assert_eq!(Model::Pro.hardware_id(2), "USB\\VID_1532&PID_0244&MI_02");
         assert_eq!(Model::V2.hardware_id(0), "USB\\VID_1532&PID_022B&MI_00");
+        assert_eq!(Model::V2Pro.control_interface(), 3);
+        assert_eq!(Model::V2Pro.winusb_interfaces(), [2, 1]);
+        assert_eq!(Model::V2Pro.hardware_id(1), "USB\\VID_1532&PID_02EB&MI_01");
     }
 }

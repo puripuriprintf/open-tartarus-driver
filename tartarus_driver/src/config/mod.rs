@@ -81,6 +81,12 @@ pub struct DpadKeymap {
     pub wheel_up: KeyBinding,
     pub wheel_down: KeyBinding,
     pub middle_click: KeyBinding,
+    // v1.1.0, the Tartarus V2 Pro: its middle and bottom thumb buttons and
+    // its stick press ([thumb]). Its stick is left/up/right/down above, its
+    // top thumb button the Hyper button.
+    pub thumb_middle: KeyBinding,
+    pub thumb_bottom: KeyBinding,
+    pub stick_press: KeyBinding,
 }
 
 // Hysteresis thresholds (docs/DESIGN.md §6.1) on the raw 0-255 analog depth
@@ -116,10 +122,10 @@ pub struct DriverConfig {
     // reason to overwrite whatever color/effect the device (or Synapse,
     // historically) last set unless the user opts in.
     pub lighting: Option<LightingConfig>,
-    // None (the default) means "don't touch the profile indicator LEDs" —
-    // same opt-in philosophy as `lighting` above. Some(cfg) means the main
-    // analog loop turns cfg.color's indicator LED on while a layer other
-    // than Default is active and off otherwise (see run_driver in main.rs).
+    // None (the default) means "don't show the layer" — same opt-in
+    // philosophy as `lighting` above. Some(cfg) means the main loop shows
+    // the layer in use with the side lamps and/or the key lighting
+    // (lighting::show_layer, from run_driver in lib.rs).
     pub layer_indicator: Option<LayerIndicatorConfig>,
     // `configui`'s own display language ("en" | "ja"), not read by the driver
     // itself at all — persisted here purely so the browser page remembers
@@ -155,6 +161,9 @@ impl DriverConfig {
                 wheel_up: KeyBinding::plain(crate::dpad::WHEEL_UP_TEST_KEY),
                 wheel_down: KeyBinding::plain(crate::dpad::WHEEL_DOWN_TEST_KEY),
                 middle_click: KeyBinding::plain(crate::dpad::MIDDLE_CLICK_TEST_KEY),
+                thumb_middle: KeyBinding::plain(crate::vkname::VK_NONE),
+                thumb_bottom: KeyBinding::plain(crate::vkname::VK_NONE),
+                stick_press: KeyBinding::plain(crate::vkname::VK_NONE),
             },
             actuation: Actuation {
                 t_on: crate::T_ON,

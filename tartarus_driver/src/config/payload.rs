@@ -5,18 +5,21 @@
 
 use super::{build_effect, DriverConfig};
 use crate::lighting::{
-    lamps_from_names, lamps_to_names, parse_hex_color, Effect, IndicatorMode, LightingConfig, ProfileLedColor,
+    lamps_from_names, lamps_to_names, parse_hex_color, Effect, IndicatorMode, LightingConfig,
     WaveDirection, DEFAULT_LAYER_COLORS, DEFAULT_LAYER_LAMPS,
 };
 use crate::vkname::{binding_from_name, binding_to_name};
-use crate::NUM_KEYS;
+use crate::{NUM_KEYS, PRO_KEYS};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize)]
 pub struct ConfigPayload {
-    pub keys_default: Vec<String>, // exactly NUM_KEYS entries, key01..key20 in order
-    pub keys_layer1: Vec<String>,  // exactly NUM_KEYS entries, key01..key20 in order
-    pub keys_layer2: Vec<String>,  // exactly NUM_KEYS entries, key01..key20 in order
+    // key01.. in order: NUM_KEYS (27) entries, or as few as PRO_KEYS (20)
+    // from pages and presets made before the Tartarus V2 Pro (the keys left
+    // out then get their built-in defaults).
+    pub keys_default: Vec<String>,
+    pub keys_layer1: Vec<String>,
+    pub keys_layer2: Vec<String>,
     pub hypershift_key: String, // what the Hyper button sends (any key or combination, incl. LAYER*)
     pub dpad_left: String,
     pub dpad_up: String,
@@ -25,10 +28,19 @@ pub struct ConfigPayload {
     pub wheel_up: String,
     pub wheel_down: String,
     pub middle_click: String,
+    // The Tartarus V2 Pro's middle and bottom thumb buttons and the stick
+    // press (its stick is the D-pad above, its top thumb button Hyper).
+    // Absent from older pages and presets: nothing assigned.
+    #[serde(default = "none_name")]
+    pub thumb_middle: String,
+    #[serde(default = "none_name")]
+    pub thumb_bottom: String,
+    #[serde(default = "none_name")]
+    pub stick_press: String,
     pub t_on: u8,
     pub t_off: u8,
-    // Per-key overrides, exactly NUM_KEYS entries each, key01..key20 in
-    // order. Both None = "use the global t_on/t_off for this key"; both
+    // Per-key overrides, key01.. in order, as many entries as the keys
+    // above. Both None = "use the global t_on/t_off for this key"; both
     // Some = an override; exactly one Some is rejected by validate() as an
     // incomplete pair.
     pub per_key_t_on: Vec<Option<u8>>,
@@ -39,7 +51,6 @@ pub struct ConfigPayload {
     pub lighting_wave_direction: String, // "left" | "right", relevant for wave
     pub lighting_reactive_speed: u8,     // 1-4, relevant for reactive
     pub layer_indicator_enabled: bool,
-    pub layer_indicator_color: String, // "red" | "green" | "blue"
     // The Tartarus Pro: where the layer shows ("lamp" | "keys" | "both"), and
     // the colors for Layer1 / Layer2, "RRGGBB". Absent from older pages:
     // the defaults.
@@ -101,6 +112,9 @@ impl ConfigPayload {
             wheel_up: binding_to_name(cfg.dpad.wheel_up),
             wheel_down: binding_to_name(cfg.dpad.wheel_down),
             middle_click: binding_to_name(cfg.dpad.middle_click),
+            thumb_middle: binding_to_name(cfg.dpad.thumb_middle),
+            thumb_bottom: binding_to_name(cfg.dpad.thumb_bottom),
+            stick_press: binding_to_name(cfg.dpad.stick_press),
             t_on: cfg.actuation.t_on,
             t_off: cfg.actuation.t_off,
             per_key_t_on: cfg.actuation.per_key.iter().map(|p| p.map(|(on, _)| on)).collect(),
@@ -111,11 +125,6 @@ impl ConfigPayload {
             lighting_wave_direction,
             lighting_reactive_speed,
             layer_indicator_enabled: cfg.layer_indicator.is_some(),
-            layer_indicator_color: cfg
-                .layer_indicator
-                .as_ref()
-                .map(|l| l.color.name().to_string())
-                .unwrap_or_else(|| "green".to_string()),
             layer_indicator_mode: cfg
                 .layer_indicator
                 .as_ref()
@@ -137,14 +146,13 @@ impl ConfigPayload {
     /// beats silently keeping an old value). Pure — no disk I/O — so it's
     /// safe to call from tests.
     pub fn validate(&self) -> Result<(), String> {
-        if self.keys_default.len() != NUM_KEYS {
-            return Err(format!("keys_default には{NUM_KEYS}件必要です"));
-        }
-        if self.keys_layer1.len() != NUM_KEYS {
-            return Err(format!("keys_layer1 には{NUM_KEYS}件必要です"));
-        }
-        if self.keys_layer2.len() != NUM_KEYS {
-            return Err(format!("keys_layer2 には{NUM_KEYS}件必要です"));
+        let counts = PRO_KEYS..=NUM_KEYS;
+        for (name, keys) in
+            [("keys_default", &self.keys_default), ("keys_layer1", &self.keys_layer1), ("keys_layer2", &self.keys_layer2)]
+        {
+            if !counts.contains(&keys.len()) {
+                return Err(format!("{name} には{PRO_KEYS}〜{NUM_KEYS}件必要です"));
+            }
         }
 
         // Analog keys may also be a modifier combination ("LCTRL+C").
@@ -173,6 +181,9 @@ impl ConfigPayload {
             ("wheel.up", &self.wheel_up),
             ("wheel.down", &self.wheel_down),
             ("middle_click.key", &self.middle_click),
+            ("thumb.middle", &self.thumb_middle),
+            ("thumb.bottom", &self.thumb_bottom),
+            ("thumb.stick_press", &self.stick_press),
         ] {
             if binding_from_name(name).is_none() {
                 return Err(format!("{label}: \"{name}\" は認識できないキー名・組み合わせです"));
@@ -184,10 +195,11 @@ impl ConfigPayload {
                 self.t_off, self.t_on
             ));
         }
-        if self.per_key_t_on.len() != NUM_KEYS || self.per_key_t_off.len() != NUM_KEYS {
-            return Err(format!("per_key_t_on/per_key_t_off には{NUM_KEYS}件必要です"));
+        let per_key = self.per_key_t_on.len();
+        if !counts.contains(&per_key) || self.per_key_t_off.len() != per_key {
+            return Err(format!("per_key_t_on/per_key_t_off には同じ数({PRO_KEYS}〜{NUM_KEYS}件)が必要です"));
         }
-        for i in 0..NUM_KEYS {
+        for i in 0..per_key {
             let label = format!("key{:02} の感度", i + 1);
             match (self.per_key_t_on[i], self.per_key_t_off[i]) {
                 (None, None) => {}
@@ -206,12 +218,6 @@ impl ConfigPayload {
                 self.lighting_reactive_speed,
             )
             .map_err(|e| format!("lighting: {e}"))?;
-        }
-        if self.layer_indicator_enabled && ProfileLedColor::from_name(&self.layer_indicator_color).is_none() {
-            return Err(format!(
-                "layer_indicator.color: \"{}\" は認識できない色です(red/green/blueのいずれか)",
-                self.layer_indicator_color
-            ));
         }
         if self.layer_indicator_enabled && IndicatorMode::from_name(&self.layer_indicator_mode).is_none() {
             return Err(format!(
@@ -292,8 +298,16 @@ impl ConfigPayload {
         .unwrap();
         write!(s, "\n[wheel]\nup = {}\ndown = {}\n", q(&self.wheel_up), q(&self.wheel_down)).unwrap();
         write!(s, "\n[middle_click]\nkey = {}\n", q(&self.middle_click)).unwrap();
+        write!(
+            s,
+            "\n[thumb]\nmiddle = {}\nbottom = {}\nstick_press = {}\n",
+            q(&self.thumb_middle),
+            q(&self.thumb_bottom),
+            q(&self.stick_press)
+        )
+        .unwrap();
         write!(s, "\n[actuation]\nt_on = {}\nt_off = {}\n", self.t_on, self.t_off).unwrap();
-        let overrides: Vec<(usize, u8, u8)> = (0..NUM_KEYS)
+        let overrides: Vec<(usize, u8, u8)> = (0..self.per_key_t_on.len().min(self.per_key_t_off.len()))
             .filter_map(|i| match (self.per_key_t_on[i], self.per_key_t_off[i]) {
                 (Some(on), Some(off)) => Some((i, on, off)),
                 _ => None,
@@ -313,9 +327,8 @@ impl ConfigPayload {
         .unwrap();
         write!(
             s,
-            "\n[layer_indicator]\nenabled = {}\ncolor = \"{}\"\nmode = \"{}\"\nlayer1_color = \"{}\"\nlayer2_color = \"{}\"\ndefault_lamps = {}\nlayer1_lamps = {}\nlayer2_lamps = {}\n",
+            "\n[layer_indicator]\nenabled = {}\nmode = \"{}\"\nlayer1_color = \"{}\"\nlayer2_color = \"{}\"\ndefault_lamps = {}\nlayer1_lamps = {}\nlayer2_lamps = {}\n",
             self.layer_indicator_enabled,
-            self.layer_indicator_color,
             self.layer_indicator_mode,
             self.layer_indicator_layer1_color,
             self.layer_indicator_layer2_color,
@@ -327,6 +340,10 @@ impl ConfigPayload {
         write!(s, "\n[configui]\nlanguage = \"{}\"\nui = \"{ui}\"\n", self.language).unwrap();
         s
     }
+}
+
+fn none_name() -> String {
+    "NONE".to_string()
 }
 
 fn default_indicator_mode() -> String {
@@ -489,6 +506,44 @@ mod tests {
     }
 
     #[test]
+    fn payloads_with_20_or_27_keys_and_the_thumb_buttons() {
+        let cfg = DriverConfig::defaults();
+        let mut payload = ConfigPayload::from_driver_config(&cfg);
+        assert_eq!(payload.per_key_t_on.len(), NUM_KEYS);
+        payload.keys_default[26] = "LCTRL+Z".to_string();
+        payload.thumb_middle = "F13".to_string();
+        payload.stick_press = "LSHIFT+SPACE".to_string();
+        assert!(payload.validate().is_ok());
+        let toml_text = payload.to_toml_string();
+        assert!(toml_text.contains("key27 = \"LCTRL+Z\"\n"));
+        assert!(toml_text.contains("[thumb]\nmiddle = \"F13\"\nbottom = \"NONE\"\nstick_press = \"LSHIFT+SPACE\"\n"));
+
+        // From a page or a preset made before the V2 Pro: 20 keys, no thumb
+        // buttons.
+        let mut json = serde_json::to_value(&payload).unwrap();
+        for f in ["keys_default", "keys_layer1", "keys_layer2", "per_key_t_on", "per_key_t_off"] {
+            json[f].as_array_mut().unwrap().truncate(PRO_KEYS);
+        }
+        for f in ["thumb_middle", "thumb_bottom", "stick_press"] {
+            json.as_object_mut().unwrap().remove(f);
+        }
+        let old: ConfigPayload = serde_json::from_value(json).unwrap();
+        assert_eq!(old.thumb_middle, "NONE");
+        assert!(old.validate().is_ok());
+        assert!(!old.to_toml_string().contains("key21"));
+
+        let mut bad = ConfigPayload::from_driver_config(&cfg);
+        bad.keys_layer1.truncate(19);
+        assert!(bad.validate().unwrap_err().contains("keys_layer1"));
+        let mut bad = ConfigPayload::from_driver_config(&cfg);
+        bad.per_key_t_off.truncate(20);
+        assert!(bad.validate().unwrap_err().contains("per_key"));
+        let mut bad = ConfigPayload::from_driver_config(&cfg);
+        bad.thumb_bottom = "NOPE".to_string();
+        assert!(bad.validate().unwrap_err().contains("thumb.bottom"));
+    }
+
+    #[test]
     fn invalid_name_is_rejected_with_a_specific_message() {
         let cfg = DriverConfig::defaults();
         let mut payload = ConfigPayload::from_driver_config(&cfg);
@@ -608,24 +663,16 @@ mod tests {
         assert!(cfg.layer_indicator.is_none());
         let payload = ConfigPayload::from_driver_config(&cfg);
         assert!(!payload.layer_indicator_enabled);
-        assert_eq!(payload.layer_indicator_color, "green");
         assert!(payload.validate().is_ok());
     }
 
     #[test]
-    fn payload_rejects_unknown_layer_indicator_color_only_when_enabled() {
+    fn payload_checks_the_layer_indicator_only_when_enabled() {
         let cfg = DriverConfig::defaults();
         let mut payload = ConfigPayload::from_driver_config(&cfg);
-        payload.layer_indicator_color = "purple".to_string();
-        // Disabled: an invalid color is harmless (never sent), so this must
-        // still validate cleanly.
-        assert!(payload.validate().is_ok());
-
         payload.layer_indicator_enabled = true;
-        assert!(payload.validate().is_err());
-
-        payload.layer_indicator_color = "red".to_string();
         assert!(payload.validate().is_ok());
+        assert!(!payload.to_toml_string().contains("\ncolor = \"green\""));
 
         payload.layer_indicator_layer2_color = "12345".to_string();
         assert!(payload.validate().is_err());

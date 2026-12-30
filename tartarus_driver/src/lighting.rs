@@ -213,10 +213,11 @@ fn brightness_args(model: crate::model::Model, brightness: u8) -> [u8; 3] {
 //   - Key lighting: a static effect in the layer's color on Layer1/Layer2;
 //     back on Default the configured [lighting] effect (spectrum when none).
 //
-// Tartarus V2 (experimental): its side LEDs, as OpenRazer drives them:
-// on while a layer other than Default is in use, off on Default.
+// Tartarus V2 and V2 Pro (experimental): assumed to work as the Pro (side
+// lamps and key lighting alike), as their lighting takes the Pro's commands
+// (OpenRazer; pull request #2980 for the V2 Pro). Not tried on real ones.
 
-/// The Pro's side lamp, on the matrix class.
+/// The side lamp, on the matrix class (the Pro's; assumed the same on the V2s).
 const SIDE_LAMP_LED: u8 = 0x0B;
 
 /// Shows `layer` (0 = Default) with the layer indicator.
@@ -226,10 +227,6 @@ pub fn show_layer(
     indicator: &LayerIndicatorConfig,
     layer: usize,
 ) {
-    if !crate::model::current().analog() {
-        set_layer_indicator(ctrl, &indicator.color, layer != 0);
-        return;
-    }
     if indicator.mode.lamp() {
         set_side_lamps(ctrl, lamp_color(indicator, layer), layer, None);
     }
@@ -250,20 +247,18 @@ pub fn show_layer(
 /// just set that). At startup the side lamps may still be lit from Synapse;
 /// after a reload that leaves them out of `mode`, any this driver lit go out.
 pub fn reset_layer_indicator(ctrl: &crate::ControlChannel, indicator: &LayerIndicatorConfig) {
-    if !crate::model::current().analog() {
-        set_layer_indicator(ctrl, &indicator.color, false);
-    } else if indicator.mode.lamp() {
+    if indicator.mode.lamp() {
         set_side_lamps(ctrl, lamp_color(indicator, 0), 0, None);
     } else {
         release_side_lamps(ctrl, "not in use");
     }
 }
 
-/// Turns off the Pro's side lamps if this driver lit them: when the driver
+/// Turns off the side lamps if this driver lit them: when the driver
 /// quits (no layer is in use without it), or when the layer indicator is
 /// turned off. Lamps the driver never lit are left as they are.
 pub fn release_side_lamps(ctrl: &crate::ControlChannel, why: &str) {
-    if crate::model::current().analog() && LAMP_LIT.load(Ordering::Relaxed) {
+    if LAMP_LIT.load(Ordering::Relaxed) {
         set_side_lamps(ctrl, Color { r: 0, g: 0, b: 0 }, 0, Some(why));
     }
 }
@@ -375,52 +370,7 @@ fn send_layer_command(
     }
 }
 
-// The V2's side LEDs (command_class 0x03, "standard LED").
-const LAYER_INDICATOR_TXN: u8 = 0x1f;
-const CLASS_STANDARD_LED: u8 = 0x03;
-const CMD_SET_LED_STATE: u8 = 0x00;
-// NOSTORE (not VARSTORE): this toggles on every Hypershift press/release, so
-// deliberately volatile — writing to the device's persistent storage that
-// often would be pointless wear with no benefit (the LED only needs to
-// reflect live state, never survive a power cycle on its own).
-const ARG_NOSTORE: u8 = 0x00;
-
-pub enum ProfileLedColor {
-    Red,
-    Green,
-    Blue,
-}
-
-impl ProfileLedColor {
-    fn led_id(&self) -> u8 {
-        match self {
-            ProfileLedColor::Red => 0x0C,
-            ProfileLedColor::Green => 0x0D,
-            ProfileLedColor::Blue => 0x0E,
-        }
-    }
-
-    pub fn name(&self) -> &'static str {
-        match self {
-            ProfileLedColor::Red => "red",
-            ProfileLedColor::Green => "green",
-            ProfileLedColor::Blue => "blue",
-        }
-    }
-
-    pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "red" => Some(ProfileLedColor::Red),
-            "green" => Some(ProfileLedColor::Green),
-            "blue" => Some(ProfileLedColor::Blue),
-            _ => None,
-        }
-    }
-}
-
 pub struct LayerIndicatorConfig {
-    /// The Tartarus V2's side LED.
-    pub color: ProfileLedColor,
     /// The Tartarus Pro: where the layer shows.
     pub mode: IndicatorMode,
     /// The Tartarus Pro's key lighting while Layer1 / Layer2 is in use.
@@ -468,35 +418,6 @@ impl IndicatorMode {
 /// The default key lighting colors for Layer1 and Layer2 ("RRGGBB").
 pub const DEFAULT_LAYER_COLORS: [&str; 2] = ["FF6000", "00A0FF"];
 
-/// Sends a set-LED-state command for one profile indicator LED. Called from
-/// the main analog loop on every Hypershift active/inactive transition (see
-/// run_driver in main.rs), using the same already-open Interface 2 handle as
-/// the startup unlock/effect commands. Failures are logged but non-fatal —
-/// exactly like the main lighting effect, this has no bearing on analog
-/// keys, D-pad, or Hypershift itself continuing to work correctly.
-pub fn set_layer_indicator(ctrl: &crate::ControlChannel, color: &ProfileLedColor, on: bool) {
-    let (txn, args) = layer_indicator_command(crate::model::current(), color, on);
-    let cmd = crate::build_razer_cmd(txn, CLASS_STANDARD_LED, CMD_SET_LED_STATE, &args);
-    send_control_command(ctrl, cmd, "layer indicator LED", || {
-        format!(
-            "Layer indicator: {} LED {}.",
-            color.name(),
-            if on { "on (a layer other than the default)" } else { "off (Default layer)" }
-        )
-    });
-}
-
-/// (transaction id, args) of the set-LED-state command. The Tartarus V2
-/// (experimental) gets exactly what OpenRazer sends it — VARSTORE with
-/// transaction 0xFF, as for the original Tartarus and the Orbweaver.
-fn layer_indicator_command(model: crate::model::Model, color: &ProfileLedColor, on: bool) -> (u8, [u8; 3]) {
-    if model.analog() {
-        (LAYER_INDICATOR_TXN, [ARG_NOSTORE, color.led_id(), on as u8])
-    } else {
-        (0xFF, [ARG_VARSTORE_BACKLIGHT[0], color.led_id(), on as u8])
-    }
-}
-
 /// Parses a 6-hex-digit "RRGGBB" string (case-insensitive, no leading '#').
 pub fn parse_hex_color(s: &str) -> Option<Color> {
     let s = s.trim().trim_start_matches('#');
@@ -532,27 +453,15 @@ mod tests {
     }
 
     #[test]
-    fn profile_led_color_name_round_trips() {
-        for name in ["red", "green", "blue"] {
-            let color = ProfileLedColor::from_name(name).unwrap();
-            assert_eq!(color.name(), name);
-        }
-        assert!(ProfileLedColor::from_name("purple").is_none());
-    }
-
-    #[test]
-    fn the_v2_gets_its_own_brightness_and_indicator_commands() {
+    fn the_v2_gets_its_own_brightness_command() {
         use crate::model::Model;
         assert_eq!(brightness_args(Model::Pro, 200), [0x01, 0x05, 200]);
         assert_eq!(brightness_args(Model::V2, 200), [0x01, 0x00, 200]);
-        assert_eq!(layer_indicator_command(Model::Pro, &ProfileLedColor::Red, true), (0x1f, [0x00, 0x0C, 1]));
-        assert_eq!(layer_indicator_command(Model::V2, &ProfileLedColor::Blue, false), (0xFF, [0x01, 0x0E, 0]));
     }
 
     #[test]
     fn each_layer_has_its_own_key_lighting() {
         let indicator = LayerIndicatorConfig {
-            color: ProfileLedColor::Green,
             mode: IndicatorMode::Both,
             layer_colors: [Color { r: 1, g: 2, b: 3 }, Color { r: 4, g: 5, b: 6 }],
             layer_lamps: [0, LAMP_ORANGE, LAMP_GREEN | LAMP_BLUE],
@@ -590,7 +499,7 @@ mod tests {
 
     #[test]
     fn a_reply_is_read_and_described() {
-        let cmd = crate::build_razer_cmd(0x1f, CLASS_STANDARD_LED, 0x80, &[0x01, 0x0E, 0x00]);
+        let cmd = crate::build_razer_cmd(0x1f, CLASS_MATRIX, 0x82, &[0x01, 0x0E, 0x00]);
         let mut buf = cmd;
         buf[1] = 0x05;
         buf[11] = 0x01;
