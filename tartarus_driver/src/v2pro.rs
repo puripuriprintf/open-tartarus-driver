@@ -151,7 +151,7 @@ const TXN: u8 = 0x1F;
 
 /// Sends a command on interface 3 and reads its reply (the 91-byte buffer,
 /// report ID first: status at [1], args from [9]).
-fn transact(ctrl: &ControlChannel, class: u8, id: u8, args: &[u8]) -> Result<[u8; 91], String> {
+pub(crate) fn transact(ctrl: &ControlChannel, class: u8, id: u8, args: &[u8]) -> Result<[u8; 91], String> {
     let cmd = crate::build_razer_cmd(TXN, class, id, args);
     ctrl.send_feature_report(&cmd)?;
     std::thread::sleep(Duration::from_millis(5));

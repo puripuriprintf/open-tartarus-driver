@@ -91,7 +91,7 @@ To undo it, run `winusb\remove-winusb.bat`: Windows puts its normal keyboard/mou
 
 Since v1.1.0 the driver also recognizes the **Razer Tartarus V2** (PID `0x022B`). **This support was built from public information (OpenRazer's driver) without a real V2 and has never been tried on one**, so parts of it may not work.
 
-- **Keys**: the V2's keys are plain on/off keys (no analog depth), and Windows sees them as an ordinary keyboard. To remap them the driver reads them through WinUSB, so on the V2 **WinUSB is needed for every key**, not only the D-pad, the thumb button and the wheel. Set it up as above (the scripts bind the V2's interfaces 0 and 1). While WinUSB is on, the V2 types nothing unless this driver is running.
+- **Keys**: the V2's keys are plain on/off keys (no analog depth), and Windows sees them as an ordinary keyboard. To remap them the driver reads them through WinUSB, so on the V2 **WinUSB is needed for every key**, not only the D-pad, the thumb button and the wheel. Set it up as above (the scripts bind the V2's interfaces 0, 1 and 2). While WinUSB is on, the V2 types nothing unless this driver is running.
 - Each key is recognized by what it types out of the box: key01–05 = 1–5, key06–10 = Tab Q W E R, key11–15 = Caps Lock A S D F, key16–19 = Left Shift Z X C, key20 = Space, the thumb button = Left Alt, the D-pad = the arrow keys. If the keys were rebound in the keypad's own memory with Synapse, reset them there first.
 - Keys, the D-pad, the wheel, the thumb button and layers are set exactly as for the Pro (`[keys.*]` and so on). `configui` hides the Sensitivity tab, and `[actuation]` doesn't apply.
 - Lighting uses the commands OpenRazer sends the V2. The layer indicator is assumed to work as on the Pro (side lamps and/or key lighting).
@@ -199,7 +199,7 @@ Synapseは不要。起動時に自動でアナログストリームの有効化�
 
 v1.1.0 から **Razer Tartarus V2**(PID `0x022B`)も認識する。**この対応は、公開されている情報(OpenRazer のドライバー)をもとに、実機なしで作ったもので、V2 の実機では一度も試していない**。動かないところがあるかもしれない。
 
-- **キー**: V2 のキーはアナログではない普通のオン/オフのキーで、Windows からは普通のキーボードに見える。割り当てを変えるためにドライバーが WinUSB 経由で読むので、V2 では十字キー・親指ボタン・ホイールだけでなく **すべてのキーに WinUSB が必要**。セットアップは上と同じ(スクリプトが V2 のインターフェース 0 と 1 に割り当てる)。WinUSB を入れている間は、このドライバーが動いていないと V2 を押しても何も入力されない。
+- **キー**: V2 のキーはアナログではない普通のオン/オフのキーで、Windows からは普通のキーボードに見える。割り当てを変えるためにドライバーが WinUSB 経由で読むので、V2 では十字キー・親指ボタン・ホイールだけでなく **すべてのキーに WinUSB が必要**。セットアップは上と同じ(スクリプトが V2 のインターフェース 0・1・2 に割り当てる)。WinUSB を入れている間は、このドライバーが動いていないと V2 を押しても何も入力されない。
 - 各キーは、出荷時に入力する文字で見分ける: キー01〜05 = 1〜5、06〜10 = Tab Q W E R、11〜15 = Caps Lock A S D F、16〜19 = 左 Shift Z X C、キー20 = Space、親指ボタン = 左 Alt、十字キー = 矢印キー。Synapse で本体のメモリーに割り当てを書き込んでいる場合は、先に Synapse で元に戻しておく。
 - キー・十字キー・ホイール・親指ボタン・レイヤーは Pro と同じように設定できる(`[keys.*]` など)。`configui` では「キー感度」タブが出ず、`[actuation]` は使われない。
 - ライティングは、OpenRazer が V2 に送るのと同じ命令を使う。レイヤー表示は Pro と同じように動く(側面のランプ・キーの照明)ものとしている。

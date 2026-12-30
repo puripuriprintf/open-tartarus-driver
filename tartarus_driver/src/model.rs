@@ -13,12 +13,14 @@
 //   - The control report goes to report index (wIndex) 1, not the Pro's 2:
 //     taken here as USB interface 1.
 //   - Keys are digital (no analog depth), and arrive as an ordinary keyboard.
-// Guessed, with nothing to check it against: interface 0 is a boot keyboard
-// carrying all keys, the D-pad and the thumb button (sending what they type
-// out of the box, as the Pro's Synapse names say: key01 = 1 ... key20 =
-// Space, thumb = Left Alt); interface 1 carries the wheel as the Pro's
-// interface 2 does. winusb.rs logs the V2's first raw reports so a real
-// capture can correct this.
+// Guessed: interface 0 is a boot keyboard carrying all keys, the D-pad and
+// the thumb button (sending what they type out of the box, as the Pro's
+// Synapse names say: key01 = 1 ... key20 = Space, thumb = Left Alt).
+// v1.1.2: a real one's device list showed three interfaces, 2 being its
+// mouse (the wheel), and with 0 and 1 on WinUSB nothing came in when keys
+// were pressed. So all three are now read through WinUSB, and winusb.rs
+// logs the layout and the first raw reports of each so a real capture can
+// show where the keys really are.
 //
 // The Tartarus V2 Pro (experimental too, never tried on real hardware; see
 // v2pro.rs for what its support is built on): PID 0x02EB, 27 analog keys,
@@ -82,16 +84,17 @@ impl Model {
         }
     }
 
-    /// The two interfaces bound to WinUSB, as winusb.rs's "keyboard" and
-    /// "mouse": on the Pro and the V2 the boot keyboard and the mouse (which
-    /// also carries the control channel); on the V2 Pro its normal keyboard
-    /// output (silenced) and the interface with the keys' depths, the stick
-    /// and the thumb buttons.
-    pub fn winusb_interfaces(self) -> [u8; 2] {
+    /// The interfaces bound to WinUSB. On the Pro the boot keyboard and the
+    /// mouse (which also carries the control channel); on the V2 all three
+    /// (v1.1.2: where its keys come in isn't known yet, so every one is read
+    /// and logged, see winusb.rs); on the V2 Pro its normal keyboard output
+    /// (silenced) and the interface with the keys' depths, the stick and the
+    /// thumb buttons.
+    pub fn winusb_interfaces(self) -> &'static [u8] {
         match self {
-            Model::Pro => [0, 2],
-            Model::V2 => [0, 1],
-            Model::V2Pro => [2, 1],
+            Model::Pro => &[0, 2],
+            Model::V2 => &[0, 1, 2],
+            Model::V2Pro => &[2, 1],
         }
     }
 
@@ -99,7 +102,8 @@ impl Model {
     pub fn control_interface(self) -> u8 {
         match self {
             Model::V2Pro => 3,
-            _ => self.winusb_interfaces()[1],
+            Model::V2 => 1, // OpenRazer's report index (see the top)
+            Model::Pro => 2,
         }
     }
 
@@ -170,6 +174,7 @@ mod tests {
         assert_eq!(Model::V2.hardware_id(0), "USB\\VID_1532&PID_022B&MI_00");
         assert_eq!(Model::V2Pro.control_interface(), 3);
         assert_eq!(Model::V2Pro.winusb_interfaces(), [2, 1]);
+        assert_eq!(Model::V2.winusb_interfaces(), [0, 1, 2]);
         assert_eq!(Model::V2Pro.hardware_id(1), "USB\\VID_1532&PID_02EB&MI_01");
     }
 }

@@ -7,6 +7,12 @@
 <a name="english"></a>
 ## English
 
+### v1.1.2
+
+- **Changed**: the Updates part of `configui`'s Settings tab has a "Check now" button: it asks GitHub at once (without waiting out the 6 hours) and says what it found. A newer version is put in place by the tray driver, which restarts by itself, and the page reloads once it is back.
+- **Changed**: for the Tartarus V2 and V2 Pro (experimental), the log now lists the keypad's USB interfaces and endpoints at start, and says so if nothing has come in on the interfaces read through WinUSB after 30 seconds, to find where a real one sends its keys.
+- **Fixed (experimental)**: a real Tartarus V2's keys did nothing: nothing came in on its interfaces 0 and 1, and its interface 2 turned out to be its mouse. The V2 now has all three interfaces (0, 1 and 2) read through WinUSB, every interrupt endpoint each one has (taken from the descriptors), interfaces 0 and 1 as keyboards and 2 as the mouse, and the first reports of each go to the log. The control channel uses interface 1 (OpenRazer's report index). At start the V2's device mode is logged, and a V2 left in driver mode by Razer Synapse is put back in normal mode. The setup scripts now also bind the V2's interface 2: **on a V2, run `winusb\setup-winusb.bat` again** (the settings page shows the setup as half done until then). Nothing changes for the Pro and the V2 Pro.
+
 ### v1.1.1
 
 - **Changed**: the tray menu has "ログのフォルダーを開く" (open the log folder): it opens `logs` (`run.log`, `run-before-restart.log`) in Explorer.
@@ -96,6 +102,12 @@ Initial public release.
 
 <a name="japanese"></a>
 ## 日本語
+
+### v1.1.2
+
+- **変更**: `configui` の設定タブの「アップデート」に「今すぐ確認」のボタンを加えた。6 時間の待ちに関係なく、すぐに GitHub を確かめて結果を出す。新しい版があれば、トレイのドライバーが入れ替えて自動で起動し直し、戻ってきたら画面も読み込み直す。
+- **変更**: Tartarus V2・V2 Pro(試験的)では、起動時にキーパッドの USB のインターフェースとエンドポイントの一覧を log に書き、WinUSB で読んでいるインターフェースに 30 秒たっても何も届かないときは、そのことも書くようにした。実機がキーをどこから送っているかを突き止めるため。
+- **修正(試験的)**: Tartarus V2 の実機でキーが反応しなかった。インターフェース 0 と 1 には何も届かず、インターフェース 2 はマウスだとわかった。V2 は 3 つのインターフェース(0・1・2)をすべて WinUSB で読み、それぞれにある割り込みエンドポイントをすべて(ディスクリプターから調べて)読むようにした。0 と 1 はキーボード、2 はマウスとして扱い、それぞれ最初に届いたデータを log に残す。制御用の通信はインターフェース 1(OpenRazer の report index)を使う。起動時に V2 のデバイスモードを log に書き、Razer Synapse がドライバーモードにしたままなら通常モードに戻す。セットアップ用のスクリプトは V2 のインターフェース 2 にも割り当てるようにした: **V2 では `winusb\setup-winusb.bat` をもう一度実行する**(それまで設定画面ではセットアップが途中の状態と表示される)。Pro と V2 Pro の動きは変わらない。
 
 ### v1.1.1
 

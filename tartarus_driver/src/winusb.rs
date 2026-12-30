@@ -22,12 +22,15 @@
 // Without WinUSB set up, nothing here runs: the D-pad, the thumb button and
 // the wheel keep their normal Windows behavior (arrows, Alt, scrolling).
 //
-// v1.1.0, Tartarus V2 (experimental, see model.rs): its interfaces 0 and 1
-// are used instead. Interface 0 is taken to carry every key, so here the
-// twenty keys are read too and handed to the driver loop as on/off "depths"
-// (DigitalKeys); the D-pad, the thumb button and the wheel work as on the
-// Pro. Its first raw reports, and any of a shape this file doesn't expect,
-// are logged so a real capture can show what it actually sends.
+// v1.1.0, Tartarus V2 (experimental, see model.rs): the twenty keys are read
+// here too and handed to the driver loop as on/off "depths" (DigitalKeys);
+// the D-pad, the thumb button and the wheel work as on the Pro. v1.1.2: a
+// real one sent nothing on the two interfaces first guessed, so all three
+// of its interfaces are claimed and every interrupt IN endpoint they have
+// (from the descriptors) is read: interfaces 0 and 1 as boot keyboards,
+// 2 as the mouse. The first raw reports of each, and any of a shape this
+// file doesn't expect, are logged so a real capture can show what it
+// actually sends.
 //
 // v1.1.0, Tartarus V2 Pro (experimental, see v2pro.rs): interface 1 carries
 // its keys' depths, its stick and its thumb buttons (in driver mode), handed
@@ -40,7 +43,7 @@ use crate::vkname::KeyBinding;
 use crate::model::Model;
 use crate::{cfg, dpad, eprintln, hypershift, println, send_key, v2pro, vkname, NUM_KEYS};
 use futures_lite::future::block_on;
-use nusb::transfer::{Control, ControlType, Recipient, RequestBuffer};
+use nusb::transfer::{Control, ControlType, Direction, EndpointType, Recipient, RequestBuffer};
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::OnceLock;
@@ -49,14 +52,35 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_LBUTTON, VK_RBUTTON, VK_XBUTTON1, VK_XBUTTON2,
 };
 
-/// The keyboard interface's interrupt IN endpoint (0x81 + interface number).
-fn keyboard_ep(model: Model) -> u8 {
-    0x80 | (model.winusb_interfaces()[0] + 1)
+/// An interface's interrupt IN endpoint when its descriptor can't be read
+/// (0x81 + interface number, as on the Tartarus Pro).
+fn default_ep(interface: u8) -> u8 {
+    0x80 | (interface + 1)
 }
 
-/// The mouse interface's interrupt IN endpoint (0x81 + interface number).
-fn mouse_ep(model: Model) -> u8 {
-    0x80 | (model.winusb_interfaces()[1] + 1)
+/// One interface bound to WinUSB and claimed here.
+struct Claimed {
+    number: u8,
+    iface: nusb::Interface,
+    /// Its interrupt IN endpoints: (address, max packet size).
+    ins: Vec<(u8, usize)>,
+}
+
+/// The interrupt IN endpoints of `interface` (alternate setting 0) in the
+/// active configuration; the Pro's numbering if it can't be read.
+fn interrupt_ins(config: Option<&nusb::descriptors::Configuration>, interface: u8) -> Vec<(u8, usize)> {
+    let ins: Vec<(u8, usize)> = config
+        .into_iter()
+        .flat_map(|c| c.interface_alt_settings())
+        .filter(|alt| alt.interface_number() == interface && alt.alternate_setting() == 0)
+        .flat_map(|alt| {
+            alt.endpoints()
+                .filter(|e| e.direction() == Direction::In && e.transfer_type() == EndpointType::Interrupt)
+                .map(|e| (e.address(), e.max_packet_size()))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    if ins.is_empty() { vec![(default_ep(interface), 64)] } else { ins }
 }
 
 /// Where the setup script lives, for log messages.
@@ -64,8 +88,9 @@ pub const SETUP_HINT: &str = "run winusb\\setup-winusb.bat (as administrator) to
 
 pub struct WinUsbDevice {
     model: Model,
-    keyboard: nusb::Interface,
-    mouse: nusb::Interface,
+    /// In the order of model.winusb_interfaces() (those that could be
+    /// claimed: the first two always are).
+    claimed: Vec<Claimed>,
 }
 
 static DEVICE: OnceLock<Option<WinUsbDevice>> = OnceLock::new();
@@ -80,7 +105,6 @@ pub fn device() -> Option<&'static WinUsbDevice> {
 
 fn open() -> Option<WinUsbDevice> {
     let model = crate::model::current();
-    let [kbd_if, mouse_if] = model.winusb_interfaces();
     let info =
         nusb::list_devices().ok()?.find(|d| d.vendor_id() == crate::model::VID && d.product_id() == model.pid())?;
     let dev = match info.open() {
@@ -90,39 +114,114 @@ fn open() -> Option<WinUsbDevice> {
             return None;
         }
     };
-    let keyboard = match dev.claim_interface(kbd_if) {
-        Ok(i) => i,
-        Err(e) => {
-            println!("[winusb] not in use (interface {kbd_if}: {e}) — {SETUP_HINT}");
-            return None;
+    if model.experimental() {
+        log_layout(&info, &dev);
+    }
+    let config = dev.active_configuration().ok();
+    let mut claimed = Vec::new();
+    for (pos, &number) in model.winusb_interfaces().iter().enumerate() {
+        match dev.claim_interface(number) {
+            Ok(iface) => claimed.push(Claimed { number, iface, ins: interrupt_ins(config.as_ref(), number) }),
+            Err(e) if pos == 0 => {
+                println!("[winusb] not in use (interface {number}: {e}) — {SETUP_HINT}");
+                return None;
+            }
+            Err(e) if pos == 1 => {
+                println!("[winusb] not in use (interface {number}: {e})");
+                return None;
+            }
+            // Set up by an older version, for fewer interfaces.
+            Err(e) => println!(
+                "[winusb] {} interface {number} not claimed ({e}): run the WinUSB setup again so it covers this \
+                 interface too ({SETUP_HINT})",
+                model.name()
+            ),
         }
-    };
-    let mouse = match dev.claim_interface(mouse_if) {
-        Ok(i) => i,
-        Err(e) => {
-            println!("[winusb] not in use (interface {mouse_if}: {e})");
-            return None;
-        }
-    };
+    }
+    let numbers: Vec<String> = claimed.iter().map(|c| c.number.to_string()).collect();
+    let numbers = numbers.join(" and ");
     if model == Model::Pro {
-        println!("[winusb] interfaces 0 and 2 claimed (D-pad, thumb button, wheel, control channel)");
+        println!("[winusb] interfaces {numbers} claimed (D-pad, thumb button, wheel, control channel)");
     } else if model == Model::V2Pro {
-        println!("[winusb] {} interfaces {mouse_if} and {kbd_if} claimed (keys, stick, thumb buttons)", model.name());
+        println!("[winusb] {} interfaces {numbers} claimed (keys, stick, thumb buttons)", model.name());
     } else {
         println!(
-            "[winusb] {} interfaces {kbd_if} and {mouse_if} claimed (keys, D-pad, thumb button, wheel, control channel)",
+            "[winusb] {} interfaces {numbers} claimed (keys, D-pad, thumb button, wheel, control channel)",
             model.name()
         );
     }
-    Some(WinUsbDevice { model, keyboard, mouse })
+    if model.experimental() {
+        for c in &claimed {
+            let eps: Vec<String> = c.ins.iter().map(|(ep, size)| format!("{ep:#04x} ({size} bytes)")).collect();
+            println!("[winusb]   interface {}: reading {}", c.number, eps.join(", "));
+        }
+    }
+    Some(WinUsbDevice { model, claimed })
 }
 
+/// The keypad's USB layout, for a model whose interfaces are a guess: every
+/// interface (with its class: HID 3, protocol 1 = keyboard, 2 = mouse) and
+/// every endpoint. A log from a real one shows where its keys really come in.
+fn log_layout(info: &nusb::DeviceInfo, dev: &nusb::Device) {
+    for i in info.interfaces() {
+        println!(
+            "[winusb] {} interface {}: class {:#04x} subclass {:#04x} protocol {:#04x}{}",
+            info.product_string().unwrap_or("keypad"),
+            i.interface_number(),
+            i.class(),
+            i.subclass(),
+            i.protocol(),
+            i.interface_string().map(|s| format!(" \"{s}\"")).unwrap_or_default()
+        );
+    }
+    match dev.active_configuration() {
+        Ok(config) => {
+            for alt in config.interface_alt_settings() {
+                let eps: Vec<String> = alt
+                    .endpoints()
+                    .map(|e| format!("{:#04x} {:?} {} bytes every {}", e.address(), e.transfer_type(), e.max_packet_size(), e.interval()))
+                    .collect();
+                println!(
+                    "[winusb]   interface {} alt {}: class {:#04x}/{:#04x}/{:#04x}, endpoints: {}",
+                    alt.interface_number(),
+                    alt.alternate_setting(),
+                    alt.class(),
+                    alt.subclass(),
+                    alt.protocol(),
+                    if eps.is_empty() { "none".to_string() } else { eps.join(", ") }
+                );
+            }
+        }
+        Err(e) => println!("[winusb]   (couldn't read the configuration descriptor: {e})"),
+    }
+}
+
+/// How many reports came in on any endpoint (all models).
+static REPORTS_IN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
 impl WinUsbDevice {
+    fn claimed(&self, number: u8) -> Option<&Claimed> {
+        self.claimed.iter().find(|c| c.number == number)
+    }
+
+    /// The handle the control report goes through: its own interface if
+    /// that is claimed, else the second one claimed (as before v1.1.2).
+    fn control(&self) -> &nusb::Interface {
+        &self.claimed(self.model.control_interface()).unwrap_or(&self.claimed[1]).iface
+    }
+
+    /// Every interrupt IN endpoint of one interface: (handle, address, size).
+    fn endpoints(&self, number: u8) -> Vec<(nusb::Interface, u8, usize)> {
+        self.claimed(number)
+            .map(|c| c.ins.iter().map(|&(ep, size)| (c.iface.clone(), ep, size)).collect())
+            .unwrap_or_default()
+    }
+
     /// Same contract as hidapi's send_feature_report: `data[0]` is the report
     /// ID (always 0 on this device) and is not sent on the wire.
     pub fn send_feature_report(&self, data: &[u8]) -> Result<(), String> {
         let payload = data.get(1..).unwrap_or(&[]);
-        self.mouse
+        self.control()
             .control_out_blocking(
                 Control {
                     control_type: ControlType::Class,
@@ -141,7 +240,7 @@ impl WinUsbDevice {
     /// Reads the 90-byte reply to the last command (GET_REPORT).
     pub fn get_feature_report(&self, buf: &mut [u8]) -> Result<(), String> {
         let n = self
-            .mouse
+            .control()
             .control_in_blocking(
                 Control {
                     control_type: ControlType::Class,
@@ -175,15 +274,39 @@ pub fn spawn_input_threads(digital: Option<DigitalKeys>) -> bool {
         return false;
     };
     let model = dev.model;
-    let keyboard = dev.keyboard.clone();
-    let mouse = dev.mouse.clone();
     let (tx, rx) = std::sync::mpsc::channel();
     let _ = BUTTON_EDGES.set(tx);
+    if model.experimental() {
+        // A guessed layout: say so in the log if nothing comes in at all.
+        let numbers: Vec<String> = dev.claimed.iter().map(|c| c.number.to_string()).collect();
+        let numbers = numbers.join(", ");
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(30));
+            if REPORTS_IN.load(std::sync::atomic::Ordering::Relaxed) == 0 {
+                println!(
+                    "{} [winusb] nothing has come in on interfaces {numbers} in 30 s: if keys were pressed, the \
+                     keypad sends them on another interface (see the interface list above)",
+                    crate::log_time()
+                );
+            }
+        });
+    }
     std::thread::spawn(move || debounce_loop(rx));
+    // The first endpoint of each of the first two interfaces, for the Pro
+    // and the V2 Pro.
+    let first = |pos: usize| {
+        let c = &dev.claimed[pos];
+        let (ep, size) = c.ins[0];
+        (c.iface.clone(), ep, size)
+    };
     if model == Model::Pro {
-        std::thread::spawn(move || read_loop(keyboard, keyboard_ep(model), 8, KeyboardState::default(), handle_keyboard_report));
-        std::thread::spawn(move || read_loop(mouse, mouse_ep(model), 8, MouseState::default(), handle_mouse_report));
+        let (keyboard, kbd_ep, kbd_size) = first(0);
+        let (mouse, mouse_ep, mouse_size) = first(1);
+        std::thread::spawn(move || read_loop(keyboard, kbd_ep, kbd_size, KeyboardState::default(), handle_keyboard_report));
+        std::thread::spawn(move || read_loop(mouse, mouse_ep, mouse_size, MouseState::default(), handle_mouse_report));
     } else if model == Model::V2Pro {
+        let (keyboard, kbd_ep, kbd_size) = first(0);
+        let (mouse, mouse_ep, mouse_size) = first(1);
         let state = V2ProState {
             depths: [0; NUM_KEYS],
             stick: v2pro::Stick::default(),
@@ -192,10 +315,10 @@ pub fn spawn_input_threads(digital: Option<DigitalKeys>) -> bool {
             unknown_ids: Vec::new(),
             raw: RawLog::new("V2 Pro input"),
         };
-        std::thread::spawn(move || read_loop(mouse, mouse_ep(model), 64, state, handle_v2pro_report));
+        std::thread::spawn(move || read_loop(mouse, mouse_ep, mouse_size.max(64), state, handle_v2pro_report));
         // Its factory keys: read only so Windows doesn't type them.
         let raw = RawLog::new("V2 Pro keyboard (dropped)");
-        std::thread::spawn(move || read_loop(keyboard, keyboard_ep(model), 64, raw, |raw, report| raw.first(report)));
+        std::thread::spawn(move || read_loop(keyboard, kbd_ep, kbd_size.max(64), raw, |raw, report| raw.first(report)));
         let c = cfg();
         println!(
             "[winusb] Tartarus V2 Pro remap running (stick -> {}/{}/{}/{}, top thumb -> {}, middle -> {}, \
@@ -211,10 +334,19 @@ pub fn spawn_input_threads(digital: Option<DigitalKeys>) -> bool {
         );
         return true;
     } else {
-        let state = DigitalKeyboardState { keys: Vec::new(), digital, raw: RawLog::new("keyboard") };
-        std::thread::spawn(move || read_loop(keyboard, keyboard_ep(model), 64, state, handle_digital_keyboard_report));
-        let state = (MouseState::default(), RawLog::new("mouse"));
-        std::thread::spawn(move || read_loop(mouse, mouse_ep(model), 64, state, handle_digital_mouse_report));
+        // The V2: every endpoint of its interfaces 0 and 1 as a keyboard,
+        // of 2 as the mouse.
+        for number in [0, 1] {
+            for (iface, ep, size) in dev.endpoints(number) {
+                let raw = RawLog::new(format!("interface {number} (endpoint {ep:#04x})"));
+                let state = DigitalKeyboardState { keys: Vec::new(), digital: digital.clone(), raw };
+                std::thread::spawn(move || read_loop(iface, ep, size.max(64), state, handle_digital_keyboard_report));
+            }
+        }
+        for (iface, ep, size) in dev.endpoints(2) {
+            let state = (MouseState::default(), RawLog::new(format!("interface 2 (endpoint {ep:#04x}, mouse)")));
+            std::thread::spawn(move || read_loop(iface, ep, size.max(64), state, handle_digital_mouse_report));
+        }
     }
     let c = cfg();
     println!(
@@ -243,6 +375,7 @@ fn read_loop<S>(iface: nusb::Interface, ep: u8, size: usize, mut state: S, handl
         match completion.status {
             Ok(()) => {
                 consecutive_errors = 0;
+                REPORTS_IN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 handle(&mut state, &completion.data);
             }
             Err(e) => {
@@ -445,9 +578,10 @@ fn handle_digital_keyboard_report(state: &mut DigitalKeyboardState, report: &[u8
             DigitalEdge::Hyper(pressed) => button_edge(Button::Hyper, pressed),
             DigitalEdge::Dpad(usage, pressed) => button_edge(Button::Dpad(usage), pressed),
             DigitalEdge::Other(usage, pressed) => println!(
-                "{} [winusb] unexpected key usage {usage:#04x} {} on the keyboard interface (ignored)",
+                "{} [winusb] unexpected key usage {usage:#04x} {} on {} (ignored)",
                 crate::log_time(),
-                if pressed { "down" } else { "up" }
+                if pressed { "down" } else { "up" },
+                state.raw.what
             ),
         }
     }
@@ -511,7 +645,7 @@ fn handle_digital_mouse_report(state: &mut (MouseState, RawLog), report: &[u8]) 
 /// Logs a keypad's raw reports while its format is a guess: the first few,
 /// and up to a limit of any shape the parser doesn't expect.
 struct RawLog {
-    what: &'static str,
+    what: String,
     first: u32,
     unexpected: u32,
 }
@@ -520,8 +654,8 @@ impl RawLog {
     const FIRST: u32 = 20;
     const UNEXPECTED: u32 = 100;
 
-    fn new(what: &'static str) -> Self {
-        RawLog { what, first: 0, unexpected: 0 }
+    fn new(what: impl Into<String>) -> Self {
+        RawLog { what: what.into(), first: 0, unexpected: 0 }
     }
 
     fn first(&mut self, report: &[u8]) {
@@ -897,12 +1031,10 @@ mod tests {
     }
 
     #[test]
-    fn mouse_endpoints_follow_the_interface() {
-        assert_eq!(mouse_ep(Model::Pro), 0x83);
-        assert_eq!(mouse_ep(Model::V2), 0x82);
-        assert_eq!(mouse_ep(Model::V2Pro), 0x82);
-        assert_eq!(keyboard_ep(Model::Pro), 0x81);
-        assert_eq!(keyboard_ep(Model::V2Pro), 0x83);
+    fn endpoints_follow_the_interface_without_a_descriptor() {
+        assert_eq!(default_ep(0), 0x81);
+        assert_eq!(default_ep(2), 0x83);
+        assert_eq!(interrupt_ins(None, 1), [(0x82, 64)]);
     }
 
     #[test]

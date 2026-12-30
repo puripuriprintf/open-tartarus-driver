@@ -4,7 +4,7 @@
 // and 2 (see winusb.rs). While it is bound, Razer Synapse can't find the
 // keypad at all, even with this driver stopped, so the settings page lets
 // the user switch back and forth without hunting for the .bat files.
-// (The experimental Tartarus V2 uses its interfaces 0 and 1 instead; the
+// (The experimental Tartarus V2 uses its interfaces 0, 1 and 2 instead; the
 // scripts handle whichever keypad is plugged in.)
 //
 // The scripts need administrator rights: they're started through
@@ -35,10 +35,10 @@ use windows::Win32::Devices::DeviceAndDriverInstallation::{
 /// the driver.
 pub(crate) static RECONNECTS_ITSELF: AtomicBool = AtomicBool::new(false);
 
-/// The instance-id prefixes of a keypad's two WinUSB interfaces (Pro: 0 and
-/// 2; the experimental V2: 0 and 1, see model.rs).
-fn interface_prefixes(model: crate::model::Model) -> [String; 2] {
-    model.winusb_interfaces().map(|i| format!("{}\\", model.hardware_id(i)))
+/// The instance-id prefixes of a keypad's WinUSB interfaces (Pro: 0 and 2;
+/// the experimental V2: 0, 1 and 2, see model.rs).
+fn interface_prefixes(model: crate::model::Model) -> Vec<String> {
+    model.winusb_interfaces().iter().map(|&i| format!("{}\\", model.hardware_id(i))).collect()
 }
 const ERROR_CANCELLED: i32 = 1223;
 
@@ -63,11 +63,11 @@ pub struct LastRun {
 
 #[derive(Serialize, Clone, Debug)]
 pub struct Status {
-    /// The keypad's interfaces 0 and 2 are both present.
+    /// The keypad's WinUSB interfaces (Pro: 0 and 2) are all present.
     pub connected: bool,
-    /// Both of them use WinUSB.
+    /// All of them use WinUSB.
     pub installed: bool,
-    /// Only one of them does (a half-finished setup).
+    /// Only some of them do (a half-finished setup).
     pub partial: bool,
     /// The winusb\ folder with the scripts is next to the exe.
     pub scripts: bool,
@@ -169,12 +169,12 @@ fn log_for(action: Action) -> std::path::PathBuf {
     })
 }
 
-/// The service (driver) of each of the keypad's two WinUSB interfaces,
+/// The service (driver) of each of the keypad's WinUSB interfaces,
 /// uppercased; None for an interface that isn't present. The keypad plugged
 /// in now is asked about (the Pro if none is).
-fn interface_services() -> [Option<String>; 2] {
+fn interface_services() -> Vec<Option<String>> {
     let prefixes = interface_prefixes(crate::model::detect().unwrap_or(crate::model::Model::Pro));
-    let mut found: [Option<String>; 2] = [None, None];
+    let mut found: Vec<Option<String>> = vec![None; prefixes.len()];
     unsafe {
         let Ok(set) = SetupDiGetClassDevsW(None, windows::core::w!("USB"), None, DIGCF_PRESENT | DIGCF_ALLCLASSES)
         else {
@@ -214,11 +214,13 @@ fn utf16_until_nul(s: &[u16]) -> String {
     String::from_utf16_lossy(&s[..end])
 }
 
-/// (connected, installed, partial) from the two interfaces' services.
-fn judge(services: &[Option<String>; 2]) -> (bool, bool, bool) {
+/// (connected, installed, partial) from the interfaces' services: partial
+/// when some but not all of them use WinUSB (a half-finished setup, or one
+/// made by an older version for fewer interfaces).
+fn judge(services: &[Option<String>]) -> (bool, bool, bool) {
     let connected = services.iter().all(|s| s.is_some());
     let winusb = services.iter().filter(|s| s.as_deref() == Some("WINUSB")).count();
-    (connected, connected && winusb == 2, winusb == 1)
+    (connected, connected && winusb == services.len(), winusb > 0 && winusb < services.len())
 }
 
 pub fn status() -> Status {
@@ -395,7 +397,11 @@ mod tests {
         );
         assert_eq!(
             interface_prefixes(Model::V2),
-            ["USB\\VID_1532&PID_022B&MI_00\\".to_string(), "USB\\VID_1532&PID_022B&MI_01\\".to_string()]
+            [
+                "USB\\VID_1532&PID_022B&MI_00\\".to_string(),
+                "USB\\VID_1532&PID_022B&MI_01\\".to_string(),
+                "USB\\VID_1532&PID_022B&MI_02\\".to_string()
+            ]
         );
     }
 
@@ -407,6 +413,9 @@ mod tests {
         assert_eq!(judge(&[s("HIDUSB"), s("HIDUSB")]), (true, false, false));
         assert_eq!(judge(&[s("WINUSB"), s("HIDUSB")]), (true, false, true));
         assert_eq!(judge(&[s("WINUSB"), None]), (false, false, true));
+        // The V2's three: set up by an older version for two of them.
+        assert_eq!(judge(&[s("WINUSB"), s("WINUSB"), s("HIDUSB")]), (true, false, true));
+        assert_eq!(judge(&[s("WINUSB"), s("WINUSB"), s("WINUSB")]), (true, true, false));
     }
 
     #[test]

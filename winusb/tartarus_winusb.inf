@@ -5,8 +5,9 @@
 ;   MI_02 - mouse: scroll wheel, wheel click, and Razer's control channel
 ; Interface 1 (analog keys) is left on the normal HID driver.
 ; Tartarus V2 (PID 022B, experimental, never tried on a real one):
-;   MI_00 - keyboard: every key, the D-pad and the thumb button
-;   MI_01 - mouse: scroll wheel, wheel click, and Razer's control channel
+;   MI_00 - keyboard: every key, the D-pad and the thumb button (a guess)
+;   MI_01 - Razer's control channel (and maybe keys: still a guess)
+;   MI_02 - mouse: scroll wheel and wheel click
 ; No driver binaries ship with this package: it only references winusb.sys.
 
 [Version]
@@ -15,7 +16,7 @@ Class       = USBDevice
 ClassGUID   = {88BAE032-5A81-49f0-BC3D-A4FF138216D6}
 Provider    = %ProviderName%
 CatalogFile = tartarus_winusb.cat
-DriverVer   = 12/04/2026,1.0.0.0
+DriverVer   = 12/31/2026,1.0.1.0
 PnpLockdown = 1
 
 [Manufacturer]
@@ -26,6 +27,7 @@ PnpLockdown = 1
 %DeviceName2% = WinUsb_Install, USB\VID_1532&PID_0244&MI_02
 %DeviceNameV2_0% = WinUsb_Install, USB\VID_1532&PID_022B&MI_00
 %DeviceNameV2_1% = WinUsb_Install, USB\VID_1532&PID_022B&MI_01
+%DeviceNameV2_2% = WinUsb_Install, USB\VID_1532&PID_022B&MI_02
 %DeviceNameV2Pro_1% = WinUsb_Install, USB\VID_1532&PID_02EB&MI_01
 %DeviceNameV2Pro_2% = WinUsb_Install, USB\VID_1532&PID_02EB&MI_02
 
@@ -48,6 +50,7 @@ ProviderName = "open-tartarus-driver"
 DeviceName0  = "Tartarus Pro D-pad + thumb (WinUSB)"
 DeviceName2  = "Tartarus Pro wheel + control (WinUSB)"
 DeviceNameV2_0 = "Tartarus V2 keys + D-pad + thumb (WinUSB)"
-DeviceNameV2_1 = "Tartarus V2 wheel + control (WinUSB)"
+DeviceNameV2_1 = "Tartarus V2 control (WinUSB)"
+DeviceNameV2_2 = "Tartarus V2 wheel (WinUSB)"
 DeviceNameV2Pro_1 = "Tartarus V2 Pro keys + stick + thumb (WinUSB)"
 DeviceNameV2Pro_2 = "Tartarus V2 Pro keyboard (WinUSB)"

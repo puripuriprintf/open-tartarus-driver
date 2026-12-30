@@ -864,6 +864,23 @@ fn open_razer_control_device(api: &HidApi) -> Option<ControlChannel> {
     winusb::device().map(ControlChannel::WinUsb)
 }
 
+/// v1.1.2, the Tartarus V2: logs its device mode and puts it back in normal
+/// mode (0) if it isn't. Razer Synapse switches it to driver mode (3), and
+/// a keypad left in that mode may send its keys differently.
+fn v2_normal_mode(ctrl: &ControlChannel) {
+    match v2pro::transact(ctrl, 0x00, 0x84, &[0x00, 0x00]) {
+        Ok(reply) if reply[9] == 0x00 => println!("[razer] Tartarus V2 device mode: 0 (normal)"),
+        Ok(reply) => {
+            println!("[razer] Tartarus V2 device mode: {} — putting it back in normal mode", reply[9]);
+            match v2pro::transact(ctrl, 0x00, 0x04, &[0x00, 0x00]) {
+                Ok(_) => println!("[razer] Tartarus V2 is in normal mode now"),
+                Err(e) => eprintln!("WARNING: [razer] couldn't put the Tartarus V2 in normal mode: {e}"),
+            }
+        }
+        Err(e) => println!("[razer] Tartarus V2 device mode couldn't be read: {e}"),
+    }
+}
+
 // Build an arbitrary razer_report (91 bytes incl. leading report-ID 0 byte).
 // CRC = XOR of struct bytes 2..88 (i.e. buf[3..89] here, after the report-ID byte).
 fn build_razer_cmd(txn: u8, class: u8, cmd: u8, args: &[u8]) -> [u8; 91] {
@@ -1211,6 +1228,9 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
                     Ok(()) => println!("Sent device-mode-3 unlock command to Interface 2."),
                     Err(e) => eprintln!("WARNING: failed to send unlock command: {e} (analog data may not flow)"),
                 }
+            }
+            if model == model::Model::V2 {
+                v2_normal_mode(ctrl);
             }
             if let Some(lighting_cfg) = &cfg().lighting {
                 lighting::apply(ctrl, lighting_cfg);

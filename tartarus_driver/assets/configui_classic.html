@@ -506,6 +506,8 @@
   .setting-note.ok { color: var(--ok); }
   .setting-note code { font-size: 0.8rem; word-break: break-all; }
   .ext-link { color: var(--accent); font-weight: 600; }
+  .update-check-row { margin-top: 0.55rem; }
+  .update-last { color: var(--muted); font-size: 0.85rem; }
   .winusb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
   .winusb-state { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.95rem; font-weight: 600; }
   .winusb-state::before { content: ""; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--muted); }
@@ -867,7 +869,11 @@
         <h2 data-i18n="panelUpdate">Updates</h2>
         <label class="setting-check"><input type="checkbox" id="update-auto"><span data-i18n="updateAutoLabel">Update automatically</span></label>
         <p class="setting-note" data-i18n="updateAutoHint"></p>
-        <p class="setting-note" id="update-last"></p>
+        <div class="winusb-row update-check-row">
+          <span class="update-last" id="update-last"></span>
+          <button type="button" id="update-check-btn" class="secondary" data-i18n="btnCheckUpdate">Check now</button>
+        </div>
+        <p class="setting-note" id="update-check-msg" hidden></p>
         <div class="winusb-row update-backup-row">
           <span class="winusb-state" id="update-backup"></span>
           <button type="button" id="update-rollback-btn" class="secondary" data-i18n="btnRollback" hidden>Go back to it</button>
@@ -1072,8 +1078,19 @@ const I18N = {
     autostartElsewhereHint: "A tartarus_driver.exe in another folder is set to start with Windows. Untick and tick this again to use the one in this folder instead.",
     panelStartup: "Startup",
     panelUpdate: "Updates",
+    btnCheckUpdate: "Check now",
+    btnChecking: "Checking…",
+    updateCheckNone: "There is no release on GitHub yet.",
+    updateCheckUpToDate: "This is the latest version (v{latest}).",
+    updateCheckSkipped: "v{latest} is out, but it isn't installed: it is the version you went back from.",
+    updateCheckInstalling: "v{latest} is out: putting it in place; the driver restarts by itself…",
+    updateCheckAvailableTray: "v{latest} is out. Only the tray driver (tartarus_driver.exe) puts it in place: check from its settings page.",
+    updateCheckAvailableDev: "v{latest} is out. A build run from a cargo target folder doesn't update itself.",
+    updateCheckBusy: "A check is already running; try again in a moment.",
+    updateCheckFailed: "Couldn't check: ",
+    updateInstallFailed: "The update didn't finish: ",
     updateAutoLabel: "Update automatically",
-    updateAutoHint: "When the driver starts in the tray, it checks GitHub for a newer version (not again within 6 hours of the last check). If there is one, it puts it in place and restarts by itself; config.toml, presets and logs stay as they are. The tray menu has the same switch. Takes effect right away; no need to Save.",
+    updateAutoHint: "When the driver starts in the tray, it checks GitHub for a newer version (not again within 6 hours of the last check; “Check now” checks at once). If there is one, it puts it in place and restarts by itself; config.toml, presets and logs stay as they are. The tray menu has the same switch. Takes effect right away; no need to Save.",
     updateLastCheck: "Last checked: {time}",
     updateNeverChecked: "Not checked yet.",
     updateBackupHas: "Previous version kept: v{version}",
@@ -1311,8 +1328,19 @@ const I18N = {
     autostartElsewhereHint: "別のフォルダーにある tartarus_driver.exe が自動で起動するよう登録されています。チェックを外して付け直すと、このフォルダーの exe に変わります。",
     panelStartup: "起動",
     panelUpdate: "アップデート",
+    btnCheckUpdate: "今すぐ確認",
+    btnChecking: "確かめています…",
+    updateCheckNone: "GitHub にまだリリースがありません。",
+    updateCheckUpToDate: "最新の版です（v{latest}）。",
+    updateCheckSkipped: "v{latest} が出ていますが、前に戻した版なので入れません。",
+    updateCheckInstalling: "v{latest} が出ていたので入れ替えています。終わると、ドライバーが自動で起動し直します…",
+    updateCheckAvailableTray: "v{latest} が出ています。入れ替えるのはトレイのドライバー（tartarus_driver.exe）だけなので、その設定画面から確かめてください。",
+    updateCheckAvailableDev: "v{latest} が出ています。cargo の target フォルダーから動かしたビルドは、自分ではアップデートしません。",
+    updateCheckBusy: "ほかに確かめている最中です。少し待ってからもう一度押してください。",
+    updateCheckFailed: "確かめられませんでした：",
+    updateInstallFailed: "アップデートが終わりませんでした：",
     updateAutoLabel: "自動でアップデートする",
-    updateAutoHint: "トレイでドライバーを起動したときに、GitHub に新しい版がないかを確かめます（前に確かめてから 6 時間は確かめません）。新しい版があれば入れ替えて、自動で起動し直します。config.toml・プリセット・ログはそのまま残ります。トレイのメニューからも切り替えられます。切り替えるとすぐに反映され、「保存」は要りません。",
+    updateAutoHint: "トレイでドライバーを起動したときに、GitHub に新しい版がないかを確かめます（前に確かめてから 6 時間は確かめません。「今すぐ確認」ならすぐに確かめます）。新しい版があれば入れ替えて、自動で起動し直します。config.toml・プリセット・ログはそのまま残ります。トレイのメニューからも切り替えられます。切り替えるとすぐに反映され、「保存」は要りません。",
     updateLastCheck: "最後に確かめた日時：{time}",
     updateNeverChecked: "まだ確かめていません。",
     updateBackupHas: "1 つ前の版：v{version}",
@@ -3395,6 +3423,8 @@ document.getElementById('autostart-check').addEventListener('change', async (e) 
 let updateState = null;
 let updateMsg = null; // { text, cls }
 let rollingBack = false;
+let checkMsg = null; // { key, latest, detail, cls }
+let checking = false;
 function renderUpdate() {
   const s = updateState;
   if (!s) return;
@@ -3408,7 +3438,16 @@ function renderUpdate() {
   backup.className = 'winusb-state' + (s.backup ? ' on' : '');
   const btn = document.getElementById('update-rollback-btn');
   btn.hidden = !s.backup;
-  btn.disabled = !s.can_rollback || rollingBack;
+  btn.disabled = !s.can_rollback || rollingBack || checking;
+  const checkBtn = document.getElementById('update-check-btn');
+  checkBtn.disabled = checking || rollingBack;
+  checkBtn.textContent = t(checking ? 'btnChecking' : 'btnCheckUpdate');
+  const cm = document.getElementById('update-check-msg');
+  cm.hidden = !checkMsg;
+  if (checkMsg) {
+    cm.textContent = tf(checkMsg.key, { latest: checkMsg.latest || '' }) + (checkMsg.detail || '');
+    cm.className = 'setting-note ' + (checkMsg.cls || '');
+  }
   document.getElementById('update-tray-only').hidden = !(s.backup && !s.can_rollback);
   const msg = document.getElementById('update-msg');
   msg.hidden = !updateMsg;
@@ -3450,6 +3489,60 @@ document.getElementById('update-auto').addEventListener('change', async (e) => {
     box.disabled = false;
     renderUpdate();
   }
+});
+// "Check now": asks GitHub at once. A newer release is put in place by the
+// tray driver, which then restarts: the page reloads once it answers with
+// the new version.
+document.getElementById('update-check-btn').addEventListener('click', async () => {
+  if (checking || rollingBack) return;
+  checking = true;
+  checkMsg = null;
+  renderUpdate();
+  let installing = false;
+  try {
+    const res = await fetch('/api/update/check', { method: 'POST' });
+    const r = await res.json();
+    const keys = {
+      none: ['updateCheckNone', ''],
+      up_to_date: ['updateCheckUpToDate', 'ok'],
+      skipped: ['updateCheckSkipped', ''],
+      installing: ['updateCheckInstalling', ''],
+      available: [r.reason === 'dev' ? 'updateCheckAvailableDev' : 'updateCheckAvailableTray', ''],
+      busy: ['updateCheckBusy', ''],
+    };
+    if (r.result === 'error' || !keys[r.result]) {
+      checkMsg = { key: 'updateCheckFailed', detail: r.error || ('HTTP ' + res.status), cls: 'err' };
+    } else {
+      checkMsg = { key: keys[r.result][0], latest: r.latest, cls: keys[r.result][1] };
+      installing = r.result === 'installing';
+    }
+  } catch (err) {
+    checkMsg = { key: 'updateCheckFailed', detail: String(err), cls: 'err' };
+  }
+  await loadUpdate();
+  if (!installing) {
+    checking = false;
+    renderUpdate();
+    return;
+  }
+  const from = updateState ? updateState.version : '';
+  const until = Date.now() + 10 * 60 * 1000;
+  const tick = async () => {
+    try {
+      const s = await fetch('/api/update').then(r => r.json());
+      if (s.version && s.version !== from) { location.reload(); return; }
+      if (s.error) {
+        checking = false;
+        checkMsg = { key: 'updateInstallFailed', detail: s.error, cls: 'err' };
+        updateState = s;
+        renderUpdate();
+        return;
+      }
+    } catch (e) { /* restarting */ }
+    if (Date.now() < until) setTimeout(tick, 1500);
+    else { checking = false; renderUpdate(); }
+  };
+  setTimeout(tick, 1500);
 });
 document.getElementById('update-rollback-btn').addEventListener('click', async () => {
   const s = updateState;

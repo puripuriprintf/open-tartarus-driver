@@ -613,6 +613,10 @@ fn handle_request(request: tiny_http::Request) {
                 Err(e) => respond_invalid_json(request, e),
             }
         }
+        (Method::Post, "/api/update/check") => {
+            let json = serde_json::to_string(&crate::update::check_now()).unwrap_or_else(|_| "{}".to_string());
+            request.respond(json_response(json, 200))
+        }
         (Method::Post, "/api/update/rollback") => match crate::update::rollback() {
             Ok(version) => request.respond(json_response(serde_json::json!({ "version": version }).to_string(), 200)),
             Err(e) => {

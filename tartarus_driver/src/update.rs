@@ -15,6 +15,9 @@
 //   4. the driver restarts, and the new copy says so in a tray notification.
 // config.toml, presets\, logs\ and update\ are never touched.
 //
+// The settings page's "Check now" asks GitHub at once (no cooldown) and
+// installs a newer release the same way (the tray driver only).
+//
 // The settings page (Settings tab) can put the backup back: the same steps
 // from update\backup\, after which that newer version is skipped until an
 // even newer one comes out.
@@ -44,6 +47,12 @@ pub static IN_TRAY: AtomicBool = AtomicBool::new(false);
 /// Set once new files are in place: the tray driver restarts as soon as it
 /// can (lib.rs), also while it is still waiting for the keypad.
 pub static RESTART_FOR_UPDATE: AtomicBool = AtomicBool::new(false);
+
+/// A check (at start or from the settings page) or an install is running.
+static BUSY: AtomicBool = AtomicBool::new(false);
+
+/// Why the last install from "Check now" failed, for the settings page.
+static LAST_ERROR: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 /// update\state.json.
 #[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
@@ -350,39 +359,132 @@ pub fn on_tray_start() {
         if !check_due(state.last_check, now) {
             return;
         }
+        if BUSY.swap(true, Ordering::SeqCst) {
+            return;
+        }
         // Noted before asking, so a failure also waits out the cooldown.
         state.last_check = Some(now);
         let _ = save_state(&root, &state);
-        match check_and_install(&root, &state) {
-            Ok(Some(tag)) => {
-                println!("[update] {tag} is in place; restarting.");
-                RESTART_FOR_UPDATE.store(true, Ordering::SeqCst);
-                crate::request_restart("updated");
-            }
-            Ok(None) => {}
-            Err(e) => eprintln!("[update] WARNING: the update didn't finish: {e}"),
+        match find_newer(&state) {
+            Ok(Found::Newer(tag)) => install_and_restart(&root, &tag),
+            Ok(_) => {}
+            Err(e) => eprintln!("[update] WARNING: couldn't check for updates: {e}"),
         }
+        BUSY.store(false, Ordering::SeqCst);
     });
 }
 
-fn check_and_install(root: &Path, state: &State) -> Result<Option<String>, String> {
+/// What GitHub's latest release is to this copy.
+#[derive(Debug, PartialEq)]
+enum Found {
+    NoRelease,
+    UpToDate(String),
+    /// Newer, but gone back from with "Go back to it": not installed.
+    Skipped(String),
+    Newer(String),
+}
+
+fn find_newer(state: &State) -> Result<Found, String> {
     let current = crate::VERSION;
     let Some(tag) = latest_tag()? else {
         println!("[update] No release on GitHub yet.");
-        return Ok(None);
+        return Ok(Found::NoRelease);
     };
-    if !is_newer(&tag, current, state.skip.as_deref()) {
-        println!("[update] Up to date (v{current}; latest {tag}).");
-        return Ok(None);
+    if is_newer(&tag, current, None) && !is_newer(&tag, current, state.skip.as_deref()) {
+        println!("[update] {tag} is out, but it was gone back from: not installed.");
+        return Ok(Found::Skipped(tag));
     }
+    if !is_newer(&tag, current, None) {
+        println!("[update] Up to date (v{current}; latest {tag}).");
+        return Ok(Found::UpToDate(tag));
+    }
+    Ok(Found::Newer(tag))
+}
+
+/// Installs `tag`, then restarts the tray driver; on failure the reason is
+/// logged and kept for the settings page.
+fn install_and_restart(root: &Path, tag: &str) {
+    match install(root, tag) {
+        Ok(()) => {
+            println!("[update] {tag} is in place; restarting.");
+            RESTART_FOR_UPDATE.store(true, Ordering::SeqCst);
+            crate::request_restart("updated");
+        }
+        Err(e) => {
+            eprintln!("[update] WARNING: the update didn't finish: {e}");
+            *LAST_ERROR.lock().unwrap_or_else(|p| p.into_inner()) = Some(e);
+        }
+    }
+}
+
+fn install(root: &Path, tag: &str) -> Result<(), String> {
+    let current = crate::VERSION;
     println!("[update] {tag} is out (this is v{current}); downloading it.");
-    let new = download_and_unpack(root, &tag)?;
+    let new = download_and_unpack(root, tag)?;
     install_from(&new, root, Some((&backup_dir(root), current)))?;
     let _ = std::fs::remove_dir_all(&new);
     let mut state = load_state(root);
     state.notice = Some(("update".to_string(), tag.trim_start_matches('v').to_string()));
-    save_state(root, &state)?;
-    Ok(Some(tag))
+    save_state(root, &state)
+}
+
+/// POST /api/update/check: the answer of "Check now".
+#[derive(Serialize, Debug, PartialEq)]
+pub struct CheckResult {
+    /// "none" (no release yet), "up_to_date", "skipped", "installing"
+    /// (found and being put in place: the driver restarts), "available"
+    /// (found, but this copy can't install it: `reason` "not_tray" / "dev"),
+    /// "busy" (a check is already running) or "error".
+    pub result: &'static str,
+    pub latest: Option<String>,
+    pub reason: Option<&'static str>,
+    pub error: Option<String>,
+}
+
+fn answer(result: &'static str, latest: Option<String>) -> CheckResult {
+    CheckResult { result, latest: latest.map(|t| t.trim_start_matches('v').to_string()), reason: None, error: None }
+}
+
+/// "Check now" on the settings page: asks GitHub at once (no cooldown).
+/// A newer release is installed in the background (the tray driver only),
+/// and the driver restarts when it is in place.
+pub fn check_now() -> CheckResult {
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return answer("busy", None);
+    }
+    *LAST_ERROR.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    let root = crate::app_root();
+    let mut state = load_state(&root);
+    state.last_check = Some(now_secs());
+    let _ = save_state(&root, &state);
+    let found = find_newer(&state);
+    let reason = if is_dev_build() {
+        Some("dev")
+    } else if !IN_TRAY.load(Ordering::SeqCst) {
+        Some("not_tray")
+    } else {
+        None
+    };
+    let result = match found {
+        Err(e) => {
+            eprintln!("[update] WARNING: couldn't check for updates: {e}");
+            CheckResult { error: Some(e), ..answer("error", None) }
+        }
+        Ok(Found::NoRelease) => answer("none", None),
+        Ok(Found::UpToDate(tag)) => answer("up_to_date", Some(tag)),
+        Ok(Found::Skipped(tag)) => answer("skipped", Some(tag)),
+        Ok(Found::Newer(tag)) if reason.is_some() => CheckResult { reason, ..answer("available", Some(tag)) },
+        Ok(Found::Newer(tag)) => {
+            let shown = tag.clone();
+            std::thread::spawn(move || {
+                install_and_restart(&crate::app_root(), &tag);
+                BUSY.store(false, Ordering::SeqCst);
+            });
+            return answer("installing", Some(shown));
+        }
+    };
+    BUSY.store(false, Ordering::SeqCst);
+    result
 }
 
 /// Puts the version kept in update\backup\ back (settings page), then
@@ -420,6 +522,10 @@ pub struct Status {
     pub backup: Option<String>,
     pub can_rollback: bool,
     pub repo_url: &'static str,
+    /// A check or an install is running.
+    pub busy: bool,
+    /// Why the last install from "Check now" failed.
+    pub error: Option<String>,
 }
 
 pub fn status() -> Status {
@@ -433,6 +539,8 @@ pub fn status() -> Status {
         can_rollback: backup.is_some() && IN_TRAY.load(Ordering::SeqCst),
         backup,
         repo_url: REPO_URL,
+        busy: BUSY.load(Ordering::SeqCst),
+        error: LAST_ERROR.lock().unwrap_or_else(|p| p.into_inner()).clone(),
     }
 }
 
