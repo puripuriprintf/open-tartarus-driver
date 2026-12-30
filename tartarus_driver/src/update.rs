@@ -6,7 +6,7 @@
 // redirects to, not from the GitHub API, so the API's hourly limit for
 // unsigned-in callers never comes into it. A newer release is installed
 // without asking:
-//   1. its zip (the one the release workflow builds) is downloaded and
+//   1. its zip (tartarus_driver-vX.Y.Z-windows-x64.zip) is downloaded and
 //      unpacked into update\new\;
 //   2. the files it is about to replace are copied to update\backup\ (one
 //      version back, with its version in version.txt);
