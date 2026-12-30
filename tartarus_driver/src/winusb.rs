@@ -315,10 +315,10 @@ pub fn spawn_input_threads(digital: Option<DigitalKeys>) -> bool {
             unknown_ids: Vec::new(),
             raw: RawLog::new("V2 Pro input"),
         };
-        std::thread::spawn(move || read_loop(mouse, mouse_ep, mouse_size.max(64), state, handle_v2pro_report));
+        std::thread::spawn(move || read_loop(mouse, mouse_ep, mouse_size, state, handle_v2pro_report));
         // Its factory keys: read only so Windows doesn't type them.
         let raw = RawLog::new("V2 Pro keyboard (dropped)");
-        std::thread::spawn(move || read_loop(keyboard, kbd_ep, kbd_size.max(64), raw, |raw, report| raw.first(report)));
+        std::thread::spawn(move || read_loop(keyboard, kbd_ep, kbd_size, raw, |raw, report| raw.first(report)));
         let c = cfg();
         println!(
             "[winusb] Tartarus V2 Pro remap running (stick -> {}/{}/{}/{}, top thumb -> {}, middle -> {}, \
@@ -340,12 +340,12 @@ pub fn spawn_input_threads(digital: Option<DigitalKeys>) -> bool {
             for (iface, ep, size) in dev.endpoints(number) {
                 let raw = RawLog::new(format!("interface {number} (endpoint {ep:#04x})"));
                 let state = DigitalKeyboardState { keys: Vec::new(), digital: digital.clone(), raw };
-                std::thread::spawn(move || read_loop(iface, ep, size.max(64), state, handle_digital_keyboard_report));
+                std::thread::spawn(move || read_loop(iface, ep, size, state, handle_digital_keyboard_report));
             }
         }
         for (iface, ep, size) in dev.endpoints(2) {
             let state = (MouseState::default(), RawLog::new(format!("interface 2 (endpoint {ep:#04x}, mouse)")));
-            std::thread::spawn(move || read_loop(iface, ep, size.max(64), state, handle_digital_mouse_report));
+            std::thread::spawn(move || read_loop(iface, ep, size, state, handle_digital_mouse_report));
         }
     }
     let c = cfg();
@@ -364,6 +364,10 @@ pub fn spawn_input_threads(digital: Option<DigitalKeys>) -> bool {
     true
 }
 
+/// Reads `ep` one packet at a time: `size` is its max packet size. (v1.1.2
+/// asked for 64 bytes on the V2's 8-byte endpoints, so WinUSB only completed
+/// a read once 8 reports had come in, joined into one; v1.1.3 asks for one
+/// packet, and still hands a longer completion on packet by packet.)
 fn read_loop<S>(iface: nusb::Interface, ep: u8, size: usize, mut state: S, handle: fn(&mut S, &[u8])) {
     let mut queue = iface.interrupt_in_queue(ep);
     for _ in 0..4 {
@@ -376,7 +380,9 @@ fn read_loop<S>(iface: nusb::Interface, ep: u8, size: usize, mut state: S, handl
             Ok(()) => {
                 consecutive_errors = 0;
                 REPORTS_IN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                handle(&mut state, &completion.data);
+                for report in packets(&completion.data, size) {
+                    handle(&mut state, report);
+                }
             }
             Err(e) => {
                 consecutive_errors += 1;
@@ -393,6 +399,11 @@ fn read_loop<S>(iface: nusb::Interface, ep: u8, size: usize, mut state: S, handl
         }
         queue.submit(RequestBuffer::reuse(completion.data, size));
     }
+}
+
+/// A completion split into its packets (one, normally).
+fn packets(data: &[u8], size: usize) -> std::slice::Chunks<'_, u8> {
+    data.chunks(size.max(1))
 }
 
 // ---------------------------------------------------------------- keyboard
@@ -1028,6 +1039,33 @@ mod tests {
         assert_eq!(boot_keyboard_part(&with_id), Some(&r[..]));
         assert_eq!(boot_keyboard_part(&[0x04; 16]), None);
         assert_eq!(hex(&[0x0A, 0xFF]), "0A FF");
+    }
+
+    #[test]
+    fn joined_reports_are_split_into_packets() {
+        // From a real Tartarus V2 (v1.1.2, a 64-byte read on its 8-byte
+        // endpoint): Space down, up, down, Space + Caps, ...
+        let data = [
+            0x00, 0x00, 0x2C, 0, 0, 0, 0, 0, //
+            0x00, 0x00, 0x00, 0, 0, 0, 0, 0, //
+            0x00, 0x00, 0x2C, 0, 0, 0, 0, 0, //
+            0x00, 0x00, 0x2C, 0x39, 0, 0, 0, 0,
+        ];
+        let reports: Vec<&[u8]> = packets(&data, 8).collect();
+        assert_eq!(reports.len(), 4);
+        assert!(reports.iter().all(|r| boot_keyboard_part(r).is_some()));
+        let mut keys = Vec::new();
+        let edges: Vec<DigitalEdge> = reports.iter().flat_map(|r| digital_edges(&mut keys, r)).collect();
+        assert_eq!(
+            edges,
+            [
+                DigitalEdge::Key(19, true),
+                DigitalEdge::Key(19, false),
+                DigitalEdge::Key(19, true),
+                DigitalEdge::Key(10, true)
+            ]
+        );
+        assert_eq!(packets(&data[..8], 8).count(), 1);
     }
 
     #[test]

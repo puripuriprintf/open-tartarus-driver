@@ -7,6 +7,10 @@
 <a name="english"></a>
 ## English
 
+### v1.1.3
+
+- **Fixed (experimental)**: the Tartarus V2's keys, D-pad, thumb button and wheel did nothing. A real one's log showed they do come in (interface 0 as a boot keyboard, interface 2 as the mouse, as guessed), but the driver read them 64 bytes at a time from endpoints that send 8: WinUSB then waited for eight reports and handed them over joined into one, which was thrown away as an unexpected shape. Each endpoint is now read one packet at a time (its size from the descriptors), and anything longer is still split into packets. This holds for the V2 Pro too.
+
 ### v1.1.2
 
 - **Changed**: the Updates part of `configui`'s Settings tab has a "Check now" button: it asks GitHub at once (without waiting out the 6 hours) and says what it found. A newer version is put in place by the tray driver, which restarts by itself, and the page reloads once it is back.
@@ -102,6 +106,10 @@ Initial public release.
 
 <a name="japanese"></a>
 ## 日本語
+
+### v1.1.3
+
+- **修正(試験的)**: Tartarus V2 のキー・十字キー・親指ボタン・ホイールが反応しなかった。実機の log で、データ自体は届いている(予想どおりインターフェース 0 がキーボード、2 がマウス)とわかったが、8 バイトずつ送ってくるエンドポイントを 64 バイトずつ読んでいたため、WinUSB が 8 個たまるまで待ってつなげて渡し、それを想定外の形として捨てていた。エンドポイントごとに 1 パケットずつ(大きさはディスクリプターから)読むようにし、長いものが来てもパケットごとに分けて扱う。V2 Pro も同じ。
 
 ### v1.1.2
 
