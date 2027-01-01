@@ -17,7 +17,6 @@ mod presets;
 mod repeat;
 mod tray;
 mod update;
-mod v2pro;
 mod vkname;
 mod winusb;
 mod winusb_setup;
@@ -217,10 +216,8 @@ const PID: u16 = 0x0244;
 // Confirmed 2026-07-18 (docs/reference/logs/keymap_log.txt): byte offset N == the number
 // printed on keycap N (identity mapping, no permutation).
 const ANALOG_REPORT_ID: u8 = 0x06;
-const PRO_KEYS: usize = 20;
-// v1.1.0: the most keys any supported keypad has (the Tartarus V2 Pro's 27);
-// key21..key27 do nothing on the Pro and the V2 (see Model::key_count).
-const NUM_KEYS: usize = 27;
+// key01..key20, on the Tartarus Pro and the Tartarus V2 alike.
+const NUM_KEYS: usize = 20;
 
 // Phase v1.0.5 (Hyper Shift redesign): the analog keymap now holds up to 3
 // layers (index 0 = Default, 1 = Layer1, 2 = Layer2) instead of two fixed
@@ -237,40 +234,34 @@ pub const MAX_LAYERS: usize = 3;
 const T_ON: u8 = 100;
 const T_OFF: u8 = 80;
 
-// TEST/PLACEHOLDER keymap — not a real layout, just enough to prove the
-// hysteresis + SendInput pipeline end to end. key01..key20 -> '1'..'9','0','A'..'J'.
+// The Default layer's built-in keymap (v1.1.4: a game-style left-hand layout,
+// Esc 1 2 3 4 / Tab Q W E R / LShift A S D F / LCtrl Z X C, key20 = Space;
+// before it was a placeholder '1'..'9','0','A'..'J').
 // Phase 4: this is now specifically the BUILT-IN DEFAULT used by the config module
 // whenever config.toml doesn't override a given key (or doesn't exist at
 // all) — see config::DriverConfig::defaults(). Editing this array changes
 // what a machine with no config.toml (or an incomplete one) falls back to.
 const TEST_KEYMAP: [VIRTUAL_KEY; NUM_KEYS] = [
-    VIRTUAL_KEY(0x31), // key01 -> '1'
-    VIRTUAL_KEY(0x32), // key02 -> '2'
-    VIRTUAL_KEY(0x33), // key03 -> '3'
-    VIRTUAL_KEY(0x34), // key04 -> '4'
-    VIRTUAL_KEY(0x35), // key05 -> '5'
-    VIRTUAL_KEY(0x36), // key06 -> '6'
-    VIRTUAL_KEY(0x37), // key07 -> '7'
-    VIRTUAL_KEY(0x38), // key08 -> '8'
-    VIRTUAL_KEY(0x39), // key09 -> '9'
-    VIRTUAL_KEY(0x30), // key10 -> '0'
-    VIRTUAL_KEY(0x41), // key11 -> 'A'
-    VIRTUAL_KEY(0x42), // key12 -> 'B'
-    VIRTUAL_KEY(0x43), // key13 -> 'C'
+    VIRTUAL_KEY(0x1B), // key01 -> ESCAPE
+    VIRTUAL_KEY(0x31), // key02 -> '1'
+    VIRTUAL_KEY(0x32), // key03 -> '2'
+    VIRTUAL_KEY(0x33), // key04 -> '3'
+    VIRTUAL_KEY(0x34), // key05 -> '4'
+    VIRTUAL_KEY(0x09), // key06 -> TAB
+    VIRTUAL_KEY(0x51), // key07 -> 'Q'
+    VIRTUAL_KEY(0x57), // key08 -> 'W'
+    VIRTUAL_KEY(0x45), // key09 -> 'E'
+    VIRTUAL_KEY(0x52), // key10 -> 'R'
+    VIRTUAL_KEY(0xA0), // key11 -> LSHIFT
+    VIRTUAL_KEY(0x41), // key12 -> 'A'
+    VIRTUAL_KEY(0x53), // key13 -> 'S'
     VIRTUAL_KEY(0x44), // key14 -> 'D'
-    VIRTUAL_KEY(0x45), // key15 -> 'E'
-    VIRTUAL_KEY(0x46), // key16 -> 'F'
-    VIRTUAL_KEY(0x47), // key17 -> 'G'
-    VIRTUAL_KEY(0x48), // key18 -> 'H'
-    VIRTUAL_KEY(0x49), // key19 -> 'I'
-    VIRTUAL_KEY(0x4A), // key20 -> 'J'
-    VIRTUAL_KEY(0x4B), // key21 -> 'K' (the Tartarus V2 Pro's key21..key27)
-    VIRTUAL_KEY(0x4C), // key22 -> 'L'
-    VIRTUAL_KEY(0x4D), // key23 -> 'M'
-    VIRTUAL_KEY(0x4E), // key24 -> 'N'
-    VIRTUAL_KEY(0x4F), // key25 -> 'O'
-    VIRTUAL_KEY(0x50), // key26 -> 'P'
-    VIRTUAL_KEY(0x51), // key27 -> 'Q'
+    VIRTUAL_KEY(0x46), // key15 -> 'F'
+    VIRTUAL_KEY(0xA2), // key16 -> LCTRL
+    VIRTUAL_KEY(0x5A), // key17 -> 'Z'
+    VIRTUAL_KEY(0x58), // key18 -> 'X'
+    VIRTUAL_KEY(0x43), // key19 -> 'C'
+    VIRTUAL_KEY(0x20), // key20 -> SPACE
 ];
 
 // TEST/PLACEHOLDER Layer1 (Hypershift) keymap — not a real layout, just enough
@@ -297,13 +288,6 @@ const LAYER1_TEST_KEYMAP: [VIRTUAL_KEY; NUM_KEYS] = [
     VIRTUAL_KEY(0x81), // key18 -> F18
     VIRTUAL_KEY(0x82), // key19 -> F19
     VIRTUAL_KEY(0x83), // key20 -> F20
-    VIRTUAL_KEY(0x84), // key21 -> F21
-    VIRTUAL_KEY(0x85), // key22 -> F22
-    VIRTUAL_KEY(0x86), // key23 -> F23
-    VIRTUAL_KEY(0x87), // key24 -> F24
-    vkname::VK_NONE,   // key25..key27: nothing (no F-keys left)
-    vkname::VK_NONE,
-    vkname::VK_NONE,
 ];
 
 // TEST/PLACEHOLDER Layer2 (3rd layer) keymap — same throwaway style as
@@ -333,13 +317,6 @@ const LAYER2_TEST_KEYMAP: [VIRTUAL_KEY; NUM_KEYS] = [
     VIRTUAL_KEY(0x21), // key18 -> PAGEUP
     VIRTUAL_KEY(0x22), // key19 -> PAGEDOWN
     VIRTUAL_KEY(0x2D), // key20 -> INSERT
-    VIRTUAL_KEY(0x2E), // key21 -> DELETE
-    vkname::VK_NONE,   // key22..key27: nothing
-    vkname::VK_NONE,
-    vkname::VK_NONE,
-    vkname::VK_NONE,
-    vkname::VK_NONE,
-    vkname::VK_NONE,
 ];
 
 // Set by console_ctrl_handler (Ctrl+C, Ctrl+Break, console window closed,
@@ -363,6 +340,28 @@ pub(crate) fn request_restart(reason: &str) {
     if !RESTART_REQUESTED.swap(true, Ordering::SeqCst) {
         println!("Reconnecting to the keypad: {reason}.");
     }
+}
+
+// v1.1.4: set by the settings page's "Restart" button, so a tray driver
+// still waiting for the keypad restarts too (RESTART_REQUESTED alone is
+// only acted on once the driver loop runs).
+static RESTART_BY_USER: AtomicBool = AtomicBool::new(false);
+
+/// The settings page's "Restart" button: the tray driver starts a fresh
+/// copy of itself, which opens everything again (as after a reconnect).
+/// Only the tray driver can: elsewhere nothing would start it again.
+pub(crate) fn restart_from_settings() -> Result<(), String> {
+    if !update::IN_TRAY.load(Ordering::SeqCst) {
+        return Err("only the tray driver (tartarus_driver.exe) can restart itself".to_string());
+    }
+    println!("Restart asked for on the settings page.");
+    // Leave the settings page a moment to read the answer.
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_millis(500));
+        RESTART_BY_USER.store(true, Ordering::SeqCst);
+        request_restart("restart asked for on the settings page");
+    });
+    Ok(())
 }
 
 unsafe extern "system" fn console_ctrl_handler(_ctrl_type: u32) -> BOOL {
@@ -839,12 +838,8 @@ impl ControlChannel {
 
 fn open_razer_control_device(api: &HidApi) -> Option<ControlChannel> {
     let model = model::current();
-    // The V2 Pro's own interface for them (v2pro.rs); on the others the
-    // mouse collection.
-    let is_control = |d: &hidapi::DeviceInfo| match model {
-        model::Model::V2Pro => d.interface_number() == i32::from(model.control_interface()),
-        _ => d.usage_page() == 0x0001 && d.usage() == 0x0002,
-    };
+    // The mouse collection.
+    let is_control = |d: &hidapi::DeviceInfo| d.usage_page() == 0x0001 && d.usage() == 0x0002;
     let info = api
         .device_list()
         .find(|d| d.vendor_id() == VID && d.product_id() == model.pid() && is_control(d))
@@ -858,9 +853,6 @@ fn open_razer_control_device(api: &HidApi) -> Option<ControlChannel> {
             ),
         }
     }
-    if model == model::Model::V2Pro {
-        return None; // never bound to WinUSB
-    }
     winusb::device().map(ControlChannel::WinUsb)
 }
 
@@ -868,17 +860,31 @@ fn open_razer_control_device(api: &HidApi) -> Option<ControlChannel> {
 /// mode (0) if it isn't. Razer Synapse switches it to driver mode (3), and
 /// a keypad left in that mode may send its keys differently.
 fn v2_normal_mode(ctrl: &ControlChannel) {
-    match v2pro::transact(ctrl, 0x00, 0x84, &[0x00, 0x00]) {
+    match razer_transact(ctrl, 0x00, 0x84, &[0x00, 0x00]) {
         Ok(reply) if reply[9] == 0x00 => println!("[razer] Tartarus V2 device mode: 0 (normal)"),
         Ok(reply) => {
             println!("[razer] Tartarus V2 device mode: {} — putting it back in normal mode", reply[9]);
-            match v2pro::transact(ctrl, 0x00, 0x04, &[0x00, 0x00]) {
+            match razer_transact(ctrl, 0x00, 0x04, &[0x00, 0x00]) {
                 Ok(_) => println!("[razer] Tartarus V2 is in normal mode now"),
                 Err(e) => eprintln!("WARNING: [razer] couldn't put the Tartarus V2 in normal mode: {e}"),
             }
         }
         Err(e) => println!("[razer] Tartarus V2 device mode couldn't be read: {e}"),
     }
+}
+
+/// Sends a command (transaction 0x1F) and reads its reply (the 91-byte
+/// buffer, report ID first: status at [1], args from [9]).
+fn razer_transact(ctrl: &ControlChannel, class: u8, id: u8, args: &[u8]) -> Result<[u8; 91], String> {
+    let cmd = build_razer_cmd(0x1F, class, id, args);
+    ctrl.send_feature_report(&cmd)?;
+    std::thread::sleep(Duration::from_millis(5));
+    let mut buf = [0u8; 91];
+    ctrl.get_feature_report(&mut buf)?;
+    if buf[1] != 0x02 || buf[7] != class || buf[8] != id {
+        return Err(format!("not accepted (status {:#04x})", buf[1]));
+    }
+    Ok(buf)
 }
 
 // Build an arbitrary razer_report (91 bytes incl. leading report-ID 0 byte).
@@ -1091,11 +1097,11 @@ fn run_tray_mode() {
             restart_tray_copy(&["--winusb", action.as_arg()]);
         }
         // An update (or a rollback) was put in place: start the new files.
-        if update::RESTART_FOR_UPDATE.load(Ordering::SeqCst) {
+        if update::RESTART_FOR_UPDATE.load(Ordering::SeqCst) || RESTART_BY_USER.load(Ordering::SeqCst) {
             restart_tray_copy(&[]);
         }
         if !announced {
-            println!("Waiting for the Tartarus Pro, Tartarus V2 or Tartarus V2 Pro to be plugged in...");
+            println!("Waiting for the Tartarus Pro or Tartarus V2 to be plugged in...");
             announced = true;
         }
         std::thread::sleep(Duration::from_secs(2));
@@ -1123,7 +1129,7 @@ fn run_tray_mode() {
 fn keypad_ready() -> bool {
     match model::detect() {
         Some(model::Model::Pro) => HidApi::new().is_ok_and(|api| !analog_device_infos(&api).is_empty()),
-        Some(model::Model::V2 | model::Model::V2Pro) => true,
+        Some(model::Model::V2) => true,
         None => false,
     }
 }
@@ -1131,6 +1137,58 @@ fn keypad_ready() -> bool {
 /// Starts a fresh tray copy that takes over once this one has exited (it
 /// waits for this pid), then ends this process at once. `extra` is added to
 /// its arguments.
+/// Starts `exe` with `args` in `dir`, passing on none of this process's
+/// handles (v1.1.4). std's Command lets the child inherit every inheritable
+/// handle, and the settings page's open connections were among them: after
+/// a restart they stayed open in the new copy, nobody answered on them, and
+/// the page waited for ever ("Restarting..." never ended).
+fn spawn_without_handles(exe: &std::path::Path, args: &[&str], dir: &std::path::Path) -> Result<(), String> {
+    use windows::core::{PCWSTR, PWSTR};
+    use windows::Win32::Foundation::{CloseHandle, BOOL};
+    use windows::Win32::System::Threading::{
+        CreateProcessW, CREATE_NO_WINDOW, PROCESS_INFORMATION, STARTUPINFOW,
+    };
+    let wide = |s: &std::ffi::OsStr| -> Vec<u16> {
+        use std::os::windows::ffi::OsStrExt;
+        s.encode_wide().chain(std::iter::once(0)).collect()
+    };
+    let mut line = format!("\"{}\"", exe.display());
+    for a in args {
+        if a.contains(' ') {
+            line.push_str(&format!(" \"{a}\""));
+        } else {
+            line.push(' ');
+            line.push_str(a);
+        }
+    }
+    let mut line = wide(std::ffi::OsStr::new(&line));
+    let app = wide(exe.as_os_str());
+    let dir = wide(dir.as_os_str());
+    let startup = STARTUPINFOW { cb: std::mem::size_of::<STARTUPINFOW>() as u32, ..Default::default() };
+    let mut info = PROCESS_INFORMATION::default();
+    // SAFETY: every pointer is to a NUL-terminated buffer or struct that
+    // lives until the call returns; the command line buffer is writable, as
+    // CreateProcessW needs.
+    unsafe {
+        CreateProcessW(
+            PCWSTR(app.as_ptr()),
+            PWSTR(line.as_mut_ptr()),
+            None,
+            None,
+            BOOL(0), // inherit no handles
+            CREATE_NO_WINDOW,
+            None,
+            PCWSTR(dir.as_ptr()),
+            &startup,
+            &mut info,
+        )
+        .map_err(|e| e.to_string())?;
+        let _ = CloseHandle(info.hThread);
+        let _ = CloseHandle(info.hProcess);
+    }
+    Ok(())
+}
+
 fn restart_tray_copy(extra: &[&str]) -> ! {
     {
         tray::remove_icon();
@@ -1143,20 +1201,10 @@ fn restart_tray_copy(extra: &[&str]) -> ! {
         };
         match exe {
             Ok(exe) => {
-                use std::os::windows::process::CommandExt;
-                const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-                let spawned = std::process::Command::new(exe)
-                    .args(["tray", "--after", &std::process::id().to_string()])
-                    .args(extra)
-                    .current_dir(app_root())
-                    .creation_flags(CREATE_NO_WINDOW)
-                    // This process has no console, so its standard handles
-                    // may be invalid; passing them on makes the spawn fail.
-                    .stdin(std::process::Stdio::null())
-                    .stdout(std::process::Stdio::null())
-                    .stderr(std::process::Stdio::null())
-                    .spawn();
-                if let Err(e) = spawned {
+                let pid = std::process::id().to_string();
+                let mut args = vec!["tray", "--after", pid.as_str()];
+                args.extend_from_slice(extra);
+                if let Err(e) = spawn_without_handles(&exe, &args, &app_root()) {
                     eprintln!("Couldn't restart the driver: {e}. Start it again (tartarus_driver.exe).");
                 }
             }
@@ -1180,17 +1228,9 @@ fn restart_tray_copy(extra: &[&str]) -> ! {
 fn run_driver(run_forever: bool, duration_secs: u64) {
     let api = HidApi::new().expect("hidapi init failed");
 
-    // v1.1.0: the Tartarus Pro, or the experimental Tartarus V2 (model.rs).
+    // v1.1.0: the Tartarus Pro or the Tartarus V2 (model.rs).
     let model = model::detect().unwrap_or(model::Model::Pro);
     model::set_current(model);
-    if model.experimental() {
-        println!(
-            "{} (PID {:#06x}) found. Its support is EXPERIMENTAL and was never tried on a real one: \
-             the log below shows what it sends.",
-            model.name(),
-            model.pid()
-        );
-    }
 
     // Reverse-engineered 2026-07-18 (see try_razer_mode / docs/research_internal.md
     // §2): the device only streams analog reports on Interface 1
@@ -1220,8 +1260,7 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
     match &ctrl {
         Some(ctrl) => {
             // Only the Pro needs it (it unlocks the analog reports). On
-            // other keypads "driver mode" changes what the keys send.
-            // (The V2 Pro's is sent below, once WinUSB is known to be on.)
+            // the V2 "driver mode" changes what the keys send.
             if model == model::Model::Pro {
                 let cmd = build_razer_cmd(0x01, 0x00, 0x04, &[0x03, 0x00]);
                 match ctrl.send_feature_report(&cmd) {
@@ -1274,18 +1313,6 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
     let (digital_tx, digital_rx) = std::sync::mpsc::channel::<winusb::KeyInput>();
     let digital_tx = if model == model::Model::Pro { None } else { Some(digital_tx) };
     let winusb_on = winusb::spawn_input_threads(digital_tx);
-    // The V2 Pro only sends its keys' depths and its stick in driver mode,
-    // and keeps typing its factory keys then: only with WinUSB on.
-    let v2pro_saved = match &ctrl {
-        Some(ctrl) if winusb_on && model == model::Model::V2Pro => Some(v2pro::enter_driver_mode(ctrl)),
-        _ => None,
-    };
-    if winusb_on && model == model::Model::V2Pro {
-        configui::DEPTHS_FROM_DRIVER.store(true, Ordering::SeqCst);
-    }
-    if winusb_on && model == model::Model::V2Pro && ctrl.is_none() {
-        eprintln!("WARNING: the Tartarus V2 Pro's interface 3 wasn't found, so it can't be put in driver mode: its keys won't respond.");
-    }
     if !winusb_on {
         if model == model::Model::Pro {
             eprintln!(
@@ -1413,8 +1440,7 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
         }
         muted_prev = muted;
 
-        // The V2 and the V2 Pro: apply every key change that came in since
-        // the last pass.
+        // The V2: apply every key change that came in since the last pass.
         let mut digital_changed = false;
         while let Ok(input) = digital_rx.try_recv() {
             match input {
@@ -1423,11 +1449,6 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
                     digital_changed = true;
                 }
                 winusb::KeyInput::Edge(..) => {}
-                winusb::KeyInput::Depths(depths) => {
-                    digital_depths = depths;
-                    digital_changed = true;
-                    configui::feed_calibration(&depths);
-                }
             }
         }
         if digital_changed && !muted {
@@ -1438,11 +1459,11 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
         for (_interface, device) in &devices {
             if let Ok(len) = device.read(&mut buf) {
                 any_alive = true;
-                if muted || len < 1 + PRO_KEYS || buf[0] != ANALOG_REPORT_ID {
+                if muted || len < 1 + NUM_KEYS || buf[0] != ANALOG_REPORT_ID {
                     continue;
                 }
                 let mut depths = [0u8; NUM_KEYS];
-                depths[..PRO_KEYS].copy_from_slice(&buf[1..1 + PRO_KEYS]);
+                depths.copy_from_slice(&buf[1..1 + NUM_KEYS]);
                 process_key_depths(&depths, layer, &mut pressed_vk, start);
             }
         }
@@ -1465,12 +1486,8 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
     }
 
     // Quitting: the key lighting gets back its Default look (if a layer was
-    // in use), and the side lamps this driver lit go out. The V2 Pro goes
-    // back to its normal mode.
+    // in use), and the side lamps this driver lit go out.
     if let Some(ctrl) = &ctrl {
-        if let Some(saved) = &v2pro_saved {
-            v2pro::leave_driver_mode(ctrl, saved);
-        }
         if layer_prev != 0
             && let Some(indicator) = &cfg().layer_indicator
         {

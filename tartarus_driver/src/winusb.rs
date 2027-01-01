@@ -22,7 +22,7 @@
 // Without WinUSB set up, nothing here runs: the D-pad, the thumb button and
 // the wheel keep their normal Windows behavior (arrows, Alt, scrolling).
 //
-// v1.1.0, Tartarus V2 (experimental, see model.rs): the twenty keys are read
+// v1.1.0, Tartarus V2 (see model.rs): the twenty keys are read
 // here too and handed to the driver loop as on/off "depths" (DigitalKeys);
 // the D-pad, the thumb button and the wheel work as on the Pro. v1.1.2: a
 // real one sent nothing on the two interfaces first guessed, so all three
@@ -30,18 +30,14 @@
 // (from the descriptors) is read: interfaces 0 and 1 as boot keyboards,
 // 2 as the mouse. The first raw reports of each, and any of a shape this
 // file doesn't expect, are logged so a real capture can show what it
-// actually sends.
-//
-// v1.1.0, Tartarus V2 Pro (experimental, see v2pro.rs): interface 1 carries
-// its keys' depths, its stick and its thumb buttons (in driver mode), handed
-// on as depths, D-pad presses and thumb buttons; interface 2 (its normal
-// keyboard output, which keeps typing the factory keys) is only read so
-// Windows doesn't get it. Its control channel stays on HID (interface 3).
+// actually sends. v1.1.4: that capture came (keys on interface 0 as a boot
+// keyboard, the wheel on interface 2 as the mouse, interface 1 unused) and
+// it works, so only reports of an unexpected shape are logged now.
 
 use crate::config::DpadKeymap;
 use crate::vkname::KeyBinding;
 use crate::model::Model;
-use crate::{cfg, dpad, eprintln, hypershift, println, send_key, v2pro, vkname, NUM_KEYS};
+use crate::{cfg, dpad, eprintln, hypershift, println, send_key, vkname};
 use futures_lite::future::block_on;
 use nusb::transfer::{Control, ControlType, Direction, EndpointType, Recipient, RequestBuffer};
 use std::collections::HashMap;
@@ -114,9 +110,6 @@ fn open() -> Option<WinUsbDevice> {
             return None;
         }
     };
-    if model.experimental() {
-        log_layout(&info, &dev);
-    }
     let config = dev.active_configuration().ok();
     let mut claimed = Vec::new();
     for (pos, &number) in model.winusb_interfaces().iter().enumerate() {
@@ -142,62 +135,14 @@ fn open() -> Option<WinUsbDevice> {
     let numbers = numbers.join(" and ");
     if model == Model::Pro {
         println!("[winusb] interfaces {numbers} claimed (D-pad, thumb button, wheel, control channel)");
-    } else if model == Model::V2Pro {
-        println!("[winusb] {} interfaces {numbers} claimed (keys, stick, thumb buttons)", model.name());
     } else {
         println!(
             "[winusb] {} interfaces {numbers} claimed (keys, D-pad, thumb button, wheel, control channel)",
             model.name()
         );
     }
-    if model.experimental() {
-        for c in &claimed {
-            let eps: Vec<String> = c.ins.iter().map(|(ep, size)| format!("{ep:#04x} ({size} bytes)")).collect();
-            println!("[winusb]   interface {}: reading {}", c.number, eps.join(", "));
-        }
-    }
     Some(WinUsbDevice { model, claimed })
 }
-
-/// The keypad's USB layout, for a model whose interfaces are a guess: every
-/// interface (with its class: HID 3, protocol 1 = keyboard, 2 = mouse) and
-/// every endpoint. A log from a real one shows where its keys really come in.
-fn log_layout(info: &nusb::DeviceInfo, dev: &nusb::Device) {
-    for i in info.interfaces() {
-        println!(
-            "[winusb] {} interface {}: class {:#04x} subclass {:#04x} protocol {:#04x}{}",
-            info.product_string().unwrap_or("keypad"),
-            i.interface_number(),
-            i.class(),
-            i.subclass(),
-            i.protocol(),
-            i.interface_string().map(|s| format!(" \"{s}\"")).unwrap_or_default()
-        );
-    }
-    match dev.active_configuration() {
-        Ok(config) => {
-            for alt in config.interface_alt_settings() {
-                let eps: Vec<String> = alt
-                    .endpoints()
-                    .map(|e| format!("{:#04x} {:?} {} bytes every {}", e.address(), e.transfer_type(), e.max_packet_size(), e.interval()))
-                    .collect();
-                println!(
-                    "[winusb]   interface {} alt {}: class {:#04x}/{:#04x}/{:#04x}, endpoints: {}",
-                    alt.interface_number(),
-                    alt.alternate_setting(),
-                    alt.class(),
-                    alt.subclass(),
-                    alt.protocol(),
-                    if eps.is_empty() { "none".to_string() } else { eps.join(", ") }
-                );
-            }
-        }
-        Err(e) => println!("[winusb]   (couldn't read the configuration descriptor: {e})"),
-    }
-}
-
-/// How many reports came in on any endpoint (all models).
-static REPORTS_IN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 impl WinUsbDevice {
     fn claimed(&self, number: u8) -> Option<&Claimed> {
@@ -262,8 +207,6 @@ pub enum KeyInput {
     /// A key of a keypad without analog keys (the Tartarus V2) going down
     /// (true) or up: its index (0 = key01) and state.
     Edge(usize, bool),
-    /// Every key's depth now (the Tartarus V2 Pro).
-    Depths([u8; NUM_KEYS]),
 }
 pub type DigitalKeys = Sender<KeyInput>;
 
@@ -276,24 +219,8 @@ pub fn spawn_input_threads(digital: Option<DigitalKeys>) -> bool {
     let model = dev.model;
     let (tx, rx) = std::sync::mpsc::channel();
     let _ = BUTTON_EDGES.set(tx);
-    if model.experimental() {
-        // A guessed layout: say so in the log if nothing comes in at all.
-        let numbers: Vec<String> = dev.claimed.iter().map(|c| c.number.to_string()).collect();
-        let numbers = numbers.join(", ");
-        std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_secs(30));
-            if REPORTS_IN.load(std::sync::atomic::Ordering::Relaxed) == 0 {
-                println!(
-                    "{} [winusb] nothing has come in on interfaces {numbers} in 30 s: if keys were pressed, the \
-                     keypad sends them on another interface (see the interface list above)",
-                    crate::log_time()
-                );
-            }
-        });
-    }
     std::thread::spawn(move || debounce_loop(rx));
-    // The first endpoint of each of the first two interfaces, for the Pro
-    // and the V2 Pro.
+    // The first endpoint of each of the first two interfaces, for the Pro.
     let first = |pos: usize| {
         let c = &dev.claimed[pos];
         let (ep, size) = c.ins[0];
@@ -304,47 +231,18 @@ pub fn spawn_input_threads(digital: Option<DigitalKeys>) -> bool {
         let (mouse, mouse_ep, mouse_size) = first(1);
         std::thread::spawn(move || read_loop(keyboard, kbd_ep, kbd_size, KeyboardState::default(), handle_keyboard_report));
         std::thread::spawn(move || read_loop(mouse, mouse_ep, mouse_size, MouseState::default(), handle_mouse_report));
-    } else if model == Model::V2Pro {
-        let (keyboard, kbd_ep, kbd_size) = first(0);
-        let (mouse, mouse_ep, mouse_size) = first(1);
-        let state = V2ProState {
-            depths: [0; NUM_KEYS],
-            stick: v2pro::Stick::default(),
-            thumbs: Vec::new(),
-            digital,
-            unknown_ids: Vec::new(),
-            raw: RawLog::new("V2 Pro input"),
-        };
-        std::thread::spawn(move || read_loop(mouse, mouse_ep, mouse_size, state, handle_v2pro_report));
-        // Its factory keys: read only so Windows doesn't type them.
-        let raw = RawLog::new("V2 Pro keyboard (dropped)");
-        std::thread::spawn(move || read_loop(keyboard, kbd_ep, kbd_size, raw, |raw, report| raw.first(report)));
-        let c = cfg();
-        println!(
-            "[winusb] Tartarus V2 Pro remap running (stick -> {}/{}/{}/{}, top thumb -> {}, middle -> {}, \
-             bottom -> {}, stick press -> {})",
-            vkname::binding_to_name(c.dpad.left),
-            vkname::binding_to_name(c.dpad.up),
-            vkname::binding_to_name(c.dpad.right),
-            vkname::binding_to_name(c.dpad.down),
-            vkname::binding_to_name(c.hypershift.key),
-            vkname::binding_to_name(c.dpad.thumb_middle),
-            vkname::binding_to_name(c.dpad.thumb_bottom),
-            vkname::binding_to_name(c.dpad.stick_press),
-        );
-        return true;
     } else {
         // The V2: every endpoint of its interfaces 0 and 1 as a keyboard,
         // of 2 as the mouse.
         for number in [0, 1] {
             for (iface, ep, size) in dev.endpoints(number) {
-                let raw = RawLog::new(format!("interface {number} (endpoint {ep:#04x})"));
+                let raw = RawLog::quiet(format!("interface {number} (endpoint {ep:#04x})"));
                 let state = DigitalKeyboardState { keys: Vec::new(), digital: digital.clone(), raw };
                 std::thread::spawn(move || read_loop(iface, ep, size, state, handle_digital_keyboard_report));
             }
         }
         for (iface, ep, size) in dev.endpoints(2) {
-            let state = (MouseState::default(), RawLog::new(format!("interface 2 (endpoint {ep:#04x}, mouse)")));
+            let state = (MouseState::default(), RawLog::quiet(format!("interface 2 (endpoint {ep:#04x}, mouse)")));
             std::thread::spawn(move || read_loop(iface, ep, size, state, handle_digital_mouse_report));
         }
     }
@@ -379,7 +277,6 @@ fn read_loop<S>(iface: nusb::Interface, ep: u8, size: usize, mut state: S, handl
         match completion.status {
             Ok(()) => {
                 consecutive_errors = 0;
-                REPORTS_IN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 for report in packets(&completion.data, size) {
                     handle(&mut state, report);
                 }
@@ -467,16 +364,6 @@ fn dpad_key_for_usage(usage: u8, dpad: &DpadKeymap) -> Option<KeyBinding> {
     }
 }
 
-/// The configured key for a Tartarus V2 Pro thumb button.
-fn thumb_key_for_code(code: u8, dpad: &DpadKeymap) -> Option<KeyBinding> {
-    match code {
-        v2pro::THUMB_MIDDLE => Some(dpad.thumb_middle),
-        v2pro::THUMB_BOTTOM => Some(dpad.thumb_bottom),
-        v2pro::STICK_PRESS => Some(dpad.stick_press),
-        _ => None,
-    }
-}
-
 fn handle_keyboard_report(state: &mut KeyboardState, report: &[u8]) {
     for edge in keyboard_edges(state, report) {
         match edge {
@@ -493,7 +380,7 @@ fn handle_keyboard_report(state: &mut KeyboardState, report: &[u8]) {
 
 // ------------------------------------------- keyboard without analog keys
 //
-// The Tartarus V2 (experimental, see model.rs). Every key is taken to type
+// The Tartarus V2 (see model.rs). Every key is taken to type
 // what it types out of the box, so it is found by that: key01..key20 = 1 2
 // 3 4 5 / Tab Q W E R / Caps Lock A S D F / Left Shift Z X C / Space — the
 // same keys Synapse names the Pro's after — the D-pad = the arrows and the
@@ -598,52 +485,6 @@ fn handle_digital_keyboard_report(state: &mut DigitalKeyboardState, report: &[u8
     }
 }
 
-// ------------------------------------------------------------ Tartarus V2 Pro
-
-struct V2ProState {
-    /// The depths last handed on.
-    depths: [u8; NUM_KEYS],
-    stick: v2pro::Stick,
-    /// Thumb button codes held.
-    thumbs: Vec<u8>,
-    digital: Option<DigitalKeys>,
-    /// Input ids already logged as unknown.
-    unknown_ids: Vec<u8>,
-    raw: RawLog,
-}
-
-fn handle_v2pro_report(state: &mut V2ProState, report: &[u8]) {
-    state.raw.first(report);
-    if let Some(inputs) = v2pro::parse_inputs(report) {
-        for id in inputs.unknown {
-            if !state.unknown_ids.contains(&id) {
-                state.unknown_ids.push(id);
-                println!(
-                    "{} [winusb] V2 Pro: input id {id:#04x} is not a known key (ignored); report: {}",
-                    crate::log_time(),
-                    hex(report)
-                );
-            }
-        }
-        if inputs.depths != state.depths {
-            state.depths = inputs.depths;
-            if let Some(tx) = &state.digital {
-                let _ = tx.send(KeyInput::Depths(inputs.depths));
-            }
-        }
-        for (usage, pressed) in state.stick.update(inputs.stick) {
-            button_edge(Button::Dpad(usage), pressed);
-        }
-    } else if let Some(codes) = v2pro::thumb_codes(report) {
-        for (code, pressed) in v2pro::thumb_edges(&mut state.thumbs, codes) {
-            let b = if code == v2pro::THUMB_TOP { Button::Hyper } else { Button::Thumb(code) };
-            button_edge(b, pressed);
-        }
-    } else {
-        state.raw.unexpected(report);
-    }
-}
-
 fn handle_digital_mouse_report(state: &mut (MouseState, RawLog), report: &[u8]) {
     if report.len() != 8 {
         state.1.unexpected(report);
@@ -665,8 +506,10 @@ impl RawLog {
     const FIRST: u32 = 20;
     const UNEXPECTED: u32 = 100;
 
-    fn new(what: impl Into<String>) -> Self {
-        RawLog { what: what.into(), first: 0, unexpected: 0 }
+    /// Logs only reports of an unexpected shape (a keypad whose format is
+    /// known: its keys don't go to the log).
+    fn quiet(what: impl Into<String>) -> Self {
+        RawLog { what: what.into(), first: Self::FIRST, unexpected: 0 }
     }
 
     fn first(&mut self, report: &[u8]) {
@@ -787,9 +630,6 @@ enum Button {
     Hyper,
     /// The wheel click.
     Middle,
-    /// A Tartarus V2 Pro thumb button other than the top one, by its code
-    /// in report 0x04 (v2pro.rs).
-    Thumb(u8),
 }
 
 #[derive(Default)]
@@ -892,10 +732,6 @@ fn button_name(b: Button) -> String {
         Button::Dpad(usage) => format!("D-pad {usage:#04x}"),
         Button::Hyper => "Hyper Response".to_string(),
         Button::Middle => "wheel click".to_string(),
-        Button::Thumb(v2pro::THUMB_MIDDLE) => "middle thumb button".to_string(),
-        Button::Thumb(v2pro::THUMB_BOTTOM) => "bottom thumb button".to_string(),
-        Button::Thumb(v2pro::STICK_PRESS) => "stick press".to_string(),
-        Button::Thumb(code) => format!("thumb button {code:#04x}"),
     }
 }
 
@@ -924,7 +760,6 @@ fn emit(b: Button, pressed: bool, sent: &mut HashMap<Button, KeyBinding>) {
         let c = cfg();
         let mapped = match b {
             Button::Dpad(usage) => dpad_key_for_usage(usage, &c.dpad),
-            Button::Thumb(code) => thumb_key_for_code(code, &c.dpad),
             _ => Some(c.dpad.middle_click),
         };
         let Some(binding) = mapped else {
@@ -959,15 +794,6 @@ mod tests {
         assert_eq!(dpad_key_for_usage(0x4F, &dpad), Some(KeyBinding::plain(dpad::DPAD_ARROW_TEST_KEYMAP_RIGHT)));
         assert_eq!(dpad_key_for_usage(0x51, &dpad), Some(KeyBinding::plain(dpad::DPAD_ARROW_TEST_KEYMAP_DOWN)));
         assert_eq!(dpad_key_for_usage(0x04, &dpad), None); // 'A': not a D-pad usage
-    }
-
-    #[test]
-    fn v2pro_thumb_buttons_map_to_their_settings() {
-        let mut dpad = crate::config::DriverConfig::defaults().dpad;
-        dpad.thumb_bottom = KeyBinding::plain(windows::Win32::UI::Input::KeyboardAndMouse::VK_F13);
-        assert_eq!(thumb_key_for_code(v2pro::THUMB_BOTTOM, &dpad), Some(dpad.thumb_bottom));
-        assert_eq!(thumb_key_for_code(v2pro::STICK_PRESS, &dpad), Some(KeyBinding::plain(vkname::VK_NONE)));
-        assert_eq!(thumb_key_for_code(0x42, &dpad), None);
     }
 
     #[test]

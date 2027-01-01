@@ -13,9 +13,10 @@
 // Since v1.1.0 the button is assigned like any other key (config.toml's
 // [hypershift] key): on_trigger_edge just sends that key. Layer switching
 // itself is not special to this button: any key assigned one of the LAYER*
-// names (vkname::LayerAction) switches layers through layer_key below — the
-// default for this button, LAYER1_HOLD, is the behavior this project always
-// had (held -> Layer1, released -> Default).
+// names (vkname::LayerAction) switches layers through layer_key below. The
+// default for this button is LAYER_NEXT since v1.1.4; before it was
+// LAYER1_HOLD, the behavior this project always had (held -> Layer1,
+// released -> Default).
 
 use crate::vkname::LayerAction;
 use crate::{println, MAX_LAYERS};

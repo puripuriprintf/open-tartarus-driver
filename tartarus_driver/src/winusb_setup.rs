@@ -4,7 +4,7 @@
 // and 2 (see winusb.rs). While it is bound, Razer Synapse can't find the
 // keypad at all, even with this driver stopped, so the settings page lets
 // the user switch back and forth without hunting for the .bat files.
-// (The experimental Tartarus V2 uses its interfaces 0, 1 and 2 instead; the
+// (The Tartarus V2 uses its interfaces 0, 1 and 2 instead; the
 // scripts handle whichever keypad is plugged in.)
 //
 // The scripts need administrator rights: they're started through
@@ -36,7 +36,7 @@ use windows::Win32::Devices::DeviceAndDriverInstallation::{
 pub(crate) static RECONNECTS_ITSELF: AtomicBool = AtomicBool::new(false);
 
 /// The instance-id prefixes of a keypad's WinUSB interfaces (Pro: 0 and 2;
-/// the experimental V2: 0, 1 and 2, see model.rs).
+/// the V2: 0, 1 and 2, see model.rs).
 fn interface_prefixes(model: crate::model::Model) -> Vec<String> {
     model.winusb_interfaces().iter().map(|&i| format!("{}\\", model.hardware_id(i))).collect()
 }

@@ -53,15 +53,6 @@ struct RawMiddleClick {
     key: Option<String>,
 }
 
-// v1.1.0: the Tartarus V2 Pro's middle and bottom thumb buttons and its
-// stick press.
-#[derive(Deserialize, Default)]
-struct RawThumb {
-    middle: Option<String>,
-    bottom: Option<String>,
-    stick_press: Option<String>,
-}
-
 #[derive(Deserialize, Default)]
 struct RawPerKeyActuation {
     t_on: Option<u8>,
@@ -108,7 +99,9 @@ struct RawConfig {
     dpad: Option<RawDpad>,
     wheel: Option<RawWheel>,
     middle_click: Option<RawMiddleClick>,
-    thumb: Option<RawThumb>,
+    // v1.1.4: the Tartarus V2 Pro's [thumb] section and key21..key27 (v1.1.0-
+    // v1.1.3) are no longer read: a config.toml that still has them loads as
+    // if they weren't there.
     actuation: Option<RawActuation>,
     lighting: Option<RawLighting>,
     layer_indicator: Option<RawLayerIndicator>,
@@ -154,7 +147,7 @@ fn apply_hypershift(target: &mut HypershiftConfig, provided: &Option<RawHypershi
             None => eprintln!(
                 "WARNING: config.toml [hypershift] key = \"{name}\" is not a recognized key name or \
                  modifier combination; \
-                 keeping the default (\"LAYER1_HOLD\")."
+                 keeping the default (\"LAYER_NEXT\")."
             ),
         }
         return;
@@ -324,7 +317,8 @@ fn apply_configui(target: &mut ConfiguiSettings, provided: &Option<RawConfigui>)
     } else {
         eprintln!(
             "WARNING: config.toml [configui] language = \"{lang}\" is not \"en\" or \"ja\"; \
-             keeping the default (\"en\")."
+             keeping the default (\"{}\", from the Windows language settings).",
+            target.language
         );
     }
 }
@@ -411,11 +405,6 @@ fn try_reload_from(path: &std::path::Path) -> Option<DriverConfig> {
     }
     if let Some(mc) = &raw.middle_click {
         apply_single_binding(&mut cfg.dpad.middle_click, &mc.key, "middle_click.key");
-    }
-    if let Some(thumb) = &raw.thumb {
-        apply_single_binding(&mut cfg.dpad.thumb_middle, &thumb.middle, "thumb.middle");
-        apply_single_binding(&mut cfg.dpad.thumb_bottom, &thumb.bottom, "thumb.bottom");
-        apply_single_binding(&mut cfg.dpad.stick_press, &thumb.stick_press, "thumb.stick_press");
     }
     apply_actuation(&mut cfg.actuation, &raw.actuation);
     apply_lighting(&mut cfg.lighting, &raw.lighting);
@@ -515,20 +504,20 @@ mod tests {
     }
 
     #[test]
-    fn try_reload_from_reads_the_v2_pro_keys_and_thumb_buttons() {
+    fn try_reload_from_ignores_the_old_v2_pro_entries() {
         let path = std::env::temp_dir().join(format!("tartarus_v2pro_test_{}.toml", std::process::id()));
         std::fs::write(
             &path,
-            "[keys.default]\nkey27 = \"LCTRL+Z\"\n[thumb]\nmiddle = \"F13\"\nbottom = \"NOPE\"\nstick_press = \"space\"\n",
+            "[keys.default]\nkey01 = \"F13\"\nkey27 = \"LCTRL+Z\"\n[thumb]\nmiddle = \"F13\"\nbottom = \"NOPE\"\n\
+             [actuation.per_key.key21]\nt_on = 120\nt_off = 90\n",
         )
         .unwrap();
         let cfg = try_reload_from(&path).unwrap();
         let _ = std::fs::remove_file(&path);
-        assert_eq!(cfg.analog.layers[0][26], binding_from_name("LCTRL+Z").unwrap());
-        assert_eq!(cfg.analog.layers[0][20], KeyBinding::plain(crate::TEST_KEYMAP[20])); // key21: default
-        assert_eq!(cfg.dpad.thumb_middle, binding_from_name("F13").unwrap());
-        assert_eq!(cfg.dpad.thumb_bottom, KeyBinding::plain(crate::vkname::VK_NONE)); // invalid -> default
-        assert_eq!(cfg.dpad.stick_press, binding_from_name("SPACE").unwrap());
+        assert_eq!(cfg.analog.layers[0][0], binding_from_name("F13").unwrap());
+        assert_eq!(cfg.analog.layers[0].len(), 20);
+        let d = crate::config::DriverConfig::defaults().dpad;
+        assert_eq!((cfg.dpad.left, cfg.dpad.middle_click), (d.left, d.middle_click));
     }
 
     #[test]
@@ -677,7 +666,7 @@ mod tests {
         let mut settings = ConfiguiSettings::default();
         let bad = Some(RawConfigui { language: Some("fr".to_string()), ui: None });
         apply_configui(&mut settings, &bad);
-        assert_eq!(settings.language, "en"); // unchanged, falls back to default
+        assert_eq!(settings.language, super::super::system_language()); // unchanged, the default
 
         let good = Some(RawConfigui { language: Some("ja".to_string()), ui: None });
         apply_configui(&mut settings, &good);

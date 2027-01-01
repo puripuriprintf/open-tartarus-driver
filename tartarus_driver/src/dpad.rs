@@ -15,19 +15,17 @@ use crate::vkname::KeyBinding;
 use std::sync::Mutex;
 use windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY;
 
-// TEST/PLACEHOLDER D-pad keymap — same throwaway style as main.rs's
-// TEST_KEYMAP. The letters deliberately avoid everything TEST_KEYMAP
-// ('1'..'0', 'A'..'J') and LAYER1_TEST_KEYMAP (F1..F20) already use (which
-// rules out the obvious W/A/S/D set: A and D are taken), so remapped output
-// is unambiguous during testing. These are the config module's built-in
-// defaults for the D-pad/wheel/middle-click (see config::DriverConfig::defaults()).
-pub const DPAD_ARROW_TEST_KEYMAP_LEFT: VIRTUAL_KEY = VIRTUAL_KEY(0x4B); // 'K'
-pub const DPAD_ARROW_TEST_KEYMAP_UP: VIRTUAL_KEY = VIRTUAL_KEY(0x57); // 'W'
-pub const DPAD_ARROW_TEST_KEYMAP_RIGHT: VIRTUAL_KEY = VIRTUAL_KEY(0x4C); // 'L'
-pub const DPAD_ARROW_TEST_KEYMAP_DOWN: VIRTUAL_KEY = VIRTUAL_KEY(0x53); // 'S'
-pub const WHEEL_UP_TEST_KEY: VIRTUAL_KEY = VIRTUAL_KEY(0x4F); // wheel up -> 'O' (tap per notch)
-pub const WHEEL_DOWN_TEST_KEY: VIRTUAL_KEY = VIRTUAL_KEY(0x50); // wheel down -> 'P' (tap per notch)
-pub const MIDDLE_CLICK_TEST_KEY: VIRTUAL_KEY = VIRTUAL_KEY(0x4D); // middle click -> 'M' (held)
+// The config module's built-in defaults for the D-pad/wheel/middle-click
+// (see config::DriverConfig::defaults()). v1.1.4: the arrow keys, the mouse
+// wheel and the middle button (before they were placeholder letters K/W/L/S,
+// O/P and M).
+pub const DPAD_ARROW_TEST_KEYMAP_LEFT: VIRTUAL_KEY = VIRTUAL_KEY(0x25); // LEFT
+pub const DPAD_ARROW_TEST_KEYMAP_UP: VIRTUAL_KEY = VIRTUAL_KEY(0x26); // UP
+pub const DPAD_ARROW_TEST_KEYMAP_RIGHT: VIRTUAL_KEY = VIRTUAL_KEY(0x27); // RIGHT
+pub const DPAD_ARROW_TEST_KEYMAP_DOWN: VIRTUAL_KEY = VIRTUAL_KEY(0x28); // DOWN
+pub const WHEEL_UP_TEST_KEY: VIRTUAL_KEY = crate::vkname::VK_WHEEL_UP; // wheel up -> WHEEL_UP (scrolls one notch per notch rolled)
+pub const WHEEL_DOWN_TEST_KEY: VIRTUAL_KEY = crate::vkname::VK_WHEEL_DOWN; // wheel down -> WHEEL_DOWN
+pub const MIDDLE_CLICK_TEST_KEY: VIRTUAL_KEY = VIRTUAL_KEY(0x04); // middle click -> MOUSE_MIDDLE (held)
 
 // Remapped keys currently held down (D-pad arrows / middle-click), so
 // main.rs's run_driver can force-release them at shutdown exactly like the

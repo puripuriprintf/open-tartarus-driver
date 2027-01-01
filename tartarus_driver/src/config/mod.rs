@@ -61,8 +61,9 @@ pub struct AnalogKeymap {
 }
 
 // What the physical "Hyper Response" thumb button sends. Since v1.1.0 it is
-// assigned like any other key: a layer-switch key (the default,
-// LAYER1_HOLD, is the only behavior this project had before v1.0.5), a
+// assigned like any other key: a layer-switch key (the default since
+// v1.1.4 is LAYER_NEXT; before it was LAYER1_HOLD, the only behavior this
+// project had before v1.0.5), a
 // normal key, a media key or a mouse action. The pre-v1.1.0 form
 // (mode/switch_style/layer_count/modifier_key) is still read and converted
 // to the matching key — see load.rs's legacy_hypershift_key.
@@ -81,12 +82,6 @@ pub struct DpadKeymap {
     pub wheel_up: KeyBinding,
     pub wheel_down: KeyBinding,
     pub middle_click: KeyBinding,
-    // v1.1.0, the Tartarus V2 Pro: its middle and bottom thumb buttons and
-    // its stick press ([thumb]). Its stick is left/up/right/down above, its
-    // top thumb button the Hyper button.
-    pub thumb_middle: KeyBinding,
-    pub thumb_bottom: KeyBinding,
-    pub stick_press: KeyBinding,
 }
 
 // Hysteresis thresholds (docs/DESIGN.md §6.1) on the raw 0-255 analog depth
@@ -133,6 +128,22 @@ pub struct DriverConfig {
     pub configui: ConfiguiSettings,
 }
 
+#[cfg(test)]
+mod language_tests {
+    use super::*;
+
+    #[test]
+    fn japanese_windows_means_japanese() {
+        assert_eq!(language_for_langid(0x0411), "ja"); // ja-JP
+        assert_eq!(language_for_langid(0x0409), "en"); // en-US
+        assert_eq!(language_for_langid(0x0809), "en"); // en-GB
+        assert_eq!(language_for_langid(0x0804), "en"); // zh-CN
+        assert_eq!(language_for_langid(0x040c), "en"); // fr-FR
+        assert!(["en", "ja"].contains(&system_language()));
+        assert_eq!(ConfiguiSettings::default().language, system_language());
+    }
+}
+
 pub struct ConfiguiSettings {
     pub language: String,
     /// Which configui page is served: "new" (v1.1.0) or "classic" (the
@@ -142,8 +153,27 @@ pub struct ConfiguiSettings {
 
 impl Default for ConfiguiSettings {
     fn default() -> Self {
-        ConfiguiSettings { language: "en".to_string(), ui: "new".to_string() }
+        ConfiguiSettings { language: system_language().to_string(), ui: "new".to_string() }
     }
+}
+
+/// configui's language when config.toml doesn't say (v1.1.4): Japanese if
+/// Windows shows its own screens in Japanese or formats dates and numbers
+/// the Japanese way (Japanese users often run English Windows), English
+/// otherwise. Before v1.1.4 it was always English. A config.toml saved from
+/// configui always has the language written in it, so this only matters
+/// until then.
+pub fn system_language() -> &'static str {
+    use windows::Win32::Globalization::{GetUserDefaultLangID, GetUserDefaultUILanguage};
+    // SAFETY: both take nothing and only return a language id: the display
+    // language and the language of the user's format (locale).
+    let (ui, format) = unsafe { (GetUserDefaultUILanguage(), GetUserDefaultLangID()) };
+    if language_for_langid(ui) == "ja" { "ja" } else { language_for_langid(format) }
+}
+
+/// "ja" for a Japanese LANGID (primary language 0x11), else "en".
+fn language_for_langid(langid: u16) -> &'static str {
+    if langid & 0x3ff == 0x11 { "ja" } else { "en" }
 }
 
 impl DriverConfig {
@@ -152,7 +182,7 @@ impl DriverConfig {
             analog: AnalogKeymap {
                 layers: [plain_layer(DEFAULT_ANALOG), plain_layer(DEFAULT_LAYER1), plain_layer(DEFAULT_LAYER2)],
             },
-            hypershift: HypershiftConfig { key: KeyBinding::plain(crate::vkname::VK_LAYER1_HOLD) },
+            hypershift: HypershiftConfig { key: KeyBinding::plain(crate::vkname::VK_LAYER_NEXT) },
             dpad: DpadKeymap {
                 left: KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_LEFT),
                 up: KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_UP),
@@ -161,9 +191,6 @@ impl DriverConfig {
                 wheel_up: KeyBinding::plain(crate::dpad::WHEEL_UP_TEST_KEY),
                 wheel_down: KeyBinding::plain(crate::dpad::WHEEL_DOWN_TEST_KEY),
                 middle_click: KeyBinding::plain(crate::dpad::MIDDLE_CLICK_TEST_KEY),
-                thumb_middle: KeyBinding::plain(crate::vkname::VK_NONE),
-                thumb_bottom: KeyBinding::plain(crate::vkname::VK_NONE),
-                stick_press: KeyBinding::plain(crate::vkname::VK_NONE),
             },
             actuation: Actuation {
                 t_on: crate::T_ON,

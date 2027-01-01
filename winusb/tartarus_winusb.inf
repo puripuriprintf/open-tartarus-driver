@@ -4,9 +4,9 @@
 ;   MI_00 - boot keyboard: D-pad arrows and the Hyper Response thumb button
 ;   MI_02 - mouse: scroll wheel, wheel click, and Razer's control channel
 ; Interface 1 (analog keys) is left on the normal HID driver.
-; Tartarus V2 (PID 022B, experimental, never tried on a real one):
-;   MI_00 - keyboard: every key, the D-pad and the thumb button (a guess)
-;   MI_01 - Razer's control channel (and maybe keys: still a guess)
+; Tartarus V2 (PID 022B):
+;   MI_00 - keyboard: every key, the D-pad and the thumb button
+;   MI_01 - Razer's control channel
 ;   MI_02 - mouse: scroll wheel and wheel click
 ; No driver binaries ship with this package: it only references winusb.sys.
 
@@ -28,8 +28,6 @@ PnpLockdown = 1
 %DeviceNameV2_0% = WinUsb_Install, USB\VID_1532&PID_022B&MI_00
 %DeviceNameV2_1% = WinUsb_Install, USB\VID_1532&PID_022B&MI_01
 %DeviceNameV2_2% = WinUsb_Install, USB\VID_1532&PID_022B&MI_02
-%DeviceNameV2Pro_1% = WinUsb_Install, USB\VID_1532&PID_02EB&MI_01
-%DeviceNameV2Pro_2% = WinUsb_Install, USB\VID_1532&PID_02EB&MI_02
 
 [WinUsb_Install]
 Include = winusb.inf
@@ -52,5 +50,3 @@ DeviceName2  = "Tartarus Pro wheel + control (WinUSB)"
 DeviceNameV2_0 = "Tartarus V2 keys + D-pad + thumb (WinUSB)"
 DeviceNameV2_1 = "Tartarus V2 control (WinUSB)"
 DeviceNameV2_2 = "Tartarus V2 wheel (WinUSB)"
-DeviceNameV2Pro_1 = "Tartarus V2 Pro keys + stick + thumb (WinUSB)"
-DeviceNameV2Pro_2 = "Tartarus V2 Pro keyboard (WinUSB)"

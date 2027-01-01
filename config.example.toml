@@ -1,7 +1,7 @@
 # Example tartarus_driver key remap config.
 #
 # This file documents the config.toml schema and shows the built-in
-# placeholder defaults (the same values tartarus_driver falls back to when
+# defaults (the same values tartarus_driver falls back to when
 # config.toml doesn't exist at all, or a specific entry is missing). Copy
 # this to config.toml and edit it, or just use `cargo run --release --
 # configui` and edit it from the browser instead — either way produces the
@@ -40,8 +40,8 @@
 # [keys.default] is the normal (Default) layer. [keys.layer1]/[keys.layer2]
 # are used while a key assigned one of the LAYER* names above has switched
 # to them. By default only the "Hyper Response" thumb button does that
-# (LAYER1_HOLD: Layer1 while held), so layer2 is stored but inert until some
-# key is given LAYER2_HOLD / LAYER2_TOGGLE / LAYER_NEXT.
+# (LAYER_NEXT since v1.1.4: each press goes Default -> Layer1 -> Layer2 ->
+# Default ...).
 #
 # v1.1.0: any key may also send a modifier combination, joined with
 # "+": e.g. key05 = "LCTRL+C" or key06 = "LCTRL+LSHIFT+ESCAPE". Modifiers are
@@ -50,38 +50,28 @@
 # to 6 besides modifiers; pressed in the order written, released in
 # reverse). The [keys.*], [dpad], [wheel], [middle_click] and [hypershift]
 # sections all accept combinations; a LAYER* name combines with nothing.
-#
-# key21..key27 exist only on the Tartarus V2 Pro (experimental; 27 keys, in
-# rows of 6, 6, 6, 5 and 4); the Tartarus Pro and V2 ignore them.
 
 [keys.default]
-key01 = "1"
-key02 = "2"
-key03 = "3"
-key04 = "4"
-key05 = "5"
-key06 = "6"
-key07 = "7"
-key08 = "8"
-key09 = "9"
-key10 = "0"
-key11 = "A"
-key12 = "B"
-key13 = "C"
+key01 = "ESCAPE"
+key02 = "1"
+key03 = "2"
+key04 = "3"
+key05 = "4"
+key06 = "TAB"
+key07 = "Q"
+key08 = "W"
+key09 = "E"
+key10 = "R"
+key11 = "LSHIFT"
+key12 = "A"
+key13 = "S"
 key14 = "D"
-key15 = "E"
-key16 = "F"
-key17 = "G"
-key18 = "H"
-key19 = "I"
-key20 = "J"
-key21 = "K"
-key22 = "L"
-key23 = "M"
-key24 = "N"
-key25 = "O"
-key26 = "P"
-key27 = "Q"
+key15 = "F"
+key16 = "LCTRL"
+key17 = "Z"
+key18 = "X"
+key19 = "C"
+key20 = "SPACE"
 
 [keys.layer1]
 key01 = "F1"
@@ -104,16 +94,9 @@ key17 = "F17"
 key18 = "F18"
 key19 = "F19"
 key20 = "F20"
-key21 = "F21"
-key22 = "F22"
-key23 = "F23"
-key24 = "F24"
-key25 = "NONE"
-key26 = "NONE"
-key27 = "NONE"
 
-# Only reachable once some key is assigned LAYER2_HOLD / LAYER2_TOGGLE /
-# LAYER_NEXT; harmless to leave at its built-in default otherwise.
+# Reached by LAYER2_HOLD / LAYER2_TOGGLE / LAYER_NEXT (the Hyper button's
+# default).
 [keys.layer2]
 key01 = "LEFT"
 key02 = "UP"
@@ -135,49 +118,35 @@ key17 = "END"
 key18 = "PAGEUP"
 key19 = "PAGEDOWN"
 key20 = "INSERT"
-key21 = "DELETE"
-key22 = "NONE"
-key23 = "NONE"
-key24 = "NONE"
-key25 = "NONE"
-key26 = "NONE"
-key27 = "NONE"
 
 # What the physical "Hyper Response" thumb button sends (v1.1.0): any single
-# key name from the vocabulary above, like the D-pad. The default,
-# "LAYER1_HOLD", is the original behavior (Layer1 while held). Before
+# key name from the vocabulary above, like the D-pad. The default is
+# "LAYER_NEXT" since v1.1.4 (before it was "LAYER1_HOLD", Layer1 while
+# held). Before
 # v1.1.0 this section had mode/switch_style/layer_count/modifier_key; a
 # config.toml that still has those is read as the matching key (momentary ->
 # LAYER1_HOLD, toggle with 2 layers -> LAYER1_TOGGLE, toggle with 3 layers ->
 # LAYER_NEXT, modifier_key mode -> that key), and saving from configui
 # rewrites it in this form.
 [hypershift]
-key = "LAYER1_HOLD"
+key = "LAYER_NEXT"
 
 # The 8-way D-pad's four directions.
 [dpad]
-left = "K"
-up = "W"
-right = "L"
-down = "S"
+left = "LEFT"
+up = "UP"
+right = "RIGHT"
+down = "DOWN"
 
-# The scroll wheel taps this key once per notch rolled.
+# The scroll wheel sends this once per notch rolled (by default it scrolls).
 # v1.1.0: these may be a modifier combination too, e.g. up = "LCTRL+UP".
 [wheel]
-up = "O"
-down = "P"
+up = "WHEEL_UP"
+down = "WHEEL_DOWN"
 
 # The wheel's click-in (middle-button) action.
 [middle_click]
-key = "M"
-
-# The Tartarus V2 Pro (experimental): its middle and bottom thumb buttons and
-# the stick press. (Its stick is [dpad] above, as four directions; its top
-# thumb button is [hypershift].) "NONE" = nothing.
-[thumb]
-middle = "NONE"
-bottom = "NONE"
-stick_press = "NONE"
+key = "MOUSE_MIDDLE"
 
 # Hysteresis thresholds on the raw 0-255 analog depth scale (see docs/DESIGN.md
 # §6.1). t_off MUST be strictly less than t_on; an invalid pair falls back
@@ -212,7 +181,7 @@ reactive_speed = 2
 #            ("RRGGBB"); back to [lighting] (or spectrum when
 #            effect = "none") on Default
 #   "both" — both
-# The Tartarus V2 and V2 Pro (experimental) are assumed to work the same
+# The Tartarus V2 is assumed to work the same
 # way. (`color` of earlier versions is no longer used.)
 [layer_indicator]
 enabled = false
@@ -224,7 +193,8 @@ layer1_color = "FF6000"
 layer2_color = "00A0FF"
 
 # The configui page. `language` ("en" | "ja") is written by the page's
-# language switch. `ui` picks the page design: "new" (the default) or
+# language switch; without it, the page is Japanese if the Windows
+# display language or regional format is Japanese, English otherwise. `ui` picks the page design: "new" (the default) or
 # "classic" (the page of earlier v1.1.0 builds, with the three-dropdown key
 # picker). Both edit the same settings; reload the page after changing it.
 [configui]

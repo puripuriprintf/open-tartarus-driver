@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <title>Tartarus series Key Remap Settings</title>
 <style>
   :root {
@@ -206,11 +207,36 @@
 .lamp-checks { display: flex; gap: 0.7rem; align-items: center; min-height: 2.1rem; }
 .field .lamp-checks label { display: flex; align-items: center; gap: 0.25rem; margin: 0; font-size: 0.9rem; color: var(--text); white-space: nowrap; }
 .field .lamp-checks input { width: auto; margin: 0; }
+  /* v1.1.4: the lamps of the layer indicator as three bars (colors taken
+     from a photo of the keypad's lamps), orange, green
+     and blue from the top (as on the keypad): lit = on. Still checkboxes. */
+  .field .lamp-checks { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.4rem; }
+  .field .lamp-checks label {
+    position: relative; display: block; width: 4.6rem; height: 0.75rem; padding: 0; margin: 0;
+    border-radius: 999px; background: var(--lamp); opacity: 0.2; cursor: pointer;
+    transition: opacity 0.15s, box-shadow 0.15s;
+  }
+  .field .lamp-checks label:hover { opacity: 0.45; }
+  .field .lamp-checks label:has(input:checked) { opacity: 1; box-shadow: 0 0 8px var(--lamp); }
+  .field .lamp-checks label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .field .lamp-checks label:has(input:disabled) { cursor: default; }
+  .field .lamp-checks input { position: absolute; inset: -0.2rem -0.3rem; width: auto; height: auto; margin: 0; opacity: 0; cursor: inherit; }
+  .field .lamp-checks span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .field .lamp-checks label:has(input[value="orange"]) { --lamp: #ff8a00; }
+  .field .lamp-checks label:has(input[value="green"]) { --lamp: #5ae34e; }
+  .field .lamp-checks label:has(input[value="blue"]) { --lamp: #3ea2e8; }
 /* Lighting tab: LED and the layer indicator in one panel, fields packed left. */
   .light-group + .light-group { border-top: 1px solid var(--border); margin-top: 1.1rem; padding-top: 1rem; }
+  /* the first group of the Settings tab (WinUSB) may be hidden: then the next one has no line above it */
+  .settings-lead + .light-group[hidden] + .light-group { border-top: 0; margin-top: 0; padding-top: 0; }
   .light-group h2 { margin-bottom: 0.7rem; }
   .light-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1.25rem; }
   .light-row .field { width: 11rem; }
+  /* v1.1.4: the lamps (and key colors) sit in a row under "Show it on". */
+  .indicator-col { display: flex; flex-direction: column; gap: 0.9rem; }
+  .indicator-sub { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem 1.6rem; }
+  .indicator-sub .field.lamp-field { width: auto; }
+  .light-row .field.check { align-self: flex-start; padding-top: 1.35rem; }
   .light-row .field.slider-field { width: 17rem; }
   .light-row .field.lamp-field { width: auto; }
   .light-row .field select, .light-row .field input:not([type="checkbox"]) { width: 100%; }
@@ -496,9 +522,34 @@
   .modal-row button.danger { background: var(--err); color: #fff; }
   /* v1.1.0: Settings tab */
   .settings-panel .light-group h2 { margin-bottom: 0.6rem; }
+  .settings-panel .group-head { display: flex; align-items: center; gap: 0.55rem; margin-bottom: 0.6rem; }
+  .setting-sub { margin-top: 0.9rem; }
+  .setting-sub[hidden] { display: none; }
+  .setting-inline { color: var(--muted); font-size: 0.85rem; }
+  .settings-panel .group-head h2 { margin-bottom: 0; }
+  .setting-note.settings-lead { margin: 0 0 1.1rem; }
   .setting-check { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.95rem; cursor: pointer; }
   .setting-check[hidden] { display: none; }
   .setting-check input { margin: 0; width: 1.05rem; height: 1.05rem; }
+  /* v1.1.4: on/off settings of the Settings tab as toggle switches (still
+     checkboxes underneath, so nothing else changes). */
+  .setting-check.switch, .field.check label.switch { gap: 0.6rem; }
+  .switch input[type="checkbox"] {
+    -webkit-appearance: none; appearance: none; flex: 0 0 auto;
+    position: relative; width: 2.5rem; height: 1.4rem; margin: 0;
+    border-radius: 999px; background: var(--muted); cursor: pointer;
+    transition: background 0.15s;
+  }
+  .switch input[type="checkbox"]::before {
+    content: ""; position: absolute; top: 0.15rem; left: 0.15rem;
+    width: 1.1rem; height: 1.1rem; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    transition: transform 0.15s;
+  }
+  .switch input[type="checkbox"]:checked { background: var(--accent); }
+  .switch input[type="checkbox"]:checked::before { transform: translateX(1.1rem); }
+  .switch input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .switch input[type="checkbox"]:disabled { opacity: 0.5; cursor: default; }
   .setting-note { color: var(--muted); font-size: 0.85rem; margin: 0.55rem 0 0; max-width: 46rem; line-height: 1.55; }
   .setting-note[hidden] { display: none; }
   .setting-note.warn, .setting-note.err { color: var(--err); }
@@ -796,50 +847,54 @@
         <h2 data-i18n="panelLayerIndicator">Layer Indicator</h2>
         <div class="light-row">
           <div class="field check">
-            <label>
-              <input type="checkbox" id="layer-indicator-enabled" style="width:auto;margin-right:0.4rem;">
+            <label class="switch">
+              <input type="checkbox" role="switch" id="layer-indicator-enabled">
               <span data-i18n="labelLayerIndicatorEnable">Enable</span>
             </label>
           </div>
-          <div class="field" id="layer-indicator-mode-field">
-            <label data-i18n="labelIndicatorMode">Show it on</label>
-            <select id="layer-indicator-mode">
-              <option value="lamp" data-i18n="optIndicatorLamp">Side lamps</option>
-              <option value="keys" data-i18n="optIndicatorKeys">Key lighting</option>
-              <option value="both" data-i18n="optIndicatorBoth">Both</option>
-            </select>
-          </div>
-          <div class="field lamp-field" id="layer-indicator-lamps0-field">
-            <label data-i18n="labelLayer0Lamps">Default layer lamps</label>
-            <div class="lamp-checks" id="layer-indicator-lamps0">
-              <label><input type="checkbox" value="orange"><span data-i18n="optLampOrange">Orange</span></label>
-              <label><input type="checkbox" value="green"><span data-i18n="optLampGreen">Green</span></label>
-              <label><input type="checkbox" value="blue"><span data-i18n="optLampBlue">Blue</span></label>
+          <div class="indicator-col">
+            <div class="field" id="layer-indicator-mode-field">
+              <label data-i18n="labelIndicatorMode">Show it on</label>
+              <select id="layer-indicator-mode">
+                <option value="lamp" data-i18n="optIndicatorLamp">Side lamps</option>
+                <option value="keys" data-i18n="optIndicatorKeys">Key lighting</option>
+                <option value="both" data-i18n="optIndicatorBoth">Both</option>
+              </select>
             </div>
-          </div>
-          <div class="field lamp-field" id="layer-indicator-lamps1-field">
-            <label data-i18n="labelLayer1Lamps">Layer1 lamps</label>
-            <div class="lamp-checks" id="layer-indicator-lamps1">
-              <label><input type="checkbox" value="orange"><span data-i18n="optLampOrange">Orange</span></label>
-              <label><input type="checkbox" value="green"><span data-i18n="optLampGreen">Green</span></label>
-              <label><input type="checkbox" value="blue"><span data-i18n="optLampBlue">Blue</span></label>
+            <div class="indicator-sub">
+              <div class="field lamp-field" id="layer-indicator-lamps0-field">
+                <label data-i18n="labelLayer0Lamps">Default layer lamps</label>
+                <div class="lamp-checks" id="layer-indicator-lamps0">
+                  <label><input type="checkbox" value="orange"><span data-i18n="optLampOrange">Orange</span></label>
+                  <label><input type="checkbox" value="green"><span data-i18n="optLampGreen">Green</span></label>
+                  <label><input type="checkbox" value="blue"><span data-i18n="optLampBlue">Blue</span></label>
+                </div>
+              </div>
+              <div class="field lamp-field" id="layer-indicator-lamps1-field">
+                <label data-i18n="labelLayer1Lamps">Layer1 lamps</label>
+                <div class="lamp-checks" id="layer-indicator-lamps1">
+                  <label><input type="checkbox" value="orange"><span data-i18n="optLampOrange">Orange</span></label>
+                  <label><input type="checkbox" value="green"><span data-i18n="optLampGreen">Green</span></label>
+                  <label><input type="checkbox" value="blue"><span data-i18n="optLampBlue">Blue</span></label>
+                </div>
+              </div>
+              <div class="field lamp-field" id="layer-indicator-lamps2-field">
+                <label data-i18n="labelLayer2Lamps">Layer2 lamps</label>
+                <div class="lamp-checks" id="layer-indicator-lamps2">
+                  <label><input type="checkbox" value="orange"><span data-i18n="optLampOrange">Orange</span></label>
+                  <label><input type="checkbox" value="green"><span data-i18n="optLampGreen">Green</span></label>
+                  <label><input type="checkbox" value="blue"><span data-i18n="optLampBlue">Blue</span></label>
+                </div>
+              </div>
+              <div class="field" id="layer-indicator-layer1-field">
+                <label data-i18n="labelLayer1Color">Layer1 color</label>
+                <input type="color" id="layer-indicator-layer1">
+              </div>
+              <div class="field" id="layer-indicator-layer2-field">
+                <label data-i18n="labelLayer2Color">Layer2 color</label>
+                <input type="color" id="layer-indicator-layer2">
+              </div>
             </div>
-          </div>
-          <div class="field lamp-field" id="layer-indicator-lamps2-field">
-            <label data-i18n="labelLayer2Lamps">Layer2 lamps</label>
-            <div class="lamp-checks" id="layer-indicator-lamps2">
-              <label><input type="checkbox" value="orange"><span data-i18n="optLampOrange">Orange</span></label>
-              <label><input type="checkbox" value="green"><span data-i18n="optLampGreen">Green</span></label>
-              <label><input type="checkbox" value="blue"><span data-i18n="optLampBlue">Blue</span></label>
-            </div>
-          </div>
-          <div class="field" id="layer-indicator-layer1-field">
-            <label data-i18n="labelLayer1Color">Layer1 color</label>
-            <input type="color" id="layer-indicator-layer1">
-          </div>
-          <div class="field" id="layer-indicator-layer2-field">
-            <label data-i18n="labelLayer2Color">Layer2 color</label>
-            <input type="color" id="layer-indicator-layer2">
           </div>
           <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintLayerIndicatorHtml"></p></details>
         </div>
@@ -850,14 +905,9 @@
   <!-- ===== Settings tab (v1.1.0): applied at once, not with Save ===== -->
   <section class="section" data-section="settings">
     <div class="panel settings-panel">
-      <div class="light-group">
-        <h2 data-i18n="panelStartup">Startup</h2>
-        <label class="setting-check" id="autostart-label" hidden><input type="checkbox" id="autostart-check"><span data-i18n="autostartLabel">Start with Windows</span></label>
-        <p class="setting-note" id="autostart-note" data-i18n="autostartHint"></p>
-        <p class="setting-note warn" id="autostart-elsewhere" data-i18n="autostartElsewhereHint" hidden></p>
-      </div>
+      <p class="setting-note settings-lead" data-i18n="settingsNoSaveNote"></p>
       <div class="light-group" id="winusb-group" hidden>
-        <h2 data-i18n="panelWinusb">WinUSB (D-pad, Hyper Response, wheel)</h2>
+        <div class="group-head"><h2 data-i18n="panelWinusb">WinUSB (D-pad, Hyper Response, wheel)</h2><details class="help"><summary>?</summary><p class="hint" data-i18n-html="winusbHelpHtml"></p></details></div>
         <div class="winusb-row">
           <span class="winusb-state" id="winusb-state"></span>
           <button type="button" id="winusb-btn"></button>
@@ -865,26 +915,32 @@
         <p class="setting-note" id="winusb-msg" hidden></p>
         <p class="setting-note" data-i18n-html="winusbAboutHtml"></p>
       </div>
-      <div class="light-group" id="update-group" hidden>
-        <h2 data-i18n="panelUpdate">Updates</h2>
-        <label class="setting-check"><input type="checkbox" id="update-auto"><span data-i18n="updateAutoLabel">Update automatically</span></label>
-        <p class="setting-note" data-i18n="updateAutoHint"></p>
-        <div class="winusb-row update-check-row">
-          <span class="update-last" id="update-last"></span>
-          <button type="button" id="update-check-btn" class="secondary" data-i18n="btnCheckUpdate">Check now</button>
+      <div class="light-group">
+        <div class="group-head"><h2 data-i18n="panelDriver">Driver</h2></div>
+        <label class="setting-check switch" id="autostart-label" hidden><input type="checkbox" role="switch" id="autostart-check"><span data-i18n="autostartLabel">Start with Windows</span></label>
+        <div class="setting-sub" id="restart-group" hidden>
+          <div class="winusb-row">
+            <button type="button" id="restart-btn" class="secondary" data-i18n="btnRestart">Restart the driver</button>
+          </div>
+          <p class="setting-note" id="restart-msg" hidden></p>
         </div>
-        <p class="setting-note" id="update-check-msg" hidden></p>
-        <div class="winusb-row update-backup-row">
-          <span class="winusb-state" id="update-backup"></span>
-          <button type="button" id="update-rollback-btn" class="secondary" data-i18n="btnRollback" hidden>Go back to it</button>
-        </div>
-        <p class="setting-note" id="update-msg" hidden></p>
-        <p class="setting-note warn" id="update-tray-only" data-i18n="updateRollbackTrayOnly" hidden></p>
-        <p class="setting-note" data-i18n="updateRollbackHint"></p>
       </div>
       <div class="light-group">
-        <h2 data-i18n="panelAbout">About</h2>
-        <p class="setting-note" data-i18n="aboutText"></p>
+        <div class="group-head"><h2 data-i18n="panelUpdate">Updates</h2><details class="help"><summary>?</summary><p class="hint" data-i18n-html="updateHelpHtml"></p></details></div>
+        <div id="update-group" hidden>
+          <label class="setting-check switch"><input type="checkbox" role="switch" id="update-auto"><span data-i18n="updateAutoLabel">Update automatically</span></label>
+          <div class="winusb-row update-check-row">
+            <span class="update-last" id="update-last"></span>
+            <button type="button" id="update-check-btn" class="secondary" data-i18n="btnCheckUpdate">Check now</button>
+          </div>
+          <p class="setting-note" id="update-check-msg" hidden></p>
+          <div class="winusb-row update-backup-row">
+            <span class="winusb-state" id="update-backup"></span>
+            <button type="button" id="update-rollback-btn" class="secondary" data-i18n="btnRollback" hidden>Go back to it</button>
+          </div>
+          <p class="setting-note" id="update-msg" hidden></p>
+          <p class="setting-note warn" id="update-tray-only" data-i18n="updateRollbackTrayOnly" hidden></p>
+        </div>
         <p class="setting-note"><a id="github-link" class="ext-link" href="https://github.com/puripuriprintf/open-tartarus-driver" target="_blank" rel="noopener" data-i18n="linkGithub">Open the GitHub page</a></p>
       </div>
     </div>
@@ -908,7 +964,7 @@ const I18N = {
     panelDpad: "D-pad",
     panelWheel: "Wheel / Middle Click",
     hintTableHtml: 'The same settings as the layout view, as a table. The tabs above choose the layer it shows.',
-    hintLayoutHtml: 'Click a key to change what it does, on the right.<br>The tabs above switch the layer of keys 01–20 (the D-pad, wheel and Hyper are the same on every layer).<br>Layers are switched by keys given a "Layer Switch" item. A layer no key can switch to has a hatched tab.',
+    hintLayoutHtml: 'Click a key to change what it does, on the right. Double-click it to start "Press to set" for it at once.<br>The tabs above switch the layer of keys 01–20 (the D-pad, wheel and Hyper are the same on every layer).<br>Layers are switched by keys given a "Layer Switch" item. A layer no key can switch to has a hatched tab.',
     labelModifiers: "Modifiers",
     labelKey: "Key",
     modCtrl: "Ctrl",
@@ -925,17 +981,10 @@ const I18N = {
     captureWaiting: "Press the key(s) on your regular keyboard — several at once for a combination — then let go of all of them. Or click / scroll the mouse.",
     captureUnsupported: "This key can't be assigned: ",
     captureDone: "Set: ",
-    hintCaptureHtml: 'Click it, then use your <b>regular keyboard or mouse</b>: that key, click or scroll is assigned.<br>• Keys pressed together become a combination (e.g. W+A+S+D, Ctrl+C). It\'s set once you let go of all of them.<br>• While it waits, Alt+F4 and Win-key shortcuts don\'t reach Windows (it stops after 30 s). Pick Win+L and Ctrl+Alt+Del from the lists.<br>• "Layer Switch" items are picked from the lists.',
+    hintCaptureHtml: 'Click it, then use your <b>regular keyboard or mouse</b>: that key, click or scroll is assigned.<br>• Keys pressed together become a combination (e.g. W+A+S+D, Ctrl+C). It\'s set once you let go of all of them.<br>• While it waits, Alt+F4 and Win-key shortcuts don\'t reach Windows (it stops after 30 s). A left click within 0.8 s of starting is ignored, as one click too many. Pick Win+L and Ctrl+Alt+Del from the lists.<br>• "Layer Switch" items are picked from the lists.',
     editorAnalogTitle: "key{n} ({layer})",
     editorDpadTitle: "D-pad: {dir}",
     editorWheelTitle: "Wheel: {what}",
-    labelThumbMiddle: "Middle thumb button",
-    labelThumbBottom: "Bottom thumb button",
-    capThumbMiddle: "Middle",
-    capThumbBottom: "Bottom",
-    labelStickPress: "Stick press",
-    deviceStick: "Stick",
-    deviceThumbs: "Thumb buttons",
     subtitleHtml: '"Save" applies the settings. If the driver is running, they take effect within about a second (no restart needed).',
     thKey: "Key",
     thAssignment: "Assigned Key",
@@ -1003,9 +1052,9 @@ const I18N = {
     optIndicatorLamp: "Side lamps",
     optIndicatorKeys: "Key lighting",
     optIndicatorBoth: "Both",
-    labelLayer0Lamps: "Default layer lamps",
-    labelLayer1Lamps: "Layer1 lamps",
-    labelLayer2Lamps: "Layer2 lamps",
+    labelLayer0Lamps: "Default layer",
+    labelLayer1Lamps: "Layer1",
+    labelLayer2Lamps: "Layer2",
     optLampOrange: "Orange",
     optLampGreen: "Green",
     optLampBlue: "Blue",
@@ -1074,9 +1123,8 @@ const I18N = {
     impCapsLock: "key11 is Caps Lock by default in Synapse, which this driver can't send; it kept its current assignment",
     impHyperSet: "Hyper Response was set to \"Layer1 while held\" so the Hypershift assignments can be used",
     autostartLabel: "Start with Windows",
-    autostartHint: "Starts tartarus_driver.exe in the tray when you sign in to Windows. Takes effect right away; no need to Save.",
     autostartElsewhereHint: "A tartarus_driver.exe in another folder is set to start with Windows. Untick and tick this again to use the one in this folder instead.",
-    panelStartup: "Startup",
+    panelDriver: "Driver",
     panelUpdate: "Updates",
     btnCheckUpdate: "Check now",
     btnChecking: "Checking…",
@@ -1090,21 +1138,25 @@ const I18N = {
     updateCheckFailed: "Couldn't check: ",
     updateInstallFailed: "The update didn't finish: ",
     updateAutoLabel: "Update automatically",
-    updateAutoHint: "When the driver starts in the tray, it checks GitHub for a newer version (not again within 6 hours of the last check; “Check now” checks at once). If there is one, it puts it in place and restarts by itself; config.toml, presets and logs stay as they are. The tray menu has the same switch. Takes effect right away; no need to Save.",
     updateLastCheck: "Last checked: {time}",
     updateNeverChecked: "Not checked yet.",
     updateBackupHas: "Previous version kept: v{version}",
     updateBackupNone: "No previous version kept yet (one is kept at each update).",
     btnRollback: "Go back to it",
-    updateRollbackHint: "In case the new version has a bug or misbehaves: puts back the version used before the last update and restarts the driver. That newer version isn't installed again by itself (a later one is).",
     updateRollbackTrayOnly: "Going back works from the tray driver's settings page only.",
     dlgRollbackTitle: "Go back to v{version}?",
     dlgRollbackText: "The driver's files are replaced with the previous version's, and the driver restarts. Your settings (config.toml), presets and logs stay as they are. v{current} won't be installed again by itself.",
     dlgRollbackOk: "Go back",
     updateRollingBack: "Going back to v{version}; the driver is restarting…",
     updateRollbackFailed: "Couldn't go back: ",
-    panelAbout: "About",
-    aboutText: "The source code, releases and bug reports are on GitHub.",
+    btnRestart: "Restart the driver",
+    dlgRestartTitle: "Restart the driver?",
+    dlgRestartText: "The keypad does nothing for a few seconds while the driver starts again. This page stays as it is.",
+    dlgRestartOk: "Restart",
+    restartRunning: "Restarting…",
+    restartDone: "Restarted.",
+    restartSlow: "The driver hasn't come back yet. If it doesn't, start tartarus_driver.exe again.",
+    restartFailed: "Couldn't restart: ",
     linkGithub: "Open the GitHub page",
     panelWinusb: "WinUSB (D-pad, Hyper Response, wheel)",
     winusbOn: "On",
@@ -1116,7 +1168,7 @@ const I18N = {
     winusbBtnInstall: "Turn WinUSB on",
     winusbBtnRemove: "Turn WinUSB off",
     winusbBtnRetry: "Set up again",
-    winusbAboutHtml: "With WinUSB on, this driver can remap the D-pad, the Hyper Response button and the wheel.<br>While it is on, <b class='alert'>Razer Synapse can't find the Tartarus series, even with this driver stopped</b>. Turn it off to use Synapse.<br>Windows asks for administrator rights each time. Takes effect right away; no need to Save.",
+    winusbAboutHtml: "Needed to remap the D-pad, Hyper Response and the wheel. <b class='alert'>While it is on, Razer Synapse can't find the keypad.</b>",
     winusbNoScripts: "The winusb folder isn't next to tartarus_driver.exe, so this can't be changed here.",
     winusbConnectFirst: "Plug in the Tartarus series to change this.",
     winusbWaitUac: "Please allow the administrator prompt from Windows.",
@@ -1142,53 +1194,49 @@ const I18N = {
     calibPromptPressKeys: "Try pressing keys... (they type nothing while measuring)",
     calibTimeoutMsg: "(auto-stopped due to timeout)",
     unknownKeySuffix: "(unknown key)",
+    settingsNoSaveNote: "Changes on this tab take effect at once; no need to Save.",
+    winusbHelpHtml: "Synapse can't find the keypad even with this driver stopped; turn WinUSB off to use Synapse.<br>Windows asks for administrator rights each time.",
+    updateHelpHtml: "It checks at most once every 6 hours (\"Check now\" checks at once). After installing, the driver restarts by itself; config.toml, presets and logs are kept. This can also be switched from the tray menu.<br>If a new version misbehaves, \"Go back to it\" puts back the version used before the last update. The version you went back from isn't installed again automatically (a newer one is).",
   },
   ja: {
-    pageTitle: "Tartarus series キーリマップ設定",
+    pageTitle: "Tartarus シリーズ キー割り当て設定",
     deviceTag: "Tartarus Pro",
-    deviceTagTitle: "つながっているキーパッドです。",
-    panelAnalog: "アナログキー (20キー)",
+    deviceTagTitle: "接続中のキーパッドです。",
+    panelAnalog: "アナログキー（20 キー）",
     tabKeys: "キー割り当て",
     tabSensitivity: "キー感度",
     tabLighting: "ライティング",
     tabSettings: "設定",
     panelLayout: "キー配置",
-    viewLayout: "レイアウト",
-    viewTable: "テーブル",
-    panelDpad: "十字キー (D-pad)",
+    viewLayout: "配置図",
+    viewTable: "一覧表",
+    panelDpad: "十字キー（D-pad）",
     panelWheel: "ホイール / 中クリック",
-    hintTableHtml: 'レイアウト表示と同じ設定を、表で編集できます。上のタブで表示するレイヤーを選びます。',
-    hintLayoutHtml: 'キーをクリックすると、右側で割り当てを変えられます。<br>上のタブで、01〜20 のキーのレイヤーを切り替えます(十字キー・ホイール・Hyper はどのレイヤーでも同じ)。<br>レイヤーは「レイヤー切り替え」を割り当てたキーで切り替わります。どのキーからも切り替えられないレイヤーは、タブが斜線になります。',
+    hintTableHtml: "配置図と同じ設定を表で編集できます。表示するレイヤーは上のタブで選びます。",
+    hintLayoutHtml: "キーをクリックすると、右側で割り当てを変更できます。ダブルクリックすると、すぐに「キーを押して設定」と同じ待ち受けを始めます。<br>上のタブで、キー 01〜20 のレイヤーを切り替えます（十字キー・ホイール・Hyper はどのレイヤーでも共通です）。<br>レイヤーは「レイヤー切り替え」を割り当てたキーで切り替わります。どのキーからも切り替えられないレイヤーは、タブが斜線で表示されます。",
     labelModifiers: "修飾キー",
     labelKey: "キー",
     modCtrl: "Ctrl",
     modShift: "Shift",
     modAlt: "Alt",
     modWin: "Win",
-    removeKey: "このキーを外す",
-    captureTimedOut: "時間切れのため、キーの受け付けを終えました。",
-    capturePressing: "押しているキー: ",
-    captureTooMany: "修飾キー以外は6個までなので、最初の6個にしました: ",
-    btnCapture: "押して設定",
-    btnCapturing: "入力を待っています…",
-    btnCancel: "取り消し",
-    captureWaiting: "普通のキーボードで割り当てたいキーを押し(同時に何個でも可)、すべて離すと決まります。マウスのクリック・ホイールでも設定できます。",
-    captureUnsupported: "このキーは割り当てられません: ",
+    removeKey: "このキーを削除",
+    captureTimedOut: "時間切れのため、キー入力の受け付けを終了しました。",
+    capturePressing: "入力中のキー: ",
+    captureTooMany: "修飾キー以外は 6 個までのため、最初の 6 個を使いました: ",
+    btnCapture: "キーを押して設定",
+    btnCapturing: "キー入力を待っています…",
+    btnCancel: "キャンセル",
+    captureWaiting: "割り当てたいキーを普通のキーボードで押してください（同時押しもできます）。すべて離すと確定します。マウスのクリックやホイールも設定できます。",
+    captureUnsupported: "このキーは割り当てできません: ",
     captureDone: "設定しました: ",
-    hintCaptureHtml: '押したあと、<b>普通のキーボードかマウス</b>で操作すると、そのキー・クリック・ホイールが割り当てられます。<br>・同時に押すと組み合わせになります(例: W+A+S+D、Ctrl+C)。すべて離すと決まります。<br>・待っている間は、Alt+F4 や Win キーの操作も Windows に届きません(30秒で終わります)。Win+L と Ctrl+Alt+Del は選択欄から選んでください。<br>・「レイヤー切り替え」は選択欄から選びます。',
-    editorAnalogTitle: "key{n} の設定({layer})",
+    hintCaptureHtml: "ボタンを押したあと、<b>普通のキーボードかマウス</b>を操作すると、そのキー・クリック・ホイールが割り当てられます。<br>・同時に押すと組み合わせになります（例: W+A+S+D、Ctrl+C）。すべて離すと確定します。<br>・入力を待っている間は、Alt+F4 や Win キーのショートカットも Windows に届きません（30 秒で終了します）。始めてから 0.8 秒の間の左クリックは、クリックしすぎとして無視します。Win+L と Ctrl+Alt+Del は一覧から選んでください。<br>・「レイヤー切り替え」は一覧から選びます。",
+    editorAnalogTitle: "key{n} の設定（{layer}）",
     editorDpadTitle: "十字キー: {dir}",
     editorWheelTitle: "ホイール: {what}",
-    labelThumbMiddle: "親指ボタン（中）",
-    labelThumbBottom: "親指ボタン（下）",
-    capThumbMiddle: "中",
-    capThumbBottom: "下",
-    labelStickPress: "スティックの押し込み",
-    deviceStick: "スティック",
-    deviceThumbs: "親指ボタン",
-    subtitleHtml: '「保存」を押すと設定が反映されます。ドライバーが動いていれば、約1秒で切り替わります(再起動は要りません)。',
+    subtitleHtml: "「保存」を押すと設定が適用されます。ドライバーの実行中なら約 1 秒で切り替わり、再起動は不要です。",
     thKey: "キー",
-    thAssignment: "割り当てるキー",
+    thAssignment: "割り当て",
     thDefaultLayer: "通常レイヤー",
     thLayer1: "Layer1",
     thLayer2: "Layer2",
@@ -1199,9 +1247,9 @@ const I18N = {
     grpModifiers: "修飾キー",
     grpFunction: "ファンクションキー",
     grpNumpad: "テンキー",
-    grpNavigation: "矢印・編集",
+    grpNavigation: "矢印・編集キー",
     grpOther: "その他",
-    catMedia: "メディア操作",
+    catMedia: "メディア",
     catMouse: "マウス",
     catNone: "割り当てなし",
     deviceWheel: "ホイール",
@@ -1210,17 +1258,17 @@ const I18N = {
     editorHyperTitle: "Hyper Response(親指のボタン)",
     labelTOn: "押したと判定する深さ",
     labelTOff: "離したと判定する深さ",
-    hintSensitivityHtml: 'キーの深さは 0(押していない)〜255(奥まで押した)で表します。<br>・<b>「押したと判定する深さ」</b>まで押すと、押したことになります。<br>・<b>「離したと判定する深さ」</b>より戻すと、離したことになります。こちらは「押したと判定する深さ」より小さくしてください。<br>値を小さくするほど、軽く押すだけで反応します。',
-    btnCalibStart: "押し込みの深さを測る",
-    btnCalibStop: "測るのをやめる",
-    thCurrent: "いまの深さ",
+    hintSensitivityHtml: "キーの深さは 0（押していない）〜 255（いちばん奥）で表します。<br>・<b>押したと判定する深さ</b>まで押し込むと、キーが押されたことになります。<br>・<b>離したと判定する深さ</b>より浅く戻すと、離されたことになります。この値は「押したと判定する深さ」より小さくしてください。<br>値を小さくするほど、浅く押しただけで反応します。",
+    btnCalibStart: "押し込みの深さを測定",
+    btnCalibStop: "測定を終了",
+    thCurrent: "現在の深さ",
     thObservedMax: "最大値",
-    thOverride: "キーごと",
-    labelPerKeyOverride: "このキーだけ個別に設定する",
-    hintSensLayoutHtml: '各キーの数字は<b>「押したと判定 / 離したと判定」</b>の深さです(色付きは、そのキーだけ個別に設定しているもの)。<br>測っている間は、塗りが今の深さ、<b>実線</b>が「押したと判定する深さ」、<b>点線</b>が「離したと判定する深さ」です。押したと判定されると<b>緑</b>になります。',
+    thOverride: "個別設定",
+    labelPerKeyOverride: "このキーだけ個別に設定",
+    hintSensLayoutHtml: "各キーの数字は<b>押したと判定する深さ / 離したと判定する深さ</b>です（色付きのキーは個別に設定しています）。<br>測定中は、塗りつぶしが現在の深さ、<b>実線</b>が押したと判定する深さ、<b>点線</b>が離したと判定する深さを表します。押したと判定されると<b>緑</b>になります。",
     thTOn: "押したと判定",
     thTOff: "離したと判定",
-    hintCalibrationHtml: '押してから Tartarus のキーを押し込むと、今の深さとこれまでの最大値が出ます。値を決める目安にしてください。<br>測っている間は、Tartarus を押しても何も入力されません。',
+    hintCalibrationHtml: "測定を始めてから Tartarus のキーを押し込むと、現在の深さとこれまでの最大値が表示されます。値を決める目安にしてください。<br>測定中は、Tartarus のキーを押しても入力されません。",
     labelLeft: "左",
     labelUp: "上",
     labelRight: "右",
@@ -1228,22 +1276,22 @@ const I18N = {
     labelWheelUp: "ホイール上",
     labelWheelDown: "ホイール下",
     labelMiddleClick: "中クリック",
-    panelLighting: "ライティング (LED)",
+    panelLighting: "ライティング（LED）",
     labelEffect: "エフェクト",
     optEffectNone: "変更しない",
     optEffectOff: "消灯",
-    optEffectStatic: "単色で点灯",
+    optEffectStatic: "単色",
     optEffectBreathing: "ゆっくり明滅",
     optEffectSpectrum: "虹色に変化",
-    optEffectWave: "虹色が流れる",
+    optEffectWave: "虹色のウェーブ",
     optEffectReactive: "押したキーが光る",
     labelColor: "色",
-    labelBrightness: "明るさ (0-255)",
+    labelBrightness: "明るさ（0〜255）",
     labelDirection: "方向",
     optDirLeft: "左",
     optDirRight: "右",
-    labelSpeed: "速度 (1-4)",
-    hintLightingHtml: '「変更しない」を選ぶと、今の光り方のままにします。<br>それ以外を選ぶと、ドライバーの起動時にその光り方にします。<br>思いどおりに光らないときは <code>logs\\run.log</code> を見てください。',
+    labelSpeed: "速さ（1〜4）",
+    hintLightingHtml: "「変更しない」を選ぶと、今の光り方をそのまま使います。<br>それ以外を選ぶと、ドライバーの起動時にその光り方に設定します。<br>思いどおりに光らないときは <code>logs\\run.log</code> を確認してください。",
     panelLayerIndicator: "レイヤー表示",
     labelLayerIndicatorEnable: "有効にする",
     optColorRed: "赤",
@@ -1253,145 +1301,151 @@ const I18N = {
     optIndicatorLamp: "側面のランプ",
     optIndicatorKeys: "キーの照明",
     optIndicatorBoth: "両方",
-    labelLayer0Lamps: "通常レイヤーで点けるランプ",
-    labelLayer1Lamps: "Layer1 で点けるランプ",
-    labelLayer2Lamps: "Layer2 で点けるランプ",
+    labelLayer0Lamps: "通常レイヤー",
+    labelLayer1Lamps: "Layer1",
+    labelLayer2Lamps: "Layer2",
     optLampOrange: "オレンジ",
     optLampGreen: "グリーン",
     optLampBlue: "ブルー",
     labelLayer1Color: "Layer1 のキーの色",
     labelLayer2Color: "Layer2 のキーの色",
-    hintLayerIndicatorHtml: '有効にすると、今どのレイヤーを使っているかがわかるように光らせます。<br><b>側面のランプ</b>：キーパッドの側面にあるオレンジ・グリーン・ブルーのランプのうち、今のレイヤー(通常レイヤーも)でチェックしたものが点きます。ドライバーを終了すると、すべて消えます。<br><b>キーの照明</b>：キーがそのレイヤーで選んだ色で光り、通常レイヤーに戻ると「ライティング」の設定に戻ります(「変更しない」のときは spectrum)。',
+    hintLayerIndicatorHtml: "有効にすると、使用中のレイヤーがわかるように光らせます。<br><b>側面のランプ</b>：側面にあるオレンジ・グリーン・ブルーのランプのうち、現在のレイヤー（通常レイヤーを含む）でチェックしたものが点灯します。ドライバーを終了すると、すべて消灯します。<br><b>キーの照明</b>：そのレイヤーで選んだ色でキーが光ります。通常レイヤーに戻ると「ライティング」の設定に戻ります（「変更しない」のときは「虹色に変化」）。",
     btnSave: "保存",
     presetLabel: "プリセット",
-    presetNone: "(選んでいません)",
-    presetSelectHint: "プリセットを切り替えます。選ぶとすぐに反映されます。",
+    presetNone: "（未選択）",
+    presetSelectHint: "プリセットを切り替えます。選ぶとすぐに適用されます。",
     presetMenuHint: "プリセットの操作",
-    menuNew: "新しいプリセット…",
-    menuNewSub: "今の画面の設定をもとに作ります",
-    menuRename: "名前を変える…",
+    menuNew: "新規作成…",
+    menuNewSub: "現在の設定をもとに作成します",
+    menuRename: "名前を変更…",
     menuDelete: "削除",
-    menuImport: "読み込む…",
-    menuImportSub: "Razer Synapse 4 で書き出したファイル(.synapse4)か、プリセットのファイル",
-    menuExport: "書き出す…",
-    menuExportSub: "今の画面の設定をファイルに保存します(控えや共有に)",
-    presetImportedName: "読み込んだ設定",
+    menuImport: "インポート…",
+    menuImportSub: "Razer Synapse 4 から書き出したファイル（.synapse4）か、プリセットのファイル",
+    menuExport: "エクスポート…",
+    menuExportSub: "現在の設定をファイルに保存します（バックアップや共有に）",
+    presetImportedName: "インポートした設定",
     presetCopyName: "{name} のコピー",
     presetDefaultBase: "プリセット",
     dlgOk: "OK",
     dlgCancel: "キャンセル",
-    dlgDiscardTitle: "保存していない変更を捨てますか?",
-    dlgDiscardOk: "捨てて続ける",
-    dlgDiscardSwitch: "「{name}」への変更はまだ保存していません。",
-    dlgDiscardImport: "読み込むと、読み込んだプリセットに切り替わります。まだ保存していない変更はなくなります。",
+    dlgDiscardTitle: "保存していない変更を破棄しますか？",
+    dlgDiscardOk: "破棄して続行",
+    dlgDiscardSwitch: "「{name}」の変更はまだ保存されていません。",
+    dlgDiscardImport: "インポートすると、そのプリセットに切り替わります。保存していない変更は失われます。",
     dlgNewTitle: "新しいプリセット",
-    dlgNewText: "今の画面の設定をもとに作り、すぐに使い始めます。",
-    dlgCreate: "作る",
-    dlgRenameTitle: "プリセットの名前を変える",
-    dlgRename: "変える",
-    dlgDeleteTitle: "「{name}」を削除しますか?",
-    dlgDeleteText: "元に戻せません。あとで使うかもしれないときは、先に書き出しておいてください。",
-    dlgDelete: "削除する",
-    dlgFailedTitle: "できませんでした",
-    dlgImportFailedTitle: "このファイルは読み込めませんでした",
-    dlgImportedTitle: "「{name}」を読み込みました",
-    dlgImportedManyTitle: "{count}個のプリセットを読み込みました",
+    dlgNewText: "現在の設定をもとに作成し、すぐに使い始めます。",
+    dlgCreate: "作成",
+    dlgRenameTitle: "プリセットの名前を変更",
+    dlgRename: "変更",
+    dlgDeleteTitle: "「{name}」を削除しますか？",
+    dlgDeleteText: "元に戻せません。あとで使うかもしれないときは、先にエクスポートしておいてください。",
+    dlgDelete: "削除",
+    dlgFailedTitle: "実行できませんでした",
+    dlgImportFailedTitle: "このファイルはインポートできませんでした",
+    dlgImportedTitle: "「{name}」をインポートしました",
+    dlgImportedManyTitle: "{count} 個のプリセットをインポートしました",
     dlgImportedAdded: "{names}を追加しました。",
-    dlgImportedActive: "「{name}」を使い始めました。",
-    dlgImportedAll: "割り当てはすべて移せました。",
-    dlgImportedExcept: "次のもの以外の割り当てを移しました。",
-    dlgImportedKept: "ライティング、キー感度、Layer2 は今の設定のままです。Hyper Response ボタンも、ファイルで割り当てていなければ今の設定のままです。",
+    dlgImportedActive: "「{name}」に切り替えました。",
+    dlgImportedAll: "すべての割り当てを取り込みました。",
+    dlgImportedExcept: "次のもの以外の割り当てを取り込みました。",
+    dlgImportedKept: "ライティング・キー感度・Layer2 は現在の設定のままです。Hyper Response ボタンも、ファイルで割り当てられていなければ現在の設定のままです。",
     quoteName: "「{name}」",
     listSep: "",
     statusPresetSwitched: "「{name}」に切り替えました。",
     statusPresetCreated: "「{name}」を作りました。",
     statusPresetRenamed: "名前を「{name}」に変えました。",
     statusPresetDeleted: "「{name}」を削除し、「{next}」に切り替えました。",
-    statusExported: "{file} に書き出しました(ダウンロード フォルダー)。",
-    statusImported: "読み込んで「{name}」に切り替えました。",
-    impSynapse3: "これは Razer Synapse 3 のファイルです。Synapse 4 でプロファイルを開いて書き出し直し、新しい .synapse4 ファイルを読み込んでください。",
-    impUnknownFile: "Synapse 4 で書き出したファイル(.synapse4)でも、プリセットのファイル(.tartarus.json)でもありません。",
-    impNoProfiles: "この Synapse のファイルからは、プロファイルを読み取れませんでした。",
-    impOtherDevice: "このファイルは、つながっているキーパッドではなく「{device}」のものなので、キーの位置が合わないことがあります。",
-    impKeymaps: "プロファイルにキーマップが{count}個あり、「{name}」だけを読み込みました。",
-    impHypershiftSuffix: "(Hypershift)",
-    impNoSuchKey: "{key} はこのドライバーでは送れないキーです",
-    impBadModifier: "このドライバーでは使えない修飾キーを使っています",
-    impNoSuchMouse: "マウスの操作「{action}」には対応していません",
+    statusExported: "{file} にエクスポートしました（ダウンロード フォルダー）。",
+    statusImported: "インポートして「{name}」に切り替えました。",
+    impSynapse3: "これは Razer Synapse 3 のファイルです。Synapse 4 でプロファイルを開いて書き出し直し、その .synapse4 ファイルをインポートしてください。",
+    impUnknownFile: "Synapse 4 から書き出したファイル（.synapse4）でも、プリセットのファイル（.tartarus.json）でもありません。",
+    impNoProfiles: "この Synapse のファイルからプロファイルを読み取れませんでした。",
+    impOtherDevice: "このファイルは接続中のキーパッドではなく「{device}」用のため、キーの位置が合わない場合があります。",
+    impKeymaps: "プロファイルにキーマップが {count} 個あるため、「{name}」だけを取り込みました。",
+    impHypershiftSuffix: "（Hypershift）",
+    impNoSuchKey: "{key} はこのドライバーでは送信できないキーです",
+    impBadModifier: "このドライバーでは使えない修飾キーが含まれています",
+    impNoSuchMouse: "マウス操作「{action}」には対応していません",
     impUnsupportedType: "「{type}」の割り当て(マクロ、プロファイルの切り替えなど)には対応していません",
-    impSingleNoLayers: "十字キー・ホイール・Hyper Response はレイヤーで分けられないため、Hypershift の割り当ては使いませんでした",
-    impNoControl: "ここには対応する操作部がありません",
-    impCapsLock: "key11 は Synapse では Caps Lock ですが、このドライバーでは送れないため、今の割り当てのままにしました",
-    impHyperSet: "Hypershift の割り当てを使えるよう、Hyper Response を「Layer1 ホールド」にしました",
+    impSingleNoLayers: "十字キー・ホイール・Hyper Response はレイヤーごとに設定できないため、Hypershift の割り当ては使いませんでした",
+    impNoControl: "対応するボタンがありません",
+    impCapsLock: "key11 は Synapse では Caps Lock ですが、このドライバーでは送信できないため、現在の割り当てのままにしました",
+    impHyperSet: "Hypershift の割り当てを使うため、Hyper Response を「押している間 Layer1」にしました",
     autostartLabel: "Windows 起動時に開始",
-    autostartHint: "Windows にサインインしたときに、tartarus_driver.exe をトレイで起動します。切り替えるとすぐに反映され、「保存」は要りません。",
-    autostartElsewhereHint: "別のフォルダーにある tartarus_driver.exe が自動で起動するよう登録されています。チェックを外して付け直すと、このフォルダーの exe に変わります。",
-    panelStartup: "起動",
+    autostartElsewhereHint: "別のフォルダーにある tartarus_driver.exe が登録されています。チェックを一度外して付け直すと、このフォルダーの exe に切り替わります。",
+    panelDriver: "ドライバー",
     panelUpdate: "アップデート",
     btnCheckUpdate: "今すぐ確認",
-    btnChecking: "確かめています…",
+    btnChecking: "確認しています…",
     updateCheckNone: "GitHub にまだリリースがありません。",
-    updateCheckUpToDate: "最新の版です（v{latest}）。",
-    updateCheckSkipped: "v{latest} が出ていますが、前に戻した版なので入れません。",
-    updateCheckInstalling: "v{latest} が出ていたので入れ替えています。終わると、ドライバーが自動で起動し直します…",
-    updateCheckAvailableTray: "v{latest} が出ています。入れ替えるのはトレイのドライバー（tartarus_driver.exe）だけなので、その設定画面から確かめてください。",
-    updateCheckAvailableDev: "v{latest} が出ています。cargo の target フォルダーから動かしたビルドは、自分ではアップデートしません。",
-    updateCheckBusy: "ほかに確かめている最中です。少し待ってからもう一度押してください。",
-    updateCheckFailed: "確かめられませんでした：",
-    updateInstallFailed: "アップデートが終わりませんでした：",
+    updateCheckUpToDate: "最新バージョンです（v{latest}）。",
+    updateCheckSkipped: "v{latest} が公開されていますが、以前に元に戻したバージョンのため入れ替えません。",
+    updateCheckInstalling: "v{latest} に入れ替えています。完了するとドライバーが自動で再起動します…",
+    updateCheckAvailableTray: "v{latest} が公開されています。入れ替えはトレイで動いているドライバー（tartarus_driver.exe）が行うので、そちらの設定画面から確認してください。",
+    updateCheckAvailableDev: "v{latest} が公開されています。cargo の target フォルダーから実行しているビルドは、自動ではアップデートしません。",
+    updateCheckBusy: "確認中です。少し待ってからもう一度押してください。",
+    updateCheckFailed: "確認できませんでした: ",
+    updateInstallFailed: "アップデートに失敗しました: ",
     updateAutoLabel: "自動でアップデートする",
-    updateAutoHint: "トレイでドライバーを起動したときに、GitHub に新しい版がないかを確かめます（前に確かめてから 6 時間は確かめません。「今すぐ確認」ならすぐに確かめます）。新しい版があれば入れ替えて、自動で起動し直します。config.toml・プリセット・ログはそのまま残ります。トレイのメニューからも切り替えられます。切り替えるとすぐに反映され、「保存」は要りません。",
-    updateLastCheck: "最後に確かめた日時：{time}",
-    updateNeverChecked: "まだ確かめていません。",
-    updateBackupHas: "1 つ前の版：v{version}",
-    updateBackupNone: "1 つ前の版はまだありません（アップデートするたびに残します）。",
-    btnRollback: "この版に戻す",
-    updateRollbackHint: "新しい版に不具合や誤作動があったときの保険です。最後のアップデートの前に使っていた版に戻し、ドライバーを起動し直します。戻す前の新しい版は、そのあと自動では入れません（もっと新しい版が出たら入れます）。",
-    updateRollbackTrayOnly: "戻すのは、トレイのドライバーの設定画面からだけできます。",
+    updateLastCheck: "最終確認: {time}",
+    updateNeverChecked: "まだ確認していません。",
+    updateBackupHas: "直前のバージョン: v{version}",
+    updateBackupNone: "直前のバージョンはまだありません（アップデートのたびに保存されます）。",
+    btnRollback: "このバージョンに戻す",
+    updateRollbackTrayOnly: "元に戻す操作は、トレイで動いているドライバーの設定画面からのみ行えます。",
     dlgRollbackTitle: "v{version} に戻しますか？",
-    dlgRollbackText: "ドライバーのファイルを 1 つ前の版に入れ替えて、ドライバーを起動し直します。設定（config.toml）・プリセット・ログはそのまま残ります。v{current} は、そのあと自動では入れません。",
-    dlgRollbackOk: "戻す",
-    updateRollingBack: "v{version} に戻しています。ドライバーを起動し直しています…",
-    updateRollbackFailed: "戻せませんでした：",
-    panelAbout: "このソフトについて",
-    aboutText: "ソースコード・リリース・不具合の報告は GitHub にあります。",
+    dlgRollbackText: "ドライバーのファイルを直前のバージョンに戻し、再起動します。設定（config.toml）・プリセット・ログはそのまま残ります。v{current} は、そのあと自動では入れません。",
+    dlgRollbackOk: "元に戻す",
+    updateRollingBack: "v{version} に戻して再起動しています…",
+    updateRollbackFailed: "元に戻せませんでした: ",
+    btnRestart: "ドライバーを再起動",
+    dlgRestartTitle: "ドライバーを再起動しますか？",
+    dlgRestartText: "再起動が終わるまでの数秒間、キーパッドは反応しません。この画面はそのまま使えます。",
+    dlgRestartOk: "再起動",
+    restartRunning: "再起動しています…",
+    restartDone: "再起動しました。",
+    restartSlow: "ドライバーがまだ再起動していません。このままのときは、tartarus_driver.exe をもう一度起動してください。",
+    restartFailed: "再起動できませんでした: ",
     linkGithub: "GitHub のページを開く",
     panelWinusb: "WinUSB（十字キー・Hyper Response・ホイール）",
-    winusbOn: "オン",
-    winusbOff: "オフ",
-    winusbPartial: "途中までしか入っていません",
-    winusbNotConnected: "Tartarus series がつながっていません",
-    winusbBusyInstall: "入れています…",
-    winusbBusyRemove: "外しています…",
-    winusbBtnInstall: "WinUSB を入れる",
-    winusbBtnRemove: "WinUSB を外す",
-    winusbBtnRetry: "入れ直す",
-    winusbAboutHtml: "WinUSB を入れると、このドライバーで十字キー・Hyper Response・ホイールの割り当てを変えられます。<br>入れている間は、<b class='alert'>このドライバーを止めていても Razer Synapse が Tartarus series を認識しません</b>。Synapse を使うときは外してください。<br>切り替えるたびに Windows の管理者の確認が出ます。すぐに反映され、「保存」は要りません。",
-    winusbNoScripts: "tartarus_driver.exe と同じ場所に winusb フォルダーがないため、ここでは切り替えられません。",
-    winusbConnectFirst: "切り替えるには Tartarus series をつないでください。",
+    winusbOn: "有効",
+    winusbOff: "無効",
+    winusbPartial: "一部だけ有効になっています",
+    winusbNotConnected: "Tartarus シリーズが接続されていません",
+    winusbBusyInstall: "有効にしています…",
+    winusbBusyRemove: "無効にしています…",
+    winusbBtnInstall: "WinUSB を有効にする",
+    winusbBtnRemove: "WinUSB を無効にする",
+    winusbBtnRetry: "設定し直す",
+    winusbAboutHtml: "十字キー・Hyper Response・ホイールの割り当てを変えるのに必要です。<b class='alert'>有効にしている間は、Razer Synapse がキーパッドを認識しません。</b>",
+    winusbNoScripts: "tartarus_driver.exe と同じフォルダーに winusb フォルダーがないため、ここでは切り替えられません。",
+    winusbConnectFirst: "切り替えるには Tartarus シリーズを接続してください。",
     winusbWaitUac: "Windows の管理者の確認で「はい」を選んでください。",
-    winusbDoneInstallAuto: "WinUSB を入れました。ドライバーがキーパッドにつなぎ直しています（数秒かかります）。",
-    winusbDoneInstallManual: "WinUSB を入れました。ドライバーを動かしている場合は、起動し直してください。",
-    winusbDoneRemoveAuto: "WinUSB を外しました。Razer Synapse で認識できるようになります。ドライバーはキーパッドにつなぎ直しています（数秒かかります）。",
-    winusbDoneRemoveManual: "WinUSB を外しました。Razer Synapse で認識できるようになります。ドライバーを動かしている場合は、起動し直してください。",
-    winusbCancelled: "管理者の確認が取り消されたため、変更しませんでした。",
-    winusbUnchanged: "切り替えが終わりませんでした。キーパッドを抜き差しするか、Windows を再起動すると直ることがあります。tartarus_driver_console.exe を動かしている場合は、閉じてからやり直してください。",
+    winusbDoneInstallAuto: "WinUSB を有効にしました。ドライバーがキーパッドに接続し直しています（数秒かかります）。",
+    winusbDoneInstallManual: "WinUSB を有効にしました。ドライバーを実行中の場合は、再起動してください。",
+    winusbDoneRemoveAuto: "WinUSB を無効にしました。Razer Synapse でキーパッドを認識できるようになります。ドライバーがキーパッドに接続し直しています（数秒かかります）。",
+    winusbDoneRemoveManual: "WinUSB を無効にしました。Razer Synapse でキーパッドを認識できるようになります。ドライバーを実行中の場合は、再起動してください。",
+    winusbCancelled: "管理者の確認がキャンセルされたため、変更しませんでした。",
+    winusbUnchanged: "切り替えが完了しませんでした。キーパッドを挿し直すか、Windows を再起動すると直る場合があります。tartarus_driver_console.exe を実行中の場合は、閉じてからやり直してください。",
     winusbFailed: "スクリプトを実行できませんでした: ",
     winusbLog: "ログ: ",
-    winusbLostTrack: "ドライバーから返事がありません。このページを読み込み直すと、今の状態がわかります。",
-    dlgWinusbOnTitle: "WinUSB を入れますか？",
-    dlgWinusbOnText: "十字キー・Hyper Response・ホイールの割り当てを変えられるようになります。外すまでは Razer Synapse が Tartarus series を認識しません。Windows の管理者の確認が出ます。",
-    dlgWinusbOffTitle: "WinUSB を外しますか？",
-    dlgWinusbOffText: "十字キー・Hyper Response・ホイールは普通の動き（矢印キー・Alt・スクロール）に戻り、Razer Synapse で認識できるようになります。Windows の管理者の確認が出ます。",
-    dlgWinusbOn: "入れる",
-    dlgWinusbOff: "外す",
-    statusSaving: "保存中...",
-    statusSaved: "保存しました。tartarus_driverが動いていれば約1秒以内に自動反映されます。",
+    winusbLostTrack: "ドライバーから応答がありません。このページを再読み込みすると、現在の状態がわかります。",
+    dlgWinusbOnTitle: "WinUSB を有効にしますか？",
+    dlgWinusbOnText: "十字キー・Hyper Response・ホイールの割り当てを変えられるようになります。無効にするまで、Razer Synapse はキーパッドを認識しません。Windows の管理者の確認が表示されます。",
+    dlgWinusbOffTitle: "WinUSB を無効にしますか？",
+    dlgWinusbOffText: "十字キー・Hyper Response・ホイールが元の動作（矢印キー・Alt・スクロール）に戻り、Razer Synapse でキーパッドを認識できるようになります。Windows の管理者の確認が表示されます。",
+    dlgWinusbOn: "有効にする",
+    dlgWinusbOff: "無効にする",
+    statusSaving: "保存しています…",
+    statusSaved: "保存しました。ドライバーの実行中なら約 1 秒で反映されます。",
     statusErrorPrefix: "エラー: ",
     statusNetworkErrorPrefix: "通信エラー: ",
-    calibPromptPressKeys: "Tartarus のキーを押してみてください(測っている間はキーを押しても何も入力されません)",
-    calibTimeoutMsg: "(タイムアウトのため自動停止しました)",
-    unknownKeySuffix: "(使えないキー)",
+    calibPromptPressKeys: "Tartarus のキーを押してください（測定中はキーを押しても入力されません）",
+    calibTimeoutMsg: "（時間切れのため測定を終了しました）",
+    unknownKeySuffix: "（使えないキー）",
+    settingsNoSaveNote: "このタブの設定は変えるとすぐに反映されるので、「保存」を押す必要はありません。",
+    updateHelpHtml: "確認は 6 時間に 1 回までです（「今すぐ確認」を押すとすぐに確認します）。入れ替えたあとはドライバーが自動で再起動し、config.toml・プリセット・ログはそのまま残ります。トレイのメニューからも切り替えられます。<br>新しいバージョンで不具合があったときは、「このバージョンに戻す」で直前のバージョンに戻せます。戻したあと、その新しいバージョンは自動では入れません（さらに新しいバージョンが出たら入れます）。",
+    winusbHelpHtml: "このドライバーを止めていても、Synapse はキーパッドを認識しません。Synapse を使うときは無効にしてください。<br>切り替えるたびに、Windows の管理者の確認が表示されます。",
   },
 };
 
@@ -1409,11 +1463,14 @@ function applyLanguage(lang) {
   document.querySelectorAll('[data-i18n-html]').forEach(el => {
     el.innerHTML = I18N[lang][el.dataset.i18nHtml];
   });
+  // The lamp bars show no text: their names are their tooltips.
+  document.querySelectorAll('.lamp-checks label').forEach(l => { l.title = l.textContent.trim(); });
   document.getElementById('language-select').value = lang;
   if (DEVICE.model) document.getElementById('device-tag').title = I18N[lang].deviceTagTitle;
   renderAutostart();
   renderWinusb();
   renderUpdate();
+  renderRestart();
   renderPresetSelect();
   updateCalibButtonText();
   if (state.analog.length) {
@@ -1582,69 +1639,33 @@ function pickerValue(idPrefix) {
 }
 
 // v1.1.0: the keypad plugged in (GET /api/device). The page is written for
-// the Tartarus Pro; for the experimental Tartarus V2 its names are swapped,
+// the Tartarus Pro; for the Tartarus V2 its names are swapped,
 // the WinUSB texts say that every key needs it, and the Sensitivity tab
 // (analog keys only) is hidden.
-let DEVICE = { model: null, analog: true, experimental: false, keys: 20 };
-const DEVICE_PIDS = { pro: 580, v2: 555, v2pro: 747 }; // as Synapse exports write them
-// How many keys (key01..) the keypad has: 27 on the Tartarus V2 Pro. The
-// settings always hold 27; the Pro and the V2 use the first 20.
-const MAX_KEYS = 27;
-function keyCount() { return DEVICE.keys || 20; }
+let DEVICE = { model: null, analog: true };
+const DEVICE_PIDS = { pro: 580, v2: 555 }; // as Synapse exports write them
+// How many keys (key01..) the keypad has, on the Pro and the V2 alike.
+const NUM_KEYS = 20;
 const V2_TEXT = {
   en: {
     panelAnalog: "Keys (20 keys)",
     panelWinusb: "WinUSB (all keys, D-pad, thumb button, wheel)",
-    winusbAboutHtml: "On the Tartarus V2, WinUSB is needed to remap <b>any</b> of its keys: with it on, this driver reads every key, the D-pad, the thumb button and the wheel.<br>While it is on, <b class='alert'>Razer Synapse can't find the Tartarus series, even with this driver stopped</b>, and the keypad types nothing unless this driver is running. Turn it off to use Synapse.<br>Support for the V2 is experimental (never tried on a real one): if its keys don't respond, turn WinUSB off again.<br>Windows asks for administrator rights each time. Takes effect right away; no need to Save.",
-    dlgWinusbOnText: "Every key, the D-pad, the thumb button and the wheel can then be remapped. The Tartarus V2 types nothing while this driver isn't running, and Razer Synapse won't find it until you turn WinUSB off again. Support for the V2 is experimental: if its keys don't respond, turn WinUSB off. Windows asks for administrator rights.",
+    winusbAboutHtml: "On the Tartarus V2, WinUSB is needed to remap <b>any</b> key. <b class='alert'>While it is on, Razer Synapse can't find the keypad, and it types nothing unless this driver is running.</b>",
+    dlgWinusbOnText: "Every key, the D-pad, the thumb button and the wheel can then be remapped. The Tartarus V2 types nothing while this driver isn't running, and Razer Synapse won't find it until you turn WinUSB off again. Windows asks for administrator rights.",
     dlgWinusbOffText: "All of its keys go back to their normal behavior, and Razer Synapse can find the Tartarus series again. Windows asks for administrator rights.",
-    deviceTag: "Tartarus V2 · experimental",
-    deviceTagTitle: "Tartarus V2 support was built from public information without a real V2, so parts of it may not work. If keys don't respond, the log (run.log) shows what the keypad sent.",
+    deviceTag: "Tartarus V2",
+    winusbHelpHtml: "With it on, this driver reads every key, the D-pad, the thumb button and the wheel. Synapse can't find the keypad even with this driver stopped; turn WinUSB off to use Synapse.<br>Windows asks for administrator rights each time.",
   },
   ja: {
-    panelAnalog: "キー (20キー)",
+    panelAnalog: "キー（20 キー）",
     panelWinusb: "WinUSB（すべてのキー・十字キー・親指ボタン・ホイール）",
-    winusbAboutHtml: "Tartarus V2 では、<b>どのキー</b>の割り当てを変えるにも WinUSB が要ります。入れると、このドライバーがすべてのキー・十字キー・親指ボタン・ホイールを読み取ります。<br>入れている間は、<b class='alert'>このドライバーを止めていても Razer Synapse が Tartarus series を認識せず</b>、このドライバーが動いていないとキーを押しても何も入力されません。Synapse を使うときは外してください。<br>V2 への対応は試験的です（実機では確かめていません）。キーが反応しないときは WinUSB を外してください。<br>切り替えるたびに Windows の管理者の確認が出ます。すぐに反映され、「保存」は要りません。",
-    dlgWinusbOnText: "すべてのキー・十字キー・親指ボタン・ホイールの割り当てを変えられるようになります。このドライバーが動いていない間は Tartarus V2 を押しても何も入力されず、外すまでは Razer Synapse も認識しません。V2 への対応は試験的なので、キーが反応しないときは外してください。Windows の管理者の確認が出ます。",
-    dlgWinusbOffText: "すべてのキーが普通の動きに戻り、Razer Synapse で Tartarus series を認識できるようになります。Windows の管理者の確認が出ます。",
-    deviceTag: "Tartarus V2・試験的",
-    deviceTagTitle: "Tartarus V2 への対応は、実機なしに公開されている情報をもとに作ったため、動かないところがあるかもしれません。キーが反応しないときは、ログ（run.log）にキーパッドから届いた内容が出ています。",
+    winusbAboutHtml: "Tartarus V2 では、<b>どのキー</b>の割り当てを変えるにも必要です。<b class='alert'>有効にしている間は Razer Synapse がキーパッドを認識せず、このドライバーが動いていないとキーを押しても入力されません。</b>",
+    dlgWinusbOnText: "すべてのキー・十字キー・親指ボタン・ホイールの割り当てを変えられるようになります。このドライバーが動いていない間は Tartarus V2 を押しても入力されず、無効にするまで Razer Synapse も認識しません。Windows の管理者の確認が表示されます。",
+    dlgWinusbOffText: "すべてのキーが元の動作に戻り、Razer Synapse でキーパッドを認識できるようになります。Windows の管理者の確認が表示されます。",
+    deviceTag: "Tartarus V2",
+    winusbHelpHtml: "有効にすると、このドライバーがすべてのキー・十字キー・親指ボタン・ホイールを読み取ります。このドライバーを止めていても、Synapse はキーパッドを認識しません。Synapse を使うときは無効にしてください。<br>切り替えるたびに、Windows の管理者の確認が表示されます。",
   },
 };
-
-// The Tartarus V2 Pro (experimental): 27 keys, a stick in place of the
-// D-pad, three thumb buttons (the top one in place of Hyper Response), no
-// wheel. WinUSB is needed for all of it.
-const V2PRO_TEXT = {
-  en: {
-    panelAnalog: "Analog Keys (27 keys)",
-    panelWinusb: "WinUSB (all keys, stick, thumb buttons)",
-    winusbAboutHtml: "On the Tartarus V2 Pro, WinUSB is needed to remap <b>any</b> of its keys: with it on, this driver reads every key (with its depth), the stick and the thumb buttons.<br>While it is on, <b class='alert'>Razer Synapse can't find the Tartarus series, even with this driver stopped</b>, and the keypad types nothing unless this driver is running. Turn it off to use Synapse.<br>Support for the V2 Pro is experimental (never tried on a real one): if its keys don't respond, turn WinUSB off again.<br>Windows asks for administrator rights each time. Takes effect right away; no need to Save.",
-    dlgWinusbOnText: "Every key, the stick and the thumb buttons can then be remapped. The Tartarus V2 Pro types nothing while this driver isn't running, and Razer Synapse won't find it until you turn WinUSB off again. Support for the V2 Pro is experimental: if its keys don't respond, turn WinUSB off. Windows asks for administrator rights.",
-    dlgWinusbOffText: "All of its keys go back to their normal behavior, and Razer Synapse can find the Tartarus series again. Windows asks for administrator rights.",
-    deviceTag: "Tartarus V2 Pro · experimental",
-    deviceTagTitle: "Tartarus V2 Pro support was built from public information without a real V2 Pro, so parts of it may not work. If keys don't respond, the log (run.log) shows what the keypad sent.",
-  },
-  ja: {
-    panelAnalog: "アナログキー (27キー)",
-    panelWinusb: "WinUSB（すべてのキー・スティック・親指ボタン）",
-    winusbAboutHtml: "Tartarus V2 Pro では、<b>どのキー</b>の割り当てを変えるにも WinUSB が要ります。入れると、このドライバーがすべてのキー（押し込みの深さも）・スティック・親指ボタンを読み取ります。<br>入れている間は、<b class='alert'>このドライバーを止めていても Razer Synapse が Tartarus series を認識せず</b>、このドライバーが動いていないとキーを押しても何も入力されません。Synapse を使うときは外してください。<br>V2 Pro への対応は試験的です（実機では確かめていません）。キーが反応しないときは WinUSB を外してください。<br>切り替えるたびに Windows の管理者の確認が出ます。すぐに反映され、「保存」は要りません。",
-    dlgWinusbOnText: "すべてのキー・スティック・親指ボタンの割り当てを変えられるようになります。このドライバーが動いていない間は Tartarus V2 Pro を押しても何も入力されず、外すまでは Razer Synapse も認識しません。V2 Pro への対応は試験的なので、キーが反応しないときは外してください。Windows の管理者の確認が出ます。",
-    dlgWinusbOffText: "すべてのキーが普通の動きに戻り、Razer Synapse で Tartarus series を認識できるようになります。Windows の管理者の確認が出ます。",
-    deviceTag: "Tartarus V2 Pro・試験的",
-    deviceTagTitle: "Tartarus V2 Pro への対応は、実機なしに公開されている情報をもとに作ったため、動かないところがあるかもしれません。キーが反応しないときは、ログ（run.log）にキーパッドから届いた内容が出ています。",
-  },
-};
-
-// "Hyper Response" -> the top thumb button, "D-pad" -> the stick.
-function v2proText(text, lang) {
-  if (lang === 'ja') {
-    return text.replace(/Hyper Response ?(\(親指のボタン\)|（親指のボタン）|ボタン)?/g, '親指ボタン（上）')
-      .replace(/十字キー ?\(D-pad\)/g, 'スティック').replace(/十字キー/g, 'スティック');
-  }
-  return text.replace(/Hyper Response \(thumb button\)/g, 'Top thumb button').replace(/Hyper Response button/g, 'top thumb button')
-    .replace(/Hyper Response/g, 'Top thumb button').replace(/D-pad/g, 'Stick').replace(/d-pad/g, 'stick');
-}
 
 // "Hyper Response" -> the thumb button.
 function v2Text(text, lang) {
@@ -1657,7 +1678,7 @@ function v2Text(text, lang) {
 }
 
 // The layer indicator: the lamp checkboxes and/or the key colors, as "Show
-// it on" says. The V2 and the V2 Pro are taken to work as the Pro.
+// it on" says. The V2 is taken to work as the Pro.
 const INDICATOR_FIELDS = {
   lamp: ['layer-indicator-lamps0-field', 'layer-indicator-lamps1-field', 'layer-indicator-lamps2-field'],
   keys: ['layer-indicator-layer1-field', 'layer-indicator-layer2-field'],
@@ -1684,15 +1705,6 @@ function applyDevice(info) {
   const tag = document.getElementById('device-tag');
   tag.dataset.i18n = 'deviceTag';
   tag.hidden = false;
-  if (info.model === 'v2pro') {
-    for (const lang of Object.keys(I18N)) {
-      for (const [k, v] of Object.entries(I18N[lang])) {
-        if (typeof v === 'string') I18N[lang][k] = v2proText(v, lang);
-      }
-      Object.assign(I18N[lang], V2PRO_TEXT[lang] || V2PRO_TEXT.en);
-    }
-    return;
-  }
   if (info.model !== 'v2') return;
   for (const lang of Object.keys(I18N)) {
     for (const [k, v] of Object.entries(I18N[lang])) {
@@ -1717,6 +1729,7 @@ async function init() {
   loadAutostart();
   loadWinusb();
   loadUpdate();
+  loadRestart();
   if (versionInfo && versionInfo.version) {
     document.getElementById('version-tag').textContent = 'v' + versionInfo.version;
   }
@@ -1729,10 +1742,11 @@ async function init() {
 }
 
 // Puts a whole set of settings (GET /api/config's shape) on the page.
-// Settings from before the Tartarus V2 Pro have 20 keys: the rest are empty.
+// Always NUM_KEYS entries (presets made by v1.1.0-v1.1.3 may have 27: the
+// Tartarus V2 Pro's key21-key27, dropped in v1.1.4).
 function padKeys(list, fill) {
-  const out = (list || []).slice(0, MAX_KEYS);
-  while (out.length < MAX_KEYS) out.push(fill);
+  const out = (list || []).slice(0, NUM_KEYS);
+  while (out.length < NUM_KEYS) out.push(fill);
   return out;
 }
 
@@ -1746,9 +1760,6 @@ function applyConfigToPage(config) {
     'wheel-up': config.wheel_up,
     'wheel-down': config.wheel_down,
     'middle-click': config.middle_click,
-    'thumb-middle': config.thumb_middle || 'NONE',
-    'thumb-bottom': config.thumb_bottom || 'NONE',
-    'stick-press': config.stick_press || 'NONE',
     hyper: config.hypershift_key,
   };
   buildDevice();
@@ -1781,14 +1792,11 @@ function applyConfigToPage(config) {
   markSaved();
 }
 
-// The per-key thresholds as loaded, for keys this keypad doesn't have.
-let perKeyLoaded = { on: [], off: [] };
 function buildPerKeyActuationTable(config) {
-  perKeyLoaded = { on: padKeys(config.per_key_t_on, null), off: padKeys(config.per_key_t_off, null) };
-  config = { ...config, per_key_t_on: perKeyLoaded.on, per_key_t_off: perKeyLoaded.off };
+  config = { ...config, per_key_t_on: padKeys(config.per_key_t_on, null), per_key_t_off: padKeys(config.per_key_t_off, null) };
   const tbody = document.getElementById('perkey-body');
   const rows = [];
-  for (let i = 0; i < keyCount(); i++) {
+  for (let i = 0; i < NUM_KEYS; i++) {
     const label = 'key' + String(i + 1).padStart(2, '0');
     const hasOverride = config.per_key_t_on[i] != null && config.per_key_t_off[i] != null;
 
@@ -1876,38 +1884,17 @@ let selectedSlot = null;
 // bottom), and the thumb cluster underneath: Hyper Response, D-pad and key20
 // in one row, centered on the same line and evenly spaced (40px gaps).
 const KEY_PITCH = 72;
-// The Tartarus V2 Pro: rows of 6, 6, 6, 5 and 4 keys.
-const V2PRO_ROWS = [6, 6, 6, 5, 4];
-function v2proPos(i) {
-  let row = 0;
-  while (i >= V2PRO_ROWS[row]) i -= V2PRO_ROWS[row++];
-  return { x: i * KEY_PITCH, y: row * KEY_PITCH };
-}
 function analogPos(i) {
-  if (DEVICE.model === 'v2pro') return v2proPos(i);
   if (i === 19) return { x: 342, y: 357 }; // key20, right of the D-pad
   return { x: (i % 5) * KEY_PITCH, y: Math.floor(i / 5) * KEY_PITCH };
 }
 // The picture's size (px) on the Keys and Sensitivity tabs.
 function deviceSize() {
-  return DEVICE.model === 'v2pro' ? { w: 600, h: 396 } : { w: 490, h: 474 };
+  return { w: 490, h: 474 };
 }
 function sensDeviceSize() {
-  return DEVICE.model === 'v2pro' ? { w: 424, h: 352 } : { w: 408, h: 280 };
+  return { w: 408, h: 280 };
 }
-// The V2 Pro's thumb cluster, right of the keys: the three thumb buttons
-// (the top one is the Hyper slot), and under them the stick as four
-// directions around its press.
-const V2PRO_SLOTS = [
-  { id: 'thumb-middle', cls: 'wheel', x: 524, y: 52, label: 'labelThumbMiddle', cap: 'capThumbMiddle', plain: true },
-  { id: 'thumb-bottom', cls: 'wheel', x: 524, y: 104, label: 'labelThumbBottom', cap: 'capThumbBottom', plain: true },
-  { id: 'dpad-up', cls: 'dpad', x: 486, y: 226, label: 'labelUp', arrow: '∧' },
-  { id: 'dpad-left', cls: 'dpad', x: 428, y: 284, label: 'labelLeft', arrow: '' },
-  { id: 'stick-press', cls: 'dpad', x: 486, y: 284, label: 'labelStickPress', arrow: '●', plain: true },
-  { id: 'dpad-right', cls: 'dpad', x: 544, y: 284, label: 'labelRight', arrow: '' },
-  { id: 'dpad-down', cls: 'dpad', x: 486, y: 342, label: 'labelDown', arrow: '' },
-];
-function singleSlots() { return DEVICE.model === 'v2pro' ? V2PRO_SLOTS : SINGLE_SLOTS; }
 const SINGLE_SLOTS = [
   { id: 'wheel-up', cls: 'wheel', x: 406, y: 144, label: 'labelWheelUp', arrow: '', marker: 'up' },
   { id: 'middle-click', cls: 'wheel', x: 406, y: 188, label: 'labelMiddleClick', arrow: '', marker: 'click' },
@@ -1978,7 +1965,7 @@ const KEY_LABELS = {
   },
   ja: {
     LEFT: '← 左', UP: '↑ 上', RIGHT: '→ 右', DOWN: '↓ 下',
-    SPACE: 'スペース', ENTER: 'Enter', TAB: 'Tab', ESCAPE: 'Esc', BACKSPACE: 'BackSpace',
+    SPACE: 'スペース', ENTER: 'Enter', TAB: 'Tab', ESCAPE: 'Esc', BACKSPACE: 'Backspace',
     LSHIFT: '左Shift', RSHIFT: '右Shift', LCTRL: '左Ctrl', RCTRL: '右Ctrl',
     LALT: '左Alt', RALT: '右Alt', LWIN: '左Win', RWIN: '右Win',
     HOME: 'Home', END: 'End', PAGEUP: 'PageUp', PAGEDOWN: 'PageDown', INSERT: 'Insert', DELETE: 'Delete',
@@ -1988,7 +1975,7 @@ const KEY_LABELS = {
     MOUSE_BACK: '戻るボタン', MOUSE_FORWARD: '進むボタン',
     WHEEL_UP: 'ホイール上', WHEEL_DOWN: 'ホイール下', WHEEL_LEFT: 'ホイール左', WHEEL_RIGHT: 'ホイール右',
     LAYER1_HOLD: '押している間 Layer1', LAYER2_HOLD: '押している間 Layer2',
-    LAYER1_TOGGLE: '押すたびに Layer1 に切替', LAYER2_TOGGLE: '押すたびに Layer2 に切替',
+    LAYER1_TOGGLE: '押すたびに Layer1 オン/オフ', LAYER2_TOGGLE: '押すたびに Layer2 オン/オフ',
     LAYER_NEXT: '押すたびに次のレイヤー',
     NONE: '割り当てなし',
     PLUS: '+',
@@ -2080,10 +2067,6 @@ function buildDevice() {
   const size = deviceSize();
   device.style.width = size.w + 'px';
   device.style.height = size.h + 'px';
-  if (DEVICE.model === 'v2pro') {
-    buildV2ProDevice(device);
-    return;
-  }
   const nodes = [];
   const box = document.createElement('div');
   box.className = 'wheel-box';
@@ -2119,27 +2102,6 @@ function buildDevice() {
   refreshDevice();
 }
 
-function buildV2ProDevice(device) {
-  const nodes = [];
-  const caption = (key, x, y) => {
-    const title = document.createElement('div');
-    title.className = 'wheel-title';
-    title.dataset.i18n = key;
-    title.textContent = t(key);
-    Object.assign(title.style, { left: x + 'px', top: y + 'px' });
-    return title;
-  };
-  nodes.push(caption('deviceThumbs', 444, 16), caption('deviceStick', 428, 204));
-  for (let i = 0; i < keyCount(); i++) {
-    const p = analogPos(i);
-    nodes.push(makeDeviceKey('a' + i, '', p.x, p.y));
-  }
-  nodes.push(makeDeviceKey('hyper', 'hyper', 444, 40));
-  for (const s of V2PRO_SLOTS) nodes.push(makeDeviceKey(s.id, s.cls, s.x, s.y));
-  device.replaceChildren(...nodes);
-  refreshDevice();
-}
-
 function refreshDevice() {
   document.querySelectorAll('#device .dkey').forEach(btn => {
     const slot = btn.dataset.slot;
@@ -2155,10 +2117,10 @@ function refreshDevice() {
       num.textContent = ''; // no caption: the round key is the Hyper button
       val.textContent = shortName(slotValue(slot));
     } else {
-      const def = singleSlots().find(s => s.id === slot);
+      const def = SINGLE_SLOTS.find(s => s.id === slot);
       // A D-pad slot shows its `arrow` caption, even an empty one; the
       // wheel slots (no `arrow`) show their name.
-      num.textContent = 'arrow' in def ? def.arrow : t(def.cap || def.label);
+      num.textContent = 'arrow' in def ? def.arrow : t(def.label);
       val.textContent = shortName(slotValue(slot));
     }
     btn.title = val.textContent;
@@ -2196,8 +2158,7 @@ function editorTitle(slot) {
       .replace('{layer}', layerNames[currentLayer]);
   }
   if (slot === 'hyper') return t('editorHyperTitle');
-  const def = singleSlots().find(s => s.id === slot);
-  if (def.plain) return t(def.label);
+  const def = SINGLE_SLOTS.find(s => s.id === slot);
   return slot.startsWith('dpad')
     ? t('editorDpadTitle').replace('{dir}', t(def.label))
     : t('editorWheelTitle').replace('{what}', t(def.label));
@@ -2329,11 +2290,23 @@ const LEFT_MODIFIER = { RCTRL: 'LCTRL', RSHIFT: 'LSHIFT', RALT: 'LALT', RWIN: 'L
 // if it can't), the page's own key events are used.
 let capture = null;
 
+// v1.1.4: the driver gets the starts and stops in the order the page made
+// them. Sent at once, a start right after a stop (a quick double click on
+// the next key) could reach it first: it was then taken as "already
+// capturing" and the late stop ended the new capture at once.
+let captureChain = Promise.resolve();
+function captureRequest(path) {
+  const req = captureChain.then(() => fetch(path, { method: 'POST', keepalive: true }));
+  captureChain = req.catch(() => {});
+  return req;
+}
+
 function startCapture() {
   if (!selectedSlot) return;
-  capture = { down: new Set(), order: [], viaDriver: false, timer: null, polling: false };
+  capture = { down: new Set(), order: [], viaDriver: false, timer: null, polling: false,
+    leftClickFrom: Date.now() + LEFT_CLICK_COOLDOWN_MS };
   const started = capture;
-  fetch('/api/capture/start', { method: 'POST' })
+  captureRequest('/api/capture/start')
     .then(r => (r.ok ? r.json() : null))
     .then(j => {
       if (capture !== started || !j || !j.ok) return;
@@ -2352,9 +2325,10 @@ function startCapture() {
 }
 
 function stopCapture() {
-  if (capture && capture.viaDriver) {
+  // Also when the driver hasn't answered the start yet: it may still start.
+  if (capture) {
     clearInterval(capture.timer);
-    fetch('/api/capture/stop', { method: 'POST', keepalive: true }).catch(() => {});
+    captureRequest('/api/capture/stop').catch(() => {});
   }
   capture = null;
   const btn = document.getElementById('capture-btn');
@@ -2455,12 +2429,21 @@ document.addEventListener('keyup', (e) => {
 // except the Cancel button). The click that started the capture has already
 // happened, so the next press is the one assigned.
 const MOUSE_BUTTON_NAMES = { 0: 'MOUSE_LEFT', 1: 'MOUSE_MIDDLE', 2: 'MOUSE_RIGHT', 3: 'MOUSE_BACK', 4: 'MOUSE_FORWARD' };
+// v1.1.4: a left click just after the capture started is taken as one click
+// too many (a triple click on a key, a double click on the button) and is
+// ignored, as is the click it makes, so it neither becomes MOUSE_LEFT nor
+// stops the capture.
+const LEFT_CLICK_COOLDOWN_MS = 800;
 document.addEventListener('mousedown', (e) => {
   if (!capture || e.target.closest('#capture-cancel-btn')) return;
   const name = MOUSE_BUTTON_NAMES[e.button];
   if (!name) return;
   e.preventDefault();
   e.stopPropagation();
+  if (e.button === 0 && Date.now() < capture.leftClickFrom) {
+    captureSwallowUntil = Date.now() + 400;
+    return;
+  }
   finishCapture([...capture.order.filter(n => capture.down.has(n)), name]);
 }, true);
 for (const type of ['click', 'auxclick', 'contextmenu', 'mouseup']) {
@@ -2489,7 +2472,7 @@ function buildTableView() {
   // same modifier controls as the layout editor.
   const layer = currentLayer;
   const rows = [];
-  for (let i = 0; i < keyCount(); i++) {
+  for (let i = 0; i < NUM_KEYS; i++) {
     const tr = document.createElement('tr');
     const tdLabel = document.createElement('td');
     tdLabel.textContent = 'key' + String(i + 1).padStart(2, '0');
@@ -2509,7 +2492,7 @@ function buildTableView() {
   document.getElementById('analog-body').replaceChildren(...rows);
 
   const singleField = (slot) => {
-    const def = singleSlots().find(s => s.id === slot);
+    const def = SINGLE_SLOTS.find(s => s.id === slot);
     const field = document.createElement('div');
     field.className = 'field';
     const label = document.createElement('label');
@@ -2532,7 +2515,7 @@ function buildTableView() {
   };
   document.getElementById('table-dpad').replaceChildren(...['dpad-left', 'dpad-up', 'dpad-right', 'dpad-down'].map(singleField));
   document.getElementById('table-wheel').replaceChildren(
-    ...(DEVICE.model === 'v2pro' ? ['thumb-middle', 'thumb-bottom', 'stick-press'] : ['wheel-up', 'wheel-down', 'middle-click']).map(singleField));
+    ...['wheel-up', 'wheel-down', 'middle-click'].map(singleField));
   document.getElementById('table-hyper').replaceChildren(singleField('hyper'));
   updateLayerColumnAvailability();
 }
@@ -2559,7 +2542,7 @@ function setView(view) {
 // background tabs) — a fixed 150 ms interval made the bars visibly choppy.
 const CALIB_POLL_GAP_MS = 16;
 let calibrationTimer = null;
-const observedMax = new Array(27).fill(0);
+const observedMax = new Array(NUM_KEYS).fill(0);
 
 function calibrationTick() {
   if (!calibrationTimer) return;
@@ -2611,7 +2594,7 @@ async function pollCalibration() {
       document.getElementById('calib-status').textContent = I18N[currentLang].calibTimeoutMsg;
       return;
     }
-    for (let i = 0; i < keyCount() && i < data.depths.length; i++) {
+    for (let i = 0; i < NUM_KEYS && i < data.depths.length; i++) {
       const depth = data.depths[i];
       // peaks: the deepest value since the previous poll, so a quick press
       // between two polls still counts towards the observed max.
@@ -2645,8 +2628,8 @@ function updateLightingFieldVisibility() {
 // defaults t-on/t-off) stay the only place these values live: save() reads
 // them, and the layout view only shows and edits them.
 let sensSelected = 0;
-const sensDepth = new Array(27).fill(0);
-const sensPressed = new Array(27).fill(false);
+const sensDepth = new Array(NUM_KEYS).fill(0);
+const sensPressed = new Array(NUM_KEYS).fill(false);
 
 function sensThresholds(i) {
   const own = document.getElementById('perkey-enable-' + i).checked;
@@ -2662,13 +2645,13 @@ function buildSensDevice() {
   const sens = document.getElementById('sens-device');
   sens.style.width = size.w + 'px';
   sens.style.height = size.h + 'px';
-  for (let i = 0; i < keyCount(); i++) {
+  for (let i = 0; i < NUM_KEYS; i++) {
     // key20 sits right after key19 here (not down in the thumb cluster as on
     // the Keys tab): with only the analog keys shown, that leaves no gap.
-    const p = i === 19 && DEVICE.model !== 'v2pro' ? { x: 4 * KEY_PITCH, y: 3 * KEY_PITCH } : analogPos(i);
+    const p = i === 19 ? { x: 4 * KEY_PITCH, y: 3 * KEY_PITCH } : analogPos(i);
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'dkey' + (i === 19 && DEVICE.model !== 'v2pro' ? ' key20' : '');
+    btn.className = 'dkey' + (i === 19 ? ' key20' : '');
     btn.dataset.index = i;
     btn.style.left = p.x + 'px';
     btn.style.top = p.y + 'px';
@@ -2813,11 +2796,7 @@ function updateLayerColumnAvailability() {
 
 function perKeyValues(inputIdPrefix) {
   const values = [];
-  for (let i = 0; i < MAX_KEYS; i++) {
-    if (i >= keyCount()) {
-      values.push(perKeyLoaded[inputIdPrefix === 'perkey-ton-' ? 'on' : 'off'][i] ?? null);
-      continue;
-    }
+  for (let i = 0; i < NUM_KEYS; i++) {
     const enabled = document.getElementById('perkey-enable-' + i).checked;
     values.push(enabled ? Number(document.getElementById(inputIdPrefix + i).value) : null);
   }
@@ -2838,9 +2817,6 @@ function collectPayload() {
     wheel_up: state.single['wheel-up'],
     wheel_down: state.single['wheel-down'],
     middle_click: state.single['middle-click'],
-    thumb_middle: state.single['thumb-middle'],
-    thumb_bottom: state.single['thumb-bottom'],
-    stick_press: state.single['stick-press'],
     t_on: Number(document.getElementById('t-on').value),
     t_off: Number(document.getElementById('t-off').value),
     per_key_t_on: perKeyValues('perkey-ton-'),
@@ -3364,7 +3340,6 @@ function renderAutostart() {
   const label = document.getElementById('autostart-label');
   label.hidden = false;
   document.getElementById('autostart-check').checked = autostartState.enabled;
-  document.getElementById('autostart-elsewhere').hidden = !(autostartState.enabled && autostartState.elsewhere);
 }
 async function loadAutostart() {
   try {
@@ -3529,7 +3504,9 @@ document.getElementById('update-check-btn').addEventListener('click', async () =
   const until = Date.now() + 10 * 60 * 1000;
   const tick = async () => {
     try {
-      const s = await fetch('/api/update').then(r => r.json());
+      // With a time limit: a connection to the copy that quit may never
+      // answer, and without one the wait would never end.
+      const s = await fetch('/api/update', { cache: 'no-store', signal: AbortSignal.timeout(3000) }).then(r => r.json());
       if (s.version && s.version !== from) { location.reload(); return; }
       if (s.error) {
         checking = false;
@@ -3567,7 +3544,8 @@ document.getElementById('update-rollback-btn').addEventListener('click', async (
     const until = Date.now() + 90000;
     const tick = async () => {
       try {
-        const v = await fetch('/api/version').then(r => r.json());
+        // With a time limit, as above.
+        const v = await fetch('/api/version', { cache: 'no-store', signal: AbortSignal.timeout(3000) }).then(r => r.json());
         if (v && v.version && v.version !== from) { location.reload(); return; }
       } catch (e) { /* restarting */ }
       if (Date.now() < until) setTimeout(tick, 1000);
@@ -3577,6 +3555,73 @@ document.getElementById('update-rollback-btn').addEventListener('click', async (
     rollingBack = false;
     updateMsg = { text: t('updateRollbackFailed') + err.message, cls: 'err' };
     renderUpdate();
+  }
+});
+// v1.1.4: the Settings tab's "Restart" button (the tray driver only). The
+// driver starts a fresh copy of itself; the page stays and waits for it
+// (a new pid on /api/version), so nothing unsaved is lost.
+let restarting = false;
+let restartMsg = null; // { key, cls, detail }
+function renderRestart() {
+  const btn = document.getElementById('restart-btn');
+  btn.disabled = restarting;
+  const msg = document.getElementById('restart-msg');
+  msg.hidden = !restartMsg;
+  if (restartMsg) {
+    msg.textContent = t(restartMsg.key) + (restartMsg.detail || '');
+    msg.className = 'setting-note ' + (restartMsg.cls || '');
+  }
+}
+async function loadRestart() {
+  try {
+    const res = await fetch('/api/restart');
+    if (!res.ok) return;
+    const s = await res.json();
+    document.getElementById('restart-group').hidden = !s.available;
+  } catch (e) {
+    return; // an older driver: keep the group hidden
+  }
+  renderRestart();
+}
+document.getElementById('restart-btn').addEventListener('click', async () => {
+  if (restarting) return;
+  const okd = await ask({ title: t('dlgRestartTitle'), text: t('dlgRestartText'), ok: t('dlgRestartOk') });
+  if (!okd) return;
+  restarting = true;
+  restartMsg = { key: 'restartRunning', cls: '' };
+  renderRestart();
+  try {
+    const before = await fetch('/api/version').then(r => r.json()).catch(() => null);
+    const res = await fetch('/api/restart', { method: 'POST' });
+    const body = await res.json();
+    if (!res.ok || body.error) throw new Error(body.error || ('HTTP ' + res.status));
+    const from = before && before.pid;
+    const until = Date.now() + 60000;
+    const tick = async () => {
+      try {
+        // With a time limit, as above.
+        const v = await fetch('/api/version', { cache: 'no-store', signal: AbortSignal.timeout(3000) }).then(r => r.json());
+        if (v && v.pid && v.pid !== from) {
+          restarting = false;
+          restartMsg = { key: 'restartDone', cls: 'ok' };
+          renderRestart();
+          loadWinusb();
+          loadUpdate();
+          return;
+        }
+      } catch (e) { /* restarting */ }
+      if (Date.now() < until) setTimeout(tick, 1000);
+      else {
+        restarting = false;
+        restartMsg = { key: 'restartSlow', cls: 'warn' };
+        renderRestart();
+      }
+    };
+    setTimeout(tick, 1500);
+  } catch (err) {
+    restarting = false;
+    restartMsg = { key: 'restartFailed', cls: 'err', detail: err.message };
+    renderRestart();
   }
 });
 // v1.1.0: WinUSB on/off (Settings tab). The driver runs the setup/removal
@@ -3752,6 +3797,31 @@ document.querySelectorAll('details.help').forEach(d => d.addEventListener('toggl
   if (over > 0) bubble.style.left = (bubble.offsetLeft - Math.min(over, r.left - 12)) + 'px';
 }));
 document.getElementById('capture-btn').addEventListener('click', () => (capture ? stopCapture() : startCapture()));
+// v1.1.4: two clicks on the same key of the picture select it (the key's own
+// click handler already did) and start "Press a key to set" for it at once.
+// Two presses of the left button within DOUBLE_CLICK_MS (timed from press to
+// press, as Windows does), or what the browser counts as a double click.
+// Not the browser's dblclick event: a first click redrawing the key can make
+// it miss.
+const DOUBLE_CLICK_MS = 500;
+let keyPresses = [];
+document.getElementById('device').addEventListener('mousedown', (e) => {
+  const key = e.target.closest('.dkey');
+  if (e.button !== 0 || !key || !key.dataset.slot || capture) return;
+  keyPresses = [...keyPresses.slice(-1), { slot: key.dataset.slot, at: Date.now() }];
+});
+document.getElementById('device').addEventListener('click', (e) => {
+  const key = e.target.closest('.dkey');
+  if (!key || !key.dataset.slot || capture) return;
+  const [a, b] = keyPresses;
+  const slot = key.dataset.slot;
+  const twice = !!(a && b && a.slot === slot && b.slot === slot
+    && (b.at - a.at <= DOUBLE_CLICK_MS || e.detail >= 2));
+  if (!twice) return;
+  keyPresses = [];
+  if (selectedSlot !== key.dataset.slot) selectSlot(key.dataset.slot);
+  startCapture();
+});
 document.getElementById('capture-cancel-btn').addEventListener('click', () => {
   stopCapture();
   document.getElementById('capture-status').textContent = '';

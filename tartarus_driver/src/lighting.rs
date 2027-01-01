@@ -187,7 +187,7 @@ pub fn apply(ctrl: &crate::ControlChannel, lighting: &LightingConfig) {
     }
 }
 
-/// The Tartarus V2 (experimental): OpenRazer sets its brightness on
+/// The Tartarus V2: OpenRazer sets its brightness on
 /// ZERO_LED (0x00) rather than BACKLIGHT_LED; everything else is as the Pro's.
 fn brightness_args(model: crate::model::Model, brightness: u8) -> [u8; 3] {
     let led = if model.analog() { ARG_VARSTORE_BACKLIGHT[1] } else { 0x00 };
@@ -213,11 +213,10 @@ fn brightness_args(model: crate::model::Model, brightness: u8) -> [u8; 3] {
 //   - Key lighting: a static effect in the layer's color on Layer1/Layer2;
 //     back on Default the configured [lighting] effect (spectrum when none).
 //
-// Tartarus V2 and V2 Pro (experimental): assumed to work as the Pro (side
-// lamps and key lighting alike), as their lighting takes the Pro's commands
-// (OpenRazer; pull request #2980 for the V2 Pro). Not tried on real ones.
+// Tartarus V2: assumed to work as the Pro (side lamps and key lighting
+// alike), as its lighting takes the Pro's commands (OpenRazer).
 
-/// The side lamp, on the matrix class (the Pro's; assumed the same on the V2s).
+/// The side lamp, on the matrix class (the Pro's; assumed the same on the V2).
 const SIDE_LAMP_LED: u8 = 0x0B;
 
 /// Shows `layer` (0 = Default) with the layer indicator.

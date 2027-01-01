@@ -181,8 +181,7 @@ mod tests {
         assert_eq!(parse_key_index("1"), Some(0));
         assert_eq!(parse_key_index("20"), Some(19));
         assert_eq!(parse_key_index("0"), None);
-        assert_eq!(parse_key_index("27"), Some(26)); // the Tartarus V2 Pro's last key
-        assert_eq!(parse_key_index("28"), None);
+        assert_eq!(parse_key_index("21"), None);
         assert_eq!(parse_key_index("abc"), None);
     }
 
@@ -198,7 +197,11 @@ mod tests {
     // hypershift::LayerState in hypershift.rs.)
     #[test]
     fn handle_command_dispatches_tap_hold_depth_and_hyper() {
-        crate::set_cfg(crate::config::DriverConfig::defaults());
+        // Hyper = LAYER1_HOLD here (the default is LAYER_NEXT since v1.1.4):
+        // the checks below are about a held layer.
+        let mut hold = crate::config::DriverConfig::defaults();
+        hold.hypershift.key = KeyBinding::plain(crate::vkname::VK_LAYER1_HOLD);
+        crate::set_cfg(hold);
         let start = Instant::now();
         let mut depths = [0u8; NUM_KEYS];
         let mut pressed_vk: [Option<KeyBinding>; NUM_KEYS] = [None; NUM_KEYS];
@@ -227,8 +230,8 @@ mod tests {
         assert!(handle_command("5 300", &mut depths, &mut pressed_vk, start));
         assert!(pressed_vk[4].is_none());
 
-        // "hyper down"/"hyper up" drive CURRENT_LAYER via the default config
-        // (Hyper = LAYER1_HOLD), and force-release held keys on the change
+        // "hyper down"/"hyper up" drive CURRENT_LAYER (Hyper = LAYER1_HOLD,
+        // set above), and force-release held keys on the change
         // back to Default only (docs/DESIGN.md §6② step 3).
         crate::hypershift::reset_layers();
         assert!(handle_command("hyper down", &mut depths, &mut pressed_vk, start));
@@ -242,7 +245,7 @@ mod tests {
         // Regression check: a key already held under Default when Hyper
         // Shift engages must NOT be force-released on that press edge — it
         // keeps sending its Default-layer VK for the rest of the hold
-        // (TEST_KEYMAP key05 -> '5'), only getting force-released when the
+        // (TEST_KEYMAP key05 -> '4'), only getting force-released when the
         // layer returns to Default. An earlier v1.0.5 build force-released
         // on every transition (including this one), which sent both the
         // Default AND Layer1 key back-to-back the instant Hyper Shift

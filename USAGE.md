@@ -116,9 +116,9 @@ On the "Keys" page, the 20 analog keys, the D-pad, the wheel, middle-click and t
 - **Search**: type `f13`, `volume`, `音量`, `numpad` or `ctrl c` and pick from the list (Enter takes the highlighted one, ↑ / ↓ move). Modifier words in front (`ctrl c`, `ctrl+shift+esc`) make a combination (always the left-hand modifier key); unlike the list, a search replaces the whole assignment. A layer switch or "No assignment" takes none.
 - **No assignment** makes the key do nothing; **Undo (this key only)** puts back what is saved for that key.
 
-"Hyper" is set the same way (by default it is "Layer1 while held"). Click "Save" when done.
+"Hyper" is set the same way (by default it is "Next layer on each press"). Click "Save" when done.
 
-Switching the language re-translates the page at once and is saved right away (independent of "Save") — it's remembered in `config.toml`'s `[configui]` section. Defaults to English.
+Switching the language re-translates the page at once and is saved right away (independent of "Save") — it's remembered in `config.toml`'s `[configui]` section. Until it has been chosen once, it follows Windows: Japanese if the display language or the regional format is Japanese, English otherwise.
 
 To go back to the previous design of the page, write `ui = "classic"` under `[configui]` in `config.toml` and reload the page; delete the line (or write `ui = "new"`) to come back. Both pages edit the same settings, and saving from either keeps the choice.
 
@@ -179,7 +179,7 @@ With `effect = "none"` (the default, same as omitting the section), the driver n
 
 **Hardware verification status (2026-07-21)**: `off`/`static`/`spectrum` visually confirmed. `breathing`/`wave`/`reactive` use the same command shape so likely work, but aren't individually confirmed yet. If it doesn't light up as expected, check for a `Lighting: ...` line in `logs/run.log`, and whether `WARNING: failed to send lighting ...` appears. Per-key individual color control is not implemented.
 
-**Layer indicator (v1.1.0)**: configui's "Layer Indicator" panel, or `[layer_indicator]` in `config.toml` (`enabled = true`, `mode = "lamp"`, `default_lamps = []`, `layer1_lamps = ["orange"]`, `layer2_lamps = ["blue"]`, `layer1_color = "FF6000"`, `layer2_color = "00A0FF"`). It shows on the keypad which layer is in use; `mode` says where: `"lamp"` (the default) lights the side lamps listed for the layer in use, Default included — the side of the keypad has three, `"orange"`, `"green"` and `"blue"`, any number of which can be listed — and they all go out when the driver quits; `"keys"` turns the key lighting static in that layer's color, and back on Default (and when the driver quits) it returns to the `[lighting]` effect, or to `spectrum` when that is `"none"`; `"both"` does both. The Tartarus V2 and V2 Pro (experimental) are assumed to work the same way (not tried on real ones). The `color` setting of earlier versions is no longer used and is ignored. Each switch logs `Layer indicator: ...` in `logs/run.log`, with the keypad's answer.
+**Layer indicator (v1.1.0)**: configui's "Layer Indicator" panel, or `[layer_indicator]` in `config.toml` (`enabled = true`, `mode = "lamp"`, `default_lamps = []`, `layer1_lamps = ["orange"]`, `layer2_lamps = ["blue"]`, `layer1_color = "FF6000"`, `layer2_color = "00A0FF"`). It shows on the keypad which layer is in use; `mode` says where: `"lamp"` (the default) lights the side lamps listed for the layer in use, Default included — the side of the keypad has three, `"orange"`, `"green"` and `"blue"`, any number of which can be listed — and they all go out when the driver quits; `"keys"` turns the key lighting static in that layer's color, and back on Default (and when the driver quits) it returns to the `[lighting]` effect, or to `spectrum` when that is `"none"`; `"both"` does both. The Tartarus V2 is assumed to work the same way. The `color` setting of earlier versions is no longer used and is ignored. Each switch logs `Layer indicator: ...` in `logs/run.log`, with the keypad's answer.
 
 ### 6. Layer switching and the "Hyper Response" thumb button
 
@@ -195,7 +195,7 @@ The Hyper button itself is set like any other key, in `config.toml`'s `[hypershi
 
 ```toml
 [hypershift]
-key = "LAYER1_HOLD"   # the default: Layer1 while held (the original behavior)
+key = "LAYER_NEXT"    # the default since v1.1.4 (before: "LAYER1_HOLD", Layer1 while held)
 ```
 
 It can also be a normal key, a media key or a mouse action (e.g. `key = "LALT"`, which is what the old "modifier key" mode did). A `config.toml` from before v1.1.0 (`mode` / `switch_style` / `layer_count` / `modifier_key`) keeps working: it is read as the matching key — momentary → `LAYER1_HOLD`, toggle with 2 layers → `LAYER1_TOGGLE`, toggle with 3 layers → `LAYER_NEXT`, `modifier_key` mode → that key — and saving from `configui` rewrites it in the new form.
@@ -222,24 +222,14 @@ Some games ignore this driver's input entirely, or refuse to launch while it's r
 | A real keyboard/mouse started behaving oddly | WinUSB is only bound to the Tartarus Pro's own interfaces (VID 0x1532/PID 0x0244, interfaces 0 and 2), and the driver hooks nothing. If this still happens, it's a bug; please save `logs/run.log` for investigation |
 | Lighting was configured but nothing changes | Check `logs/run.log` for a `Lighting: effect set to "..."` line (if missing, `[lighting]`'s `effect` is still `"none"`, or the config wasn't loaded). A `WARNING: failed to send lighting ...` means the HID write itself failed |
 
-### 9. Tartarus V2 (experimental)
+### 9. Tartarus V2
 
-The driver also recognizes the Razer Tartarus V2 (PID `0x022B`); this support was built without a real V2 and has never been tried on one (see the README). In short:
+The driver also supports the Razer Tartarus V2 (PID `0x022B`; see the README). In short:
 
 - Turn WinUSB on (Settings tab of `configui`, or `winusb\setup-winusb.bat`): on the V2 **every key** is read through it, so without it nothing is remapped. While it is on, the V2 types nothing unless the driver is running.
 - Keys are found by what they type out of the box (key01 = `1` … key20 = Space, thumb button = Left Alt), so undo any assignments stored in the keypad itself by Synapse first.
-- Set keys, the D-pad, the wheel, the thumb button and layers as for the Pro. The Sensitivity tab is hidden and `[actuation]` doesn't apply; `configui` shows "Tartarus V2 · experimental" in its title bar.
-- If the keys don't respond, turn WinUSB off. The startup log says `Tartarus V2 (PID 0x022b) found. Its support is EXPERIMENTAL ...`, followed by the first raw reports (`[winusb] raw keyboard report: ...`) and any of an unexpected shape (`... report of an unexpected shape ...`) — that log is what is needed to fix the support.
-
-### 10. Tartarus V2 Pro (experimental)
-
-The driver also recognizes the Razer Tartarus V2 Pro (PID `0x02EB`); this support was built without a real V2 Pro and has never been tried on one (see the README). In short:
-
-- Turn WinUSB on (Settings tab of `configui`, or `winusb\setup-winusb.bat`): the V2 Pro's keys, stick and thumb buttons are all read through it, so without it nothing is remapped. While it is on, the V2 Pro types nothing unless the driver is running.
-- Its 27 keys are key01–key27 (`[keys.*]`, rows of 6, 6, 6, 5 and 4 as on the picture in `configui`), with depths: the Sensitivity tab and `[actuation]` work as on the Pro. Measuring depths works from the tray driver's settings page only.
-- The stick is the four directions of `[dpad]`; the top thumb button is `[hypershift]`; the middle and bottom thumb buttons and the stick press are `[thumb]` (`middle`, `bottom`, `stick_press`, nothing by default).
-- The layer indicator shows the layer with the key lighting only.
-- If the keys don't respond, turn WinUSB off. The startup log says `Tartarus V2 Pro (PID 0x02eb) found. Its support is EXPERIMENTAL ...`, then `[v2pro] driver mode set` and the first raw reports (`[winusb] raw V2 Pro input report: ...`); a key id the driver doesn't know is logged as `input id ... is not a known key`. That log is what is needed to fix the support.
+- Set keys, the D-pad, the wheel, the thumb button and layers as for the Pro. The Sensitivity tab is hidden and `[actuation]` doesn't apply; `configui` shows "Tartarus V2" in its title bar.
+- If the keys don't respond, check that WinUSB is fully on: a setup made by v1.1.1 or earlier covers only two of the V2's three interfaces, and the Settings tab then says it is half set up ("Set up again"). Reports of an unexpected shape go to the log (`... report of an unexpected shape ...`).
 
 ---
 
@@ -305,7 +295,7 @@ cargo run --release --bin tartarus_driver    # タスクトレイ版
 
 - コンソール窓を出さないので、バックグラウンドで動かせる。
 - 同時に`configui`のWebサーバーも自動で起動している(別途`configui`を起動する必要はない)。
-- タスクトレイのアイコンをダブルクリックすると、すぐに設定(configui)が開く。右クリックすると「設定を開く (configui)」「ログのフォルダーを開く」(`run.log` のある `logs` フォルダーをエクスプローラーで開く)「バージョン: vX.Y.Z」(グレー表示、クリック不可)「自動アップデート (起動時に確認)」「終了」のメニューが出る。「設定を開く」でブラウザが開き、そのままキー割り当てを編集・保存できる(通常起動時と同様、約1秒以内に自動反映される。再起動不要)。「自動アップデート」(オンのときはチェックが付く。既定はオン)で自動アップデートを切り替える。オンの間は、トレイのドライバーが起動したときに GitHub に新しいリリースがないかを確かめ(前に確かめてから 6 時間は確かめない)、あればダウンロードして入れ替え(`config.toml`・`presets`・`logs` には触れない)、起動し直して通知で知らせる。入れ替えたファイルは `update\backup` に残り、新しい版に不具合や誤作動があったときは configui の設定タブの「この版に戻す」で戻せる。設定タブには、6 時間の待ちに関係なくすぐに確かめる「今すぐ確認」と、「GitHub のページを開く」もある。「終了」を選ぶと、Ctrl+Cと同じ安全な終了処理(押しっぱなしキーの解放など)を行ってから終了する。
+- タスクトレイのアイコンをダブルクリックすると、すぐに設定(configui)が開く。右クリックすると「設定を開く (configui)」「ログのフォルダーを開く」(`run.log` のある `logs` フォルダーをエクスプローラーで開く)「バージョン: vX.Y.Z」(グレー表示、クリック不可)「自動アップデート (起動時に確認)」「終了」のメニューが出る。「設定を開く」でブラウザが開き、そのままキー割り当てを編集・保存できる(通常起動時と同様、約1秒以内に自動反映される。再起動不要)。「自動アップデート」(オンのときはチェックが付く。既定はオン)で自動アップデートを切り替える。オンの間は、トレイのドライバーが起動したときに GitHub に新しいリリースがないかを確かめ(前に確かめてから 6 時間は確かめない)、あればダウンロードして入れ替え(`config.toml`・`presets`・`logs` には触れない)、起動し直して通知で知らせる。入れ替えたファイルは `update\backup` に残り、新しい版に不具合や誤作動があったときは configui の設定タブの「このバージョンに戻す」で戻せる。設定タブには、6 時間の待ちに関係なくすぐに確かめる「今すぐ確認」と、「GitHub のページを開く」もある。「終了」を選ぶと、Ctrl+Cと同じ安全な終了処理(押しっぱなしキーの解放など)を行ってから終了する。
 - ログはコンソールに出ないため`logs/run.log`を確認する。
 - Windows にサインインしたときに自動で起動したいときは、設定画面(configui)の「設定」タブにある「Windows 起動時に開始」にチェックを付ける。すぐに反映され(「保存」は要らない)、設定画面を動かしているフォルダーの`tartarus_driver.exe tray`が、このアカウントのスタートアップに登録される(管理者権限は要らない)。やめるときはチェックを外す。フォルダーを移動したときは、チェックを外して付け直すと新しい場所に変わる(別のフォルダーの exe が登録されているときは画面に案内が出る)。タスク マネージャーの「スタートアップ アプリ」にも`TartarusDriver`として出て、そこで無効にするとチェックも外れた表示になる。
 
@@ -355,9 +345,9 @@ cargo run --release -- configui
 - **検索**: `f13`・`音量`・`volume`・`テンキー`・`ctrl c` のように入れると候補が出るので、選ぶ(Enter で選択中の候補、↑ / ↓ で移動)。前に修飾キーの名前を付けると(`ctrl c`、`ctrl+shift+esc`)、組み合わせになる(修飾キーは常に左側のキー)。一覧と違い、検索で選ぶと割り当て全体が置き換わる。レイヤー切り替えと「割り当てなし」には付けられない。
 - **割り当てなし** でそのキーを何もしないキーにし、**元に戻す(このキーだけ)** で、そのキーだけ保存してある割り当てに戻す。
 
-「Hyper」も同じように設定する(既定は「押している間 Layer1」)。終わったら「保存」を押す。
+「Hyper」も同じように設定する(既定は「押すたびに次のレイヤー」)。終わったら「保存」を押す。
 
-言語を切り替えると、その場でページ全体が翻訳され、すぐに保存される(「保存」ボタンとは別)。`config.toml`の`[configui]`セクションに記録される。既定は英語。
+言語を切り替えると、その場でページ全体が翻訳され、すぐに保存される(「保存」ボタンとは別)。`config.toml`の`[configui]`セクションに記録される。一度も選んでいないうちは Windows に合わせる(表示言語か地域の書式が日本語なら日本語、それ以外は英語)。
 
 以前のデザインの画面に戻すには、`config.toml` の `[configui]` に `ui = "classic"` と書いて、ページを読み込み直す。その行を消す(または `ui = "new"` にする)と、新しい画面に戻る。どちらの画面でも設定の中身は同じで、どちらから保存してもこの選択はそのまま残る。
 
@@ -418,7 +408,7 @@ reactive_speed = 2       # 1-4、reactiveで使用
 
 **実機検証状況(2026-07-21)**: `off`/`static`/`spectrum`は目視確認済み。`breathing`/`wave`/`reactive`は同じコマンド形状のため動作する可能性が高いが未個別確認。期待通りに光らない場合は`logs/run.log`の`Lighting: ...`行、および`WARNING: failed to send lighting ...`が出ていないか確認。per-key単位で1キーずつ違う色を指定する機能は未実装。
 
-**レイヤー表示(v1.1.0)**: configui の「レイヤー表示」パネル、または `config.toml` の `[layer_indicator]`(`enabled = true`、`mode = "lamp"`、`default_lamps = []`、`layer1_lamps = ["orange"]`、`layer2_lamps = ["blue"]`、`layer1_color = "FF6000"`、`layer2_color = "00A0FF"`)で設定する。今どのレイヤーを使っているかがわかるように光らせる。どこで示すかは `mode` で決める。`"lamp"`(既定)は、今のレイヤー(通常レイヤーも)に書いた側面のランプが点き、ドライバーを終了するとすべて消える。側面のランプは `"orange"`・`"green"`・`"blue"` の 3 つで、いくつでも書ける。`"keys"` はキーの照明がそのレイヤーの色(static)になり、通常レイヤーに戻ると(ドライバーを終了したときも)`[lighting]` の光り方に戻る(`"none"` のときは `spectrum`)。`"both"` は両方。Tartarus V2・V2 Pro(試験的)も同じように動くものとしている(実機では試していない)。前の版の `color` はもう使わず、書いてあっても無視する。切り替えるたびに `logs/run.log` に `Layer indicator: ...` とキーパッドの返事が出る。
+**レイヤー表示(v1.1.0)**: configui の「レイヤー表示」パネル、または `config.toml` の `[layer_indicator]`(`enabled = true`、`mode = "lamp"`、`default_lamps = []`、`layer1_lamps = ["orange"]`、`layer2_lamps = ["blue"]`、`layer1_color = "FF6000"`、`layer2_color = "00A0FF"`)で設定する。今どのレイヤーを使っているかがわかるように光らせる。どこで示すかは `mode` で決める。`"lamp"`(既定)は、今のレイヤー(通常レイヤーも)に書いた側面のランプが点き、ドライバーを終了するとすべて消える。側面のランプは `"orange"`・`"green"`・`"blue"` の 3 つで、いくつでも書ける。`"keys"` はキーの照明がそのレイヤーの色(static)になり、通常レイヤーに戻ると(ドライバーを終了したときも)`[lighting]` の光り方に戻る(`"none"` のときは `spectrum`)。`"both"` は両方。Tartarus V2 も同じように動くものとしている。前の版の `color` はもう使わず、書いてあっても無視する。切り替えるたびに `logs/run.log` に `Layer indicator: ...` とキーパッドの返事が出る。
 
 ### 6. レイヤーの切り替えと「Hyper Response」ボタン
 
@@ -434,7 +424,7 @@ Hyper ボタン自体も、ほかのキーと同じように`config.toml`の`[hy
 
 ```toml
 [hypershift]
-key = "LAYER1_HOLD"   # 既定: 押している間 Layer1(もとからの動き)
+key = "LAYER_NEXT"    # v1.1.4 からの既定(前は "LAYER1_HOLD": 押している間 Layer1)
 ```
 
 普通のキー・メディアキー・マウス操作も割り当てられる(例: `key = "LALT"`。前の「キーを送る」モードと同じ)。v1.1.0より前の`config.toml`(`mode` / `switch_style` / `layer_count` / `modifier_key`)もそのまま使える。対応するキーとして読み込み(押している間だけ → `LAYER1_HOLD`、2レイヤーの押すたびに切替 → `LAYER1_TOGGLE`、3レイヤーの押すたびに切替 → `LAYER_NEXT`、キーを送るモード → そのキー)、`configui`で保存すると新しい書き方に置き換わる。
@@ -451,8 +441,8 @@ key = "LAYER1_HOLD"   # 既定: 押している間 Layer1(もとからの動き)
 |---|---|
 | アナログキーが何も反応しない | Synapseのタスクトレイアイコンが本当に閉じているか確認(`Get-Process \| Where ProcessName -match 'Razer\|Synapse'`でGUIプロセスが出ないこと)。デバイスの抜き差しも有効な場合がある |
 | メモ帳など大抵のアプリでは動くが特定のゲームだけ反応しない | そのゲームのアンチチートが合成入力をブロックしている可能性が高い — 上記7を参照。本ドライバ側での解決策は無い |
-| 十字キー/親指ボタン/ホイールが普通の矢印キー・Alt・スクロールのまま(割り当てが効かない) | 起動時ログに`WARNING: WinUSB isn't set up`や`[winusb] not in use (...)`が出ていないか確認。キーパッドを接続した状態で、configui の「設定」タブの「WinUSB を入れる」を押す(または`winusb\setup-winusb.bat`を管理者で実行し、ドライバを起動し直す)。セットアップのログは`%TEMP%\tartarus-winusb-setup.log` |
-| このドライバーを止めていても Razer Synapse が Tartarus Pro を認識しない | WinUSB が入っている。入れている間は、十字キー・ホイールのインターフェースを Windows がキーボード・マウスとして扱わないため、Synapse が見つけられない。configui の「設定」タブの「WinUSB を外す」を押す(または`winusb\remove-winusb.bat`を実行する)。このドライバーで十字キー・親指ボタン・ホイールの割り当てを変えるときは、また入れる |
+| 十字キー/親指ボタン/ホイールが普通の矢印キー・Alt・スクロールのまま(割り当てが効かない) | 起動時ログに`WARNING: WinUSB isn't set up`や`[winusb] not in use (...)`が出ていないか確認。キーパッドを接続した状態で、configui の「設定」タブの「WinUSB を有効にする」を押す(または`winusb\setup-winusb.bat`を管理者で実行し、ドライバを起動し直す)。セットアップのログは`%TEMP%\tartarus-winusb-setup.log` |
+| このドライバーを止めていても Razer Synapse が Tartarus Pro を認識しない | WinUSB が入っている。入れている間は、十字キー・ホイールのインターフェースを Windows がキーボード・マウスとして扱わないため、Synapse が見つけられない。configui の「設定」タブの「WinUSB を無効にする」を押す(または`winusb\remove-winusb.bat`を実行する)。このドライバーで十字キー・親指ボタン・ホイールの割り当てを変えるときは、また入れる |
 | スリープからの復帰後や、キーパッドを抜き差ししたあとに効かなくなる | `tray`モードなら数秒で自動でつなぎ直す(`logs\run.log`に`Reconnecting to the keypad: ...`が出る。つなぎ直す前のログは`logs\run-before-restart.log`に残る)。コンソールから起動した場合は起動し直す |
 | 押したままのキーのリピートが速すぎる/遅すぎる | リピートは普通のキーボードと同じく、Windows のキーボード設定(コントロールパネル > キーボード の「表示までの待ち時間」「表示の間隔」)に従う |
 | `configui`で保存したのに反映されない | 約1秒待つ — 動作中のドライバは`config.toml`の変更を自動で拾う。`logs/run.log`に`config.toml reloaded`(構文エラーがある場合は`WARNING: ... keeping the previous settings`)が出ているか確認 |
@@ -461,21 +451,11 @@ key = "LAYER1_HOLD"   # 既定: 押している間 Layer1(もとからの動き)
 | 実キーボード/実マウスの動きが変になった | WinUSB を割り当てるのは Tartarus Pro 自身のインターフェース(VID 0x1532/PID 0x0244 のインターフェース 0 と 2)だけで、ドライバーはフックも使わない。それでも問題が起きた場合はバグなので、`logs/run.log`を保存して調査する |
 | ライティングを設定したのに光り方が変わらない | `logs/run.log`に`Lighting: effect set to "..."`が出ているか確認(出ていなければ`[lighting]`の`effect`が`"none"`のまま、または設定が読み込まれていない)。`WARNING: failed to send lighting ...`が出ていればHID書き込み自体が失敗している |
 
-### 9. Tartarus V2(試験的)
+### 9. Tartarus V2
 
-Razer Tartarus V2(PID `0x022B`)も認識する。ただし実機なしで作った対応で、V2 の実機では一度も試していない(README を参照)。要点は次のとおり。
+Razer Tartarus V2(PID `0x022B`)にも対応している(README を参照)。要点は次のとおり。
 
 - WinUSB を入れる(`configui` の「設定」タブ、または `winusb\setup-winusb.bat`)。V2 では **すべてのキー**を WinUSB 経由で読むので、入れないと何も割り当てが変わらない。入れている間は、ドライバーが動いていないと V2 を押しても何も入力されない。
 - キーは出荷時に入力する文字で見分ける(キー01 = `1` … キー20 = Space、親指ボタン = 左 Alt)。Synapse で本体に割り当てを書き込んでいる場合は、先に元に戻しておく。
-- キー・十字キー・ホイール・親指ボタン・レイヤーは Pro と同じように設定する。「キー感度」タブは出ず、`[actuation]` は使われない。`configui` の見出しの横に「Tartarus V2・試験的」と出る。
-- キーが反応しないときは WinUSB を外す。起動時のログに `Tartarus V2 (PID 0x022b) found. Its support is EXPERIMENTAL ...` と出て、そのあとにキーパッドから最初に届いたデータ(`[winusb] raw keyboard report: ...`)と、想定と違う形のデータ(`... report of an unexpected shape ...`)が続く。対応を直すにはこのログが必要になる。
-
-### 10. Tartarus V2 Pro(試験的)
-
-Razer Tartarus V2 Pro(PID `0x02EB`)も認識する。ただし実機なしで作った対応で、V2 Pro の実機では一度も試していない(README を参照)。要点は次のとおり。
-
-- WinUSB を入れる(`configui` の「設定」タブ、または `winusb\setup-winusb.bat`)。V2 Pro のキー・スティック・親指ボタンはすべて WinUSB 経由で読むので、入れないと何も割り当てが変わらない。入れている間は、ドライバーが動いていないと V2 Pro を押しても何も入力されない。
-- 27 個のキーはキー01〜キー27(`[keys.*]`。`configui` の図のとおり 6・6・6・5・4 個の段)で、押し込みの深さつき。「キー感度」タブと `[actuation]` は Pro と同じように使える。深さの測定は、トレイのドライバーの設定画面からだけ使える。
-- スティックは `[dpad]` の 4 方向、上の親指ボタンは `[hypershift]`、中と下の親指ボタンとスティックの押し込みは `[thumb]`(`middle`・`bottom`・`stick_press`。既定は割り当てなし)。
-- レイヤー表示は、キーの照明だけで示す。
-- キーが反応しないときは WinUSB を外す。起動時のログに `Tartarus V2 Pro (PID 0x02eb) found. Its support is EXPERIMENTAL ...` と出て、`[v2pro] driver mode set` と、最初に届いたデータ(`[winusb] raw V2 Pro input report: ...`)が続く。ドライバーが知らないキーの番号は `input id ... is not a known key` と出る。対応を直すにはこのログが必要になる。
+- キー・十字キー・ホイール・親指ボタン・レイヤーは Pro と同じように設定する。「キー感度」タブは出ず、`[actuation]` は使われない。`configui` の見出しの横に「Tartarus V2」と出る。
+- キーが反応しないときは、WinUSB が全部入っているかを確かめる。v1.1.1 以前で入れた場合は V2 の 3 つのインターフェースのうち 2 つにしか入っておらず、「設定」タブに「一部だけ有効になっています」と出る(「設定し直す」を押す)。想定と違う形のデータが届いたときはログに残る(`... report of an unexpected shape ...`)。

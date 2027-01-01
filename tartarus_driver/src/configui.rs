@@ -301,9 +301,6 @@ struct DeviceInfo {
     model: Option<crate::model::Model>,
     name: Option<&'static str>,
     analog: bool,
-    experimental: bool,
-    /// How many keys (key01..) it has.
-    keys: usize,
 }
 
 impl DeviceInfo {
@@ -312,8 +309,6 @@ impl DeviceInfo {
             model,
             name: model.map(|m| m.name()),
             analog: model.is_none_or(|m| m.analog()),
-            experimental: model.is_some_and(|m| m.experimental()),
-            keys: model.map_or(crate::PRO_KEYS, |m| m.key_count()),
         }
     }
 }
@@ -380,11 +375,6 @@ fn run_calibration_thread() {
     let start = Instant::now();
     let _marker = CalibrationMarker::create();
 
-    if crate::model::detect() == Some(crate::model::Model::V2Pro) {
-        run_v2pro_calibration(start);
-        return;
-    }
-
     let api = match hidapi::HidApi::new() {
         Ok(a) => a,
         Err(e) => {
@@ -422,11 +412,11 @@ fn run_calibration_thread() {
         }
         for (_interface, device) in &devices {
             if let Ok(len) = device.read(&mut buf)
-                && len > crate::PRO_KEYS
+                && len > NUM_KEYS
                 && buf[0] == crate::ANALOG_REPORT_ID
                 && let Ok(mut depths) = CALIBRATION_DEPTHS.lock()
             {
-                depths[..crate::PRO_KEYS].copy_from_slice(&buf[1..1 + crate::PRO_KEYS]);
+                depths.copy_from_slice(&buf[1..1 + NUM_KEYS]);
                 if let Ok(mut peaks) = CALIBRATION_PEAKS.lock() {
                     for (peak, &d) in peaks.iter_mut().zip(depths.iter()) {
                         *peak = (*peak).max(d);
@@ -435,48 +425,6 @@ fn run_calibration_thread() {
             }
         }
         std::thread::sleep(Duration::from_micros(500));
-    }
-    CALIBRATION_ACTIVE.store(false, Ordering::SeqCst);
-    println!("[calibration] Stopped.");
-}
-
-// The Tartarus V2 Pro's depths come through WinUSB, which only the driver
-// holds: the driver in this process hands them over (feed_calibration). A
-// `configui` started on its own next to a driver can't measure them.
-pub(crate) static DEPTHS_FROM_DRIVER: AtomicBool = AtomicBool::new(false);
-
-/// The driver's latest depths (the V2 Pro), while a measurement runs.
-pub(crate) fn feed_calibration(depths: &[u8; NUM_KEYS]) {
-    if !CALIBRATION_ACTIVE.load(Ordering::SeqCst) {
-        return;
-    }
-    if let Ok(mut d) = CALIBRATION_DEPTHS.lock() {
-        *d = *depths;
-    }
-    if let Ok(mut peaks) = CALIBRATION_PEAKS.lock() {
-        for (peak, &d) in peaks.iter_mut().zip(depths.iter()) {
-            *peak = (*peak).max(d);
-        }
-    }
-}
-
-fn run_v2pro_calibration(start: Instant) {
-    if !DEPTHS_FROM_DRIVER.load(Ordering::SeqCst) {
-        eprintln!(
-            "[calibration] WARNING: the Tartarus V2 Pro's depths can only be measured from the settings page of \
-             the tray driver, with WinUSB on."
-        );
-        CALIBRATION_ACTIVE.store(false, Ordering::SeqCst);
-        return;
-    }
-    println!("[calibration] Started (Tartarus V2 Pro) — the keypad's own input is off until this stops.");
-    while CALIBRATION_ACTIVE.load(Ordering::SeqCst) && start.elapsed() < CALIBRATION_MAX_DURATION {
-        let last_poll = CALIBRATION_LAST_POLL.lock().map(|l| *l).unwrap_or(None);
-        if calibration_poll_lapsed(last_poll, Instant::now(), CALIBRATION_POLL_TIMEOUT) {
-            println!("[calibration] The page stopped asking for the depths; ending the measurement.");
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(20));
     }
     CALIBRATION_ACTIVE.store(false, Ordering::SeqCst);
     println!("[calibration] Stopped.");
@@ -531,10 +479,14 @@ fn handle_request(request: tiny_http::Request) {
     let url = request.url().to_string();
 
     let result = match (method, url.as_str()) {
-        (Method::Get, "/") => request.respond(
-            Response::from_string(if crate::cfg().configui.ui == "classic" { CLASSIC_HTML } else { ASSET_HTML })
-                .with_header(header("Content-Type", "text/html; charset=utf-8")),
-        ),
+        (Method::Get, "/") => {
+            let html = if crate::cfg().configui.ui == "classic" { CLASSIC_HTML } else { ASSET_HTML };
+            let lang = crate::config::load().configui.language;
+            request.respond(
+                Response::from_string(page_in_language(html, &lang))
+                    .with_header(header("Content-Type", "text/html; charset=utf-8")),
+            )
+        }
         (Method::Get, "/api/key-options") => {
             let g = key_names_grouped();
             let keyboard =
@@ -694,8 +646,22 @@ fn handle_request(request: tiny_http::Request) {
             }
         }
         (Method::Get, "/api/version") => {
-            request.respond(json_response(format!("{{\"version\":{:?}}}", crate::VERSION), 200))
+            // The pid tells the page a restarted driver apart (same version).
+            let json = serde_json::json!({ "version": crate::VERSION, "pid": std::process::id() });
+            request.respond(json_response(json.to_string(), 200))
         }
+        // v1.1.4: the Settings tab's "Restart" button (tray driver only).
+        (Method::Get, "/api/restart") => {
+            let available = crate::update::IN_TRAY.load(std::sync::atomic::Ordering::SeqCst);
+            request.respond(json_response(serde_json::json!({ "available": available }).to_string(), 200))
+        }
+        (Method::Post, "/api/restart") => match crate::restart_from_settings() {
+            Ok(()) => request.respond(json_response(serde_json::json!({ "ok": true }).to_string(), 200)),
+            Err(e) => {
+                eprintln!("configui: {e}");
+                request.respond(json_response(serde_json::json!({ "error": e }).to_string(), 409))
+            }
+        },
         // v1.1.0: which keypad is plugged in, so the page can fit itself to
         // it (null when none is).
         (Method::Get, "/api/device") => {
@@ -742,6 +708,19 @@ fn handle_request(request: tiny_http::Request) {
     respond_ignore_error(result);
 }
 
+// v1.1.4: the page as served says the language chosen in config.toml in its
+// <html lang>, not always "en". The page switches its text by script once
+// it has loaded, but browsers decide whether to offer a translation from the
+// page as it first arrives (Firefox goes by <html lang>; translate="no" is
+// only honored by Chrome), so a Japanese page marked "en" got the offer.
+fn page_in_language(html: &str, lang: &str) -> String {
+    if lang == "ja" {
+        html.replacen("<html lang=\"en\"", "<html lang=\"ja\"", 1)
+    } else {
+        html.to_string()
+    }
+}
+
 // The HTTP client disconnecting mid-response is not something this local
 // single-user tool needs to handle specially; log and move on to the next
 // request rather than crashing the server loop.
@@ -756,16 +735,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn page_is_served_in_the_configured_language() {
+        for html in [ASSET_HTML, CLASSIC_HTML] {
+            assert!(html.contains("<html lang=\"en\""));
+            let ja = page_in_language(html, "ja");
+            assert!(ja.contains("<html lang=\"ja\""));
+            assert!(!ja.contains("<html lang=\"en\""));
+            assert_eq!(page_in_language(html, "en"), html);
+        }
+    }
+
+    #[test]
     fn device_info_tells_the_page_what_is_plugged_in() {
         let v2 = serde_json::to_value(DeviceInfo::of(Some(crate::model::Model::V2))).unwrap();
-        assert_eq!(v2, serde_json::json!({"model": "v2", "name": "Tartarus V2", "analog": false, "experimental": true, "keys": 20}));
-        let v2pro = serde_json::to_value(DeviceInfo::of(Some(crate::model::Model::V2Pro))).unwrap();
-        assert_eq!(
-            v2pro,
-            serde_json::json!({"model": "v2pro", "name": "Tartarus V2 Pro", "analog": true, "experimental": true, "keys": 27})
-        );
+        assert_eq!(v2, serde_json::json!({"model": "v2", "name": "Tartarus V2", "analog": false}));
+        let pro = serde_json::to_value(DeviceInfo::of(Some(crate::model::Model::Pro))).unwrap();
+        assert_eq!(pro, serde_json::json!({"model": "pro", "name": "Tartarus Pro", "analog": true}));
         let none = serde_json::to_value(DeviceInfo::of(None)).unwrap();
-        assert_eq!(none, serde_json::json!({"model": null, "name": null, "analog": true, "experimental": false, "keys": 20}));
+        assert_eq!(none, serde_json::json!({"model": null, "name": null, "analog": true}));
     }
 
     #[test]

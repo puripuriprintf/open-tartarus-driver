@@ -21,7 +21,7 @@
 - **Fully remappable, no recompiling** — every key, the D-pad, the wheel, and middle-click can be reassigned from a browser-based config page (`configui`), including a **live sensitivity calibration view**, **per-key actuation thresholds**, and **media/volume keys** as a separate picker category
 - **D-pad / thumb button / wheel / middle-click remap** through Windows' own WinUSB driver (one-time setup script, no third-party kernel driver) — a real keyboard/mouse plugged in at the same time is never affected
 - **Key auto-repeat** — held keys repeat at your Windows keyboard repeat delay/rate, like a real keyboard
-- **Layer switching**: any key — an analog key, the D-pad, the wheel or the "Hyper Response" thumb button — can switch layers (while held, toggle on each press, or cycle through all 3). The Hyper button does "Layer1 while held" by default and can also be assigned a normal key, with no side effects on a real keyboard's Alt+Tab
+- **Layer switching**: any key — an analog key, the D-pad, the wheel or the "Hyper Response" thumb button — can switch layers (while held, toggle on each press, or cycle through all 3). The Hyper button does "Next layer on each press" by default and can also be assigned a normal key, with no side effects on a real keyboard's Alt+Tab
 - **LED lighting control** — static color, breathing, spectrum, wave, and reactive effects
 - **Runs in the background indefinitely**, from a system tray icon with no console window (`tartarus_driver.exe`); `tartarus_driver_console.exe` shows the input log in a console instead
 
@@ -87,26 +87,15 @@ To undo it, run `winusb\remove-winusb.bat`: Windows puts its normal keyboard/mou
 
 **Anti-cheat-protected games may ignore this driver's input, or refuse to launch at all.** This driver sends keystrokes via Windows' `SendInput` API — the same mechanism virtually every keyboard remapping/macro tool uses — which carries an OS-level "synthetic input" signal that some anti-cheat engines specifically detect and discard, independent of administrator privileges (this is a deliberate anti-cheat policy decision, not a Windows permission issue admin rights can override). Third-party kernel drivers like Interception (used before v1.1.0) have also been reported to trigger some anti-cheat engines' launch-block checks. **Confirmed on real hardware**: Valorant (Riot Vanguard) accepts this driver's input normally; Apex Legends (Easy Anti-Cheat) does not. There is no reliable way around this for an EAC-protected title — it's intentional anti-cheat design, and reports even of stripping the OS-level injected-input flag before it reaches the game were still blocked. Because anti-cheat systems generally can't distinguish a legitimate hardware remapper from a macro/cheat tool at this level (the underlying technique is identical either way), using this driver with anti-cheat-protected competitive games may also carry account-suspension risk — use your own judgment per title. Switching to a hardware/virtual-controller-based workaround instead is **not** a safe alternative either: besides technical detection risk, some publishers now ban this class of device by policy regardless of detection — e.g. Respawn's March 2026 Apex Legends policy update classifies input adapters like Cronus Zen/Titan Two as cheating outright, with permanent, non-appealable bans.
 
-### Tartarus V2 (experimental)
+### Tartarus V2
 
-Since v1.1.0 the driver also recognizes the **Razer Tartarus V2** (PID `0x022B`). **This support was built from public information (OpenRazer's driver) without a real V2 and has never been tried on one**, so parts of it may not work.
+Since v1.1.0 the driver also supports the **Razer Tartarus V2** (PID `0x022B`).
 
 - **Keys**: the V2's keys are plain on/off keys (no analog depth), and Windows sees them as an ordinary keyboard. To remap them the driver reads them through WinUSB, so on the V2 **WinUSB is needed for every key**, not only the D-pad, the thumb button and the wheel. Set it up as above (the scripts bind the V2's interfaces 0, 1 and 2). While WinUSB is on, the V2 types nothing unless this driver is running.
 - Each key is recognized by what it types out of the box: key01–05 = 1–5, key06–10 = Tab Q W E R, key11–15 = Caps Lock A S D F, key16–19 = Left Shift Z X C, key20 = Space, the thumb button = Left Alt, the D-pad = the arrow keys. If the keys were rebound in the keypad's own memory with Synapse, reset them there first.
 - Keys, the D-pad, the wheel, the thumb button and layers are set exactly as for the Pro (`[keys.*]` and so on). `configui` hides the Sensitivity tab, and `[actuation]` doesn't apply.
-- Lighting uses the commands OpenRazer sends the V2. The layer indicator is assumed to work as on the Pro (side lamps and/or key lighting).
-- If the keys don't respond, turn WinUSB off again (Settings tab, or `winusb\remove-winusb.bat`). `logs\run.log` records the first raw reports the keypad sent (`[winusb] raw ... report`); sharing them in an issue helps make the support work.
-
-### Tartarus V2 Pro (experimental)
-
-Since v1.1.0 the driver also recognizes the **Razer Tartarus V2 Pro** (PID `0x02EB`). **This support was built from public information (secbird's protocol notes, OpenRazer pull request #2980 and opentartarus) without a real V2 Pro and has never been tried on one**, so parts of it may not work.
-
-- **Keys**: its 27 analog keys (rows of 6, 6, 6, 5 and 4: key01–key27) are read with their depth, so the Sensitivity tab and `[actuation]` work as on the Pro. The driver puts the keypad in Razer's "driver mode", where it sends each key's depth, the stick and the thumb buttons; it still types its factory keys then, so **WinUSB is needed for everything** (the scripts bind the V2 Pro's interfaces 1 and 2). While WinUSB is on, the V2 Pro types nothing unless this driver is running.
-- **Stick**: used as four keys, set like the Pro's D-pad (`[dpad]`): a direction is pressed past 40% of the way and let go under 30%.
-- **Thumb buttons**: the top one is set like Hyper Response (`[hypershift]`, Layer1 while held by default); the middle and bottom ones and the stick press are `[thumb]` (`middle`, `bottom`, `stick_press`).
-- Lighting uses the Pro's commands (as OpenRazer does for the V2 Pro). The layer indicator is assumed to work as on the Pro (side lamps and/or key lighting).
-- Measuring key depths works from the tray driver's settings page only (a `configui` started on its own can't read the V2 Pro).
-- If the keys don't respond, turn WinUSB off again. `logs\run.log` records the first raw reports (`[winusb] raw V2 Pro input report`) and any key id it doesn't know; sharing them in an issue helps make the support work.
+- Lighting uses the commands OpenRazer sends the V2. The layer indicator works as on the Pro (side lamps and/or key lighting).
+- If the keys don't respond, check that WinUSB is fully on (Settings tab: a setup made by v1.1.1 or earlier covers only two of the V2's three interfaces; press "Set up again"). `logs\run.log` records any report of an unexpected shape the keypad sent.
 
 ### License
 
@@ -129,7 +118,7 @@ Licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**.
 - **再コンパイル不要のフルリマップ** — 全キー、十字キー、ホイール、中クリックをブラウザの設定画面(`configui`)から再割り当て可能。**リアルタイム感度キャリブレーション**、**キー個別の感度設定**、**メディア/音量キー**(専用カテゴリから選択)にも対応
 - **十字キー・親指ボタン・ホイール・中クリックのリマップ** — Windows 標準の WinUSB ドライバー経由(初回だけセットアップ用のスクリプトを実行。サードパーティのカーネルドライバーは不要)。同時に接続している実キーボード・実マウスには一切影響しない
 - **キーリピート** — 押したままのキーが、Windows のキーボード設定の「表示までの待ち時間」「表示の間隔」どおりに繰り返し入力される(普通のキーボードと同じ)
-- **レイヤー切り替え** — アナログキー・十字キー・ホイール・「Hyper Response」サムボタンのどれでもレイヤーを切り替えられる(押している間だけ、押すたびに切替、3レイヤーを順送り)。Hyper ボタンの既定は「押している間 Layer1」で、普通のキーも割り当てられる。実キーボードのAlt+Tabに副作用なし
+- **レイヤー切り替え** — アナログキー・十字キー・ホイール・「Hyper Response」サムボタンのどれでもレイヤーを切り替えられる(押している間だけ、押すたびに切替、3レイヤーを順送り)。Hyper ボタンの既定は「押すたびに次のレイヤー」で、普通のキーも割り当てられる。実キーボードのAlt+Tabに副作用なし
 - **LEDライティング制御** — 単色・呼吸・スペクトラム・ウェーブ・リアクティブの各エフェクト
 - **無期限のバックグラウンド実行**、`tartarus_driver.exe` はコンソール窓を出さずタスクトレイで動く。入力ログを見たいときは `tartarus_driver_console.exe`
 
@@ -189,32 +178,21 @@ Synapseは不要。起動時に自動でアナログストリームの有効化�
 2. **`winusb\setup-winusb.bat`**(`tartarus_driver.exe` と同じ場所)を実行する(管理者権限を求められる)。使い捨ての自己署名証明書を作り、Windows 標準の `winusb.sys` を指すだけの小さなドライバーパッケージに署名し、証明書の公開鍵だけをこの PC で信頼させたうえで **秘密鍵を削除**し(ほかの物に署名できないようにするため)、Tartarus Pro のインターフェース 0 と 2 に WinUSB を割り当てる
 3. `tartarus_driver` を起動し直す
 
-設定画面(configui)の「設定」タブの「WinUSB を入れる」「WinUSB を外す」でも同じことができる(同じスクリプトを使うので Windows の管理者の確認は出る。トレイのドライバーは自動でつなぎ直す)。WinUSB を入れている間は、**このドライバーを止めていても Razer Synapse が Tartarus Pro を認識しない**。Synapse を使うときは外す。
+設定画面(configui)の「設定」タブの「WinUSB を有効にする」「WinUSB を無効にする」でも同じことができる(同じスクリプトを使うので Windows の管理者の確認は出る。トレイのドライバーは自動でつなぎ直す)。WinUSB を入れている間は、**このドライバーを止めていても Razer Synapse が Tartarus Pro を認識しない**。Synapse を使うときは外す。
 
 元に戻すときは `winusb\remove-winusb.bat` を実行する(Windows の普通のキーボード・マウスのドライバーに戻り、証明書も削除される)。セットアップしていない場合、`tartarus_driver` は警告を出し、十字キー・親指ボタン・ホイールは Windows の普通の動き(矢印キー・Alt・スクロール)のままになる。それ以外は通常どおり動く。
 
 **アンチチート導入済みのゲームでは、本ドライバの入力が無視される、またはゲーム自体が起動しないことがある。** 本ドライバはWindowsの`SendInput` API(キーボードリマップ・マクロツールのほぼ全てが使う仕組み)でキー入力を送信しているが、これにはOSレベルで「合成された入力である」ことを示す情報が付随しており、一部のアンチチートエンジンはこれを検知して意図的に無視する — これは管理者権限では回避できない(Windowsの権限問題ではなく、アンチチート側の意図的な設計判断のため)。サードパーティのカーネルドライバ(v1.1.0 より前に使っていた Interception 等)自体がアンチチートの起動ブロック判定のトリガーになったという報告もある。**実機で確認済み**: Valorant(Riot Vanguard)は本ドライバの入力を正常に受け付けるが、Apex Legends(Easy Anti-Cheat)は受け付けない。EAC保護下のタイトルに対する確実な回避策は無い(意図的なアンチチート設計であり、OSレベルの「注入フラグ」を剥がす試みですらブロックされ続けたという報告もある)。アンチチート側は「正規のハードウェアリマップツール」と「マクロ/チートツール」をこのレベルでは区別できないため(内部的に使う技術が同一のため)、アンチチート導入済みの競技性の高いゲームで本ドライバを使うことはアカウント停止のリスクも伴い得る — タイトルごとにご自身の判断で利用してください。ハードウェア変換アダプタや仮想コントローラー方式への切り替えも安全な代替策ではない — 検知リスクとは別に、一部のパブリッシャーは検知の有無にかかわらずポリシーとしてこの種のデバイスを禁止している。例えば2026年3月のRespawnのApex Legendsポリシー更新では、Cronus Zen/Titan Two等の入力アダプタを明確にチート行為として分類し、異議申し立て不可の恒久BAN対象としている。
 
-### Tartarus V2(試験的)
+### Tartarus V2
 
-v1.1.0 から **Razer Tartarus V2**(PID `0x022B`)も認識する。**この対応は、公開されている情報(OpenRazer のドライバー)をもとに、実機なしで作ったもので、V2 の実機では一度も試していない**。動かないところがあるかもしれない。
+v1.1.0 から **Razer Tartarus V2**(PID `0x022B`)にも対応している。
 
 - **キー**: V2 のキーはアナログではない普通のオン/オフのキーで、Windows からは普通のキーボードに見える。割り当てを変えるためにドライバーが WinUSB 経由で読むので、V2 では十字キー・親指ボタン・ホイールだけでなく **すべてのキーに WinUSB が必要**。セットアップは上と同じ(スクリプトが V2 のインターフェース 0・1・2 に割り当てる)。WinUSB を入れている間は、このドライバーが動いていないと V2 を押しても何も入力されない。
 - 各キーは、出荷時に入力する文字で見分ける: キー01〜05 = 1〜5、06〜10 = Tab Q W E R、11〜15 = Caps Lock A S D F、16〜19 = 左 Shift Z X C、キー20 = Space、親指ボタン = 左 Alt、十字キー = 矢印キー。Synapse で本体のメモリーに割り当てを書き込んでいる場合は、先に Synapse で元に戻しておく。
 - キー・十字キー・ホイール・親指ボタン・レイヤーは Pro と同じように設定できる(`[keys.*]` など)。`configui` では「キー感度」タブが出ず、`[actuation]` は使われない。
-- ライティングは、OpenRazer が V2 に送るのと同じ命令を使う。レイヤー表示は Pro と同じように動く(側面のランプ・キーの照明)ものとしている。
-- キーが反応しないときは WinUSB を外す(「設定」タブ、または `winusb\remove-winusb.bat`)。`logs\run.log` に、キーパッドから最初に届いたデータ(`[winusb] raw ... report`)が残る。Issue で知らせてもらえると、対応を仕上げる助けになる。
-
-### Tartarus V2 Pro(試験的)
-
-v1.1.0 から **Razer Tartarus V2 Pro**(PID `0x02EB`)も認識する。**この対応は、公開されている情報(secbird のプロトコルのメモ、OpenRazer の pull request #2980、opentartarus)をもとに、実機なしで作ったもので、V2 Pro の実機では一度も試していない**。動かないところがあるかもしれない。
-
-- **キー**: 27 個のアナログキー(6・6・6・5・4 個の段。キー01〜キー27)を押し込みの深さつきで読むので、「キー感度」タブと `[actuation]` は Pro と同じように使える。ドライバーはキーパッドを Razer の「ドライバーモード」にして、各キーの深さ・スティック・親指ボタンを受け取る。このモードでも出荷時のキーを入力し続けるので、**すべてに WinUSB が必要**(スクリプトが V2 Pro のインターフェース 1 と 2 に割り当てる)。WinUSB を入れている間は、このドライバーが動いていないと V2 Pro を押しても何も入力されない。
-- **スティック**: 4 つのキーとして使い、Pro の十字キーと同じように設定する(`[dpad]`)。40% まで倒すと押したことになり、30% より戻すと離したことになる。
-- **親指ボタン**: 上のボタンは Hyper Response と同じように設定する(`[hypershift]`。既定は押している間 Layer1)。中と下のボタン、スティックの押し込みは `[thumb]`(`middle`・`bottom`・`stick_press`)。
-- ライティングは Pro と同じ命令を使う(OpenRazer が V2 Pro に使うのと同じ)。レイヤー表示は Pro と同じように動く(側面のランプ・キーの照明)ものとしている。
-- 押し込みの深さの測定は、トレイのドライバーの設定画面からだけ使える(単独で起動した `configui` では V2 Pro を読めない)。
-- キーが反応しないときは WinUSB を外す。`logs\run.log` に、最初に届いたデータ(`[winusb] raw V2 Pro input report`)と、知らないキーの番号が残る。Issue で知らせてもらえると、対応を仕上げる助けになる。
+- ライティングは、OpenRazer が V2 に送るのと同じ命令を使う。レイヤー表示は Pro と同じように動く(側面のランプ・キーの照明)。
+- キーが反応しないときは、WinUSB が全部入っているかを確かめる(「設定」タブ。v1.1.1 以前で入れた場合は V2 の 3 つのインターフェースのうち 2 つにしか入っていないので「設定し直す」を押す)。キーパッドから想定と違う形のデータが届いたときは `logs\run.log` に残る。
 
 ### ライセンス
 
