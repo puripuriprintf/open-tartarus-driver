@@ -3,7 +3,7 @@
 // required and the first invalid name aborts the whole save with a specific
 // error message — see the module doc comment in config/mod.rs.
 
-use super::{build_effect, DriverConfig};
+use super::{build_effect, snap_tap_groups_from_numbers, DriverConfig, RapidKey, RT_DEFAULT_DEPTH, RT_MAX_DEPTH};
 use crate::lighting::{
     lamps_from_names, lamps_to_names, parse_hex_color, Effect, IndicatorMode, LightingConfig,
     WaveDirection, DEFAULT_LAYER_COLORS, DEFAULT_LAYER_LAMPS,
@@ -36,6 +36,11 @@ pub struct ConfigPayload {
     // incomplete pair.
     pub per_key_t_on: Vec<Option<u8>>,
     pub per_key_t_off: Vec<Option<u8>>,
+    // v1.1.4. Absent from older pages and presets: off.
+    #[serde(default)]
+    pub rapid_trigger: RapidTriggerPayload,
+    #[serde(default)]
+    pub snap_tap: SnapTapPayload,
     pub lighting_effect: String, // "none" | "off" | "static" | "breathing" | "spectrum" | "wave" | "reactive"
     pub lighting_color: String,  // "RRGGBB" hex, relevant for static/breathing/reactive
     pub lighting_brightness: u8,
@@ -60,6 +65,41 @@ pub struct ConfigPayload {
     #[serde(default = "default_layer2_lamps")]
     pub layer_indicator_layer2_lamps: Vec<String>,
     pub language: String,              // "en" | "ja" — configui's own display language
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+pub struct RapidKeyPayload {
+    pub enabled: bool,
+    pub down: u8,
+    pub up: u8,
+}
+
+impl From<RapidKey> for RapidKeyPayload {
+    fn from(k: RapidKey) -> Self {
+        RapidKeyPayload { enabled: k.enabled, down: k.down, up: k.up }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct RapidTriggerPayload {
+    pub enabled: bool,
+    pub down: u8,
+    pub up: u8,
+    // key01.. in order; null = the global setting.
+    pub per_key: Vec<Option<RapidKeyPayload>>,
+}
+
+impl Default for RapidTriggerPayload {
+    fn default() -> Self {
+        RapidTriggerPayload { enabled: false, down: RT_DEFAULT_DEPTH, up: RT_DEFAULT_DEPTH, per_key: vec![None; NUM_KEYS] }
+    }
+}
+
+#[derive(Serialize, Deserialize, Default)]
+pub struct SnapTapPayload {
+    pub enabled: bool,
+    // Each group: key numbers (1 = key01).
+    pub groups: Vec<Vec<usize>>,
 }
 
 // Decomposes an Option<LightingConfig> into the flat string/number fields
@@ -107,6 +147,16 @@ impl ConfigPayload {
             t_off: cfg.actuation.t_off,
             per_key_t_on: cfg.actuation.per_key.iter().map(|p| p.map(|(on, _)| on)).collect(),
             per_key_t_off: cfg.actuation.per_key.iter().map(|p| p.map(|(_, off)| off)).collect(),
+            rapid_trigger: RapidTriggerPayload {
+                enabled: cfg.rapid_trigger.global.enabled,
+                down: cfg.rapid_trigger.global.down,
+                up: cfg.rapid_trigger.global.up,
+                per_key: cfg.rapid_trigger.per_key.iter().map(|k| k.map(RapidKeyPayload::from)).collect(),
+            },
+            snap_tap: SnapTapPayload {
+                enabled: cfg.snap_tap.enabled,
+                groups: cfg.snap_tap.groups.iter().map(|g| g.iter().map(|i| i + 1).collect()).collect(),
+            },
             lighting_effect,
             lighting_color,
             lighting_brightness,
@@ -195,6 +245,22 @@ impl ConfigPayload {
                 _ => return Err(format!("{label}: 「押したと判定する深さ」と「離したと判定する深さ」は、両方入れるか両方とも空にしてください")),
             }
         }
+        let rt = &self.rapid_trigger;
+        let depth_ok = |v: u8| (1..=RT_MAX_DEPTH).contains(&v);
+        if !depth_ok(rt.down) || !depth_ok(rt.up) {
+            return Err(format!("高速トリガー: 感度は 1〜{RT_MAX_DEPTH} にしてください"));
+        }
+        if rt.per_key.len() > OLD_MAX_KEYS {
+            return Err(format!("rapid_trigger.per_key は{NUM_KEYS}件までです"));
+        }
+        for (i, k) in rt.per_key.iter().take(NUM_KEYS).enumerate() {
+            if let Some(k) = k
+                && (!depth_ok(k.down) || !depth_ok(k.up))
+            {
+                return Err(format!("key{:02} の高速トリガー: 感度は 1〜{RT_MAX_DEPTH} にしてください", i + 1));
+            }
+        }
+        snap_tap_groups_from_numbers(&self.snap_tap.groups)?;
         if self.lighting_effect != "none" {
             build_effect(
                 &self.lighting_effect,
@@ -296,6 +362,23 @@ impl ConfigPayload {
                 writeln!(s, "key{:02} = {{ t_on = {on}, t_off = {off} }}", i + 1).unwrap();
             }
         }
+        let rt = &self.rapid_trigger;
+        write!(s, "\n[rapid_trigger]\nenabled = {}\ndown = {}\nup = {}\n", rt.enabled, rt.down, rt.up).unwrap();
+        let rt_keys: Vec<(usize, RapidKeyPayload)> =
+            rt.per_key.iter().take(NUM_KEYS).enumerate().filter_map(|(i, k)| k.map(|k| (i, k))).collect();
+        if !rt_keys.is_empty() {
+            s.push_str("\n[rapid_trigger.per_key]\n");
+            for (i, k) in rt_keys {
+                writeln!(s, "key{:02} = {{ enabled = {}, down = {}, up = {} }}", i + 1, k.enabled, k.down, k.up).unwrap();
+            }
+        }
+        let groups: Vec<String> = self
+            .snap_tap
+            .groups
+            .iter()
+            .map(|g| format!("[{}]", g.iter().map(|n| format!("\"key{n:02}\"")).collect::<Vec<_>>().join(", ")))
+            .collect();
+        write!(s, "\n[snap_tap]\nenabled = {}\ngroups = [{}]\n", self.snap_tap.enabled, groups.join(", ")).unwrap();
         write!(
             s,
             "\n[lighting]\neffect = \"{}\"\ncolor = \"{}\"\nbrightness = {}\nwave_direction = \"{}\"\nreactive_speed = {}\n",
@@ -517,6 +600,65 @@ mod tests {
         let mut bad = ConfigPayload::from_driver_config(&cfg);
         bad.per_key_t_off.truncate(19);
         assert!(bad.validate().unwrap_err().contains("per_key"));
+    }
+
+    #[test]
+    fn rapid_trigger_and_snap_tap_round_trip_through_config_toml() {
+        let mut payload = ConfigPayload::from_driver_config(&DriverConfig::defaults());
+        assert!(!payload.rapid_trigger.enabled && !payload.snap_tap.enabled);
+        payload.rapid_trigger = RapidTriggerPayload {
+            enabled: true,
+            down: 13,
+            up: 40,
+            per_key: (0..NUM_KEYS)
+                .map(|i| match i {
+                    4 => Some(RapidKeyPayload { enabled: false, down: 26, up: 26 }),
+                    6 => Some(RapidKeyPayload { enabled: true, down: 6, up: 64 }),
+                    _ => None,
+                })
+                .collect(),
+        };
+        payload.snap_tap = SnapTapPayload { enabled: true, groups: vec![vec![6, 8], vec![1, 2, 3]] };
+        assert!(payload.validate().is_ok());
+        let path = std::env::temp_dir().join("tartarus_test_rapid_snap_round_trip.toml");
+        std::fs::write(&path, payload.to_toml_string()).unwrap();
+        let cfg = super::super::load::try_reload_from(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(cfg.rapid_trigger.global, RapidKey { enabled: true, down: 13, up: 40 });
+        assert_eq!(cfg.rapid_trigger.for_key(4), RapidKey { enabled: false, down: 26, up: 26 });
+        assert_eq!(cfg.rapid_trigger.for_key(6), RapidKey { enabled: true, down: 6, up: 64 });
+        assert_eq!(cfg.rapid_trigger.for_key(0), cfg.rapid_trigger.global);
+        assert!(cfg.snap_tap.enabled);
+        assert_eq!(cfg.snap_tap.groups, vec![vec![5, 7], vec![0, 1, 2]]);
+        assert_eq!(cfg.snap_tap.group_of(7), Some(&[5, 7][..]));
+        assert_eq!(cfg.snap_tap.group_of(3), None);
+        // And back to the same payload.
+        let again = ConfigPayload::from_driver_config(&cfg);
+        assert_eq!(again.snap_tap.groups, payload.snap_tap.groups);
+        assert_eq!(again.rapid_trigger.per_key, payload.rapid_trigger.per_key);
+    }
+
+    #[test]
+    fn rapid_trigger_and_snap_tap_are_checked() {
+        let good = || ConfigPayload::from_driver_config(&DriverConfig::defaults());
+        let mut p = good();
+        p.rapid_trigger.down = 0;
+        assert!(p.validate().unwrap_err().contains("高速トリガー"));
+        let mut p = good();
+        p.rapid_trigger.per_key[3] = Some(RapidKeyPayload { enabled: true, down: 10, up: 200 });
+        assert!(p.validate().unwrap_err().contains("key04"));
+        for groups in [vec![vec![1]], vec![vec![1, 21]], vec![vec![1, 2], vec![2, 3]], vec![vec![0, 2]]] {
+            let mut p = good();
+            p.snap_tap.groups = groups;
+            assert!(p.validate().unwrap_err().contains("Snap Tap"));
+        }
+        // A page or preset from before v1.1.4 has neither: both off.
+        let mut json = serde_json::to_value(good()).unwrap();
+        json.as_object_mut().unwrap().remove("rapid_trigger");
+        json.as_object_mut().unwrap().remove("snap_tap");
+        let old: ConfigPayload = serde_json::from_value(json).unwrap();
+        assert!(old.validate().is_ok());
+        assert!(!old.rapid_trigger.enabled && old.snap_tap.groups.is_empty());
     }
 
     #[test]

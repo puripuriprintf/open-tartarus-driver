@@ -106,11 +106,93 @@ impl Actuation {
     }
 }
 
+/// Rapid trigger (v1.1.4) for one key: instead of the fixed t_on / t_off
+/// points, the key counts as pressed once it has gone `down` deeper than
+/// the shallowest point since it was let go, and as let go once it has
+/// come back `up` from the deepest point since it was pressed. Both are on
+/// the same 0-255 depth scale (configui shows them in mm, about 4.0 mm at
+/// 255: RT_FULL_TRAVEL_MM).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct RapidKey {
+    pub enabled: bool,
+    pub down: u8,
+    pub up: u8,
+}
+
+pub struct RapidTrigger {
+    pub global: RapidKey,
+    // Some = this key's own setting (on or off), None = the global one.
+    pub per_key: [Option<RapidKey>; NUM_KEYS],
+}
+
+impl RapidTrigger {
+    /// The setting key index i (0-based) uses.
+    pub fn for_key(&self, i: usize) -> RapidKey {
+        self.per_key[i].unwrap_or(self.global)
+    }
+}
+
+/// Rapid trigger's sensitivity when config.toml doesn't say: about 0.4 mm.
+pub const RT_DEFAULT_DEPTH: u8 = 26;
+/// How far a rapid trigger sensitivity may go (1-64, about 0.02-1.0 mm;
+/// configui offers 0.1-1.0 mm).
+pub const RT_MAX_DEPTH: u8 = 64;
+/// The depth configui takes for a key pressed all the way (255), to show
+/// rapid trigger in mm. Razer doesn't publish the Tartarus Pro's travel.
+#[allow(dead_code)]
+pub const RT_FULL_TRAVEL_MM: f32 = 4.0;
+
+/// Snap Tap (v1.1.4): in each group, only the key pressed last sends its
+/// key; let go of it and the one pressed last of those still held sends
+/// again. Groups hold key indices (0-based), each key in one group at most.
+pub struct SnapTap {
+    pub enabled: bool,
+    pub groups: Vec<Vec<usize>>,
+}
+
+impl SnapTap {
+    /// The group key index i is in, if Snap Tap is on.
+    pub fn group_of(&self, i: usize) -> Option<&[usize]> {
+        if !self.enabled {
+            return None;
+        }
+        self.groups.iter().find(|g| g.contains(&i)).map(|g| g.as_slice())
+    }
+}
+
+/// Checks Snap Tap groups given as key numbers (1-based): each has at least
+/// 2 keys, every key is key01..key20 and in one group only. Returns them as
+/// key indices (0-based).
+pub fn snap_tap_groups_from_numbers(groups: &[Vec<usize>]) -> Result<Vec<Vec<usize>>, String> {
+    let mut seen = [false; NUM_KEYS];
+    let mut out = Vec::new();
+    for (g, keys) in groups.iter().enumerate() {
+        if keys.len() < 2 {
+            return Err(format!("Snap Tap の組 {} にはキーが 2 つ以上必要です", g + 1));
+        }
+        let mut group = Vec::new();
+        for &n in keys {
+            if !(1..=NUM_KEYS).contains(&n) {
+                return Err(format!("Snap Tap の組 {}: key{n:02} はありません", g + 1));
+            }
+            if seen[n - 1] {
+                return Err(format!("Snap Tap: key{n:02} が 2 つ以上の組に入っています"));
+            }
+            seen[n - 1] = true;
+            group.push(n - 1);
+        }
+        out.push(group);
+    }
+    Ok(out)
+}
+
 pub struct DriverConfig {
     pub analog: AnalogKeymap,
     pub hypershift: HypershiftConfig,
     pub dpad: DpadKeymap,
     pub actuation: Actuation,
+    pub rapid_trigger: RapidTrigger,
+    pub snap_tap: SnapTap,
     // None (the default, when config.toml has no [lighting] section) means
     // "don't touch the device's LEDs at all" — unlike the keymap/actuation
     // fields, lighting has no forced built-in default, since there's no
@@ -197,6 +279,11 @@ impl DriverConfig {
                 t_off: crate::T_OFF,
                 per_key: [None; NUM_KEYS],
             },
+            rapid_trigger: RapidTrigger {
+                global: RapidKey { enabled: false, down: RT_DEFAULT_DEPTH, up: RT_DEFAULT_DEPTH },
+                per_key: [None; NUM_KEYS],
+            },
+            snap_tap: SnapTap { enabled: false, groups: Vec::new() },
             lighting: None,
             layer_indicator: None,
             configui: ConfiguiSettings::default(),

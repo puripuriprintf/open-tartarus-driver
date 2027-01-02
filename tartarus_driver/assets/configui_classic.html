@@ -166,6 +166,8 @@
   .dkey.wheel { width: 76px; height: 40px; border-radius: 6px; }
   .dkey.dpad { width: 54px; height: 54px; }
   .dkey.hyper { width: 64px; height: 64px; border-radius: 50%; }
+  /* "レイヤー2 ホールド" fits the round button on two lines. */
+  :lang(ja) .dkey.hyper { padding: 2px; font-size: 0.68rem; }
   .dkey.key20 { width: 120px; height: 64px; border-radius: 14px; }
   .wheel-box {
     position: absolute;
@@ -281,6 +283,37 @@
   .check-label { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
   .check-label input { width: 1.1rem; height: 1.1rem; margin: 0; }
   .sens-legend { margin-top: 0.4rem; }
+  /* v1.1.4: rapid trigger (Actuation page) and Snap Tap (Customize page) */
+  .feature-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); gap: 1rem; margin-top: 1rem; align-items: start; }
+  .feature-panels .panel { margin: 0; }
+  .feature-head { display: flex; align-items: center; gap: 0.8rem; }
+  .feature-head h2 { margin: 0; }
+  .feature-head .switch-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .feature-lead { margin: 0.7rem 0 0.6rem; font-weight: 600; }
+  .feature-body.off { opacity: 0.5; }
+  .feature-body > .hint { margin: 0 0 0.3rem; }
+  .rt-row { display: grid; grid-template-columns: 9.5rem 1fr 4rem; align-items: center; gap: 0.7rem; margin: 0.35rem 0; }
+  .rt-row[hidden] { display: none; }
+  .rt-slider input[type="range"] { display: block; width: 100%; height: 1.6rem; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .rt-slider input[type="range"]:disabled { cursor: default; opacity: 0.45; }
+  .rt-scale { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
+  .rt-value { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .feature-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.7rem; }
+  .feature-body .check-label { margin-top: 0.4rem; }
+  .st-groups { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.2rem; }
+  .st-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding: 0.5rem 0.6rem; border: 1px solid var(--border); border-radius: 8px; }
+  .st-group.incomplete { border-style: dashed; }
+  .st-title { font-weight: 600; margin-right: 0.3rem; white-space: nowrap; }
+  .st-chip { display: inline-flex; align-items: center; gap: 0.1rem; padding: 0 0.1rem 0 0.6rem; height: 1.9rem; border: 1px solid var(--accent); border-radius: 999px; font-size: 0.85rem; white-space: nowrap; }
+  .st-chip-x { height: 1.6rem; padding: 0 0.4rem; border: none; background: transparent; color: var(--muted); font-size: 1rem; line-height: 1; }
+  .st-chip-x:hover { color: var(--text); }
+  .st-add { width: auto; max-width: 12rem; }
+  .st-remove { margin-left: auto; height: 1.9rem; padding: 0 0.6rem; }
+  .st-empty { margin: 0; }
+  #sens-editor .rt-key { border-top: 1px solid var(--border); margin-top: 0.6rem; padding-top: 0.6rem; }
+  #sens-editor .rt-row { grid-template-columns: auto 1fr 3.8rem; }
+  .editor-row.rt-unused { opacity: 0.45; }
+  .sens-device .dkey.rapid .val { color: var(--accent); }
   .calib-row button { padding: 0.4rem 1rem; font-size: 0.85rem; }
   td input[type="number"] { width: 4.5rem; }
   /* v1.1.0: a slider beside the number boxes with a wide range (addSlider). */
@@ -465,7 +498,8 @@
   .topbar .title-group { flex: 1 1 auto; min-width: 0; }
   .topbar h1 { flex: 0 1 auto; min-width: 0; font-size: 1.1rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
   .topbar .title-group > :not(h1) { flex-shrink: 0; }
-  .main-tabs button { width: 7.5rem; }
+  /* Tabs are at least 7.5rem; a longer name ("アクチュエーション") widens its tab. */
+  .main-tabs button { min-width: 7.5rem; white-space: nowrap; }
   /* Same control heights whatever the language/font fallback */
   button, select, input[type="number"], input[type="color"] { height: 2.1rem; line-height: 1.2; box-sizing: border-box; }
   .layer-tabs button, .view-switch button, .main-tabs button, .top-actions button { padding-top: 0; padding-bottom: 0; }
@@ -502,7 +536,7 @@
   .preset-tools[hidden] { display: none; }
   .preset-label { font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
   #preset-select { width: 12rem; padding: 0.3rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 0.85rem; }
-  .main-tabs .tab-tools button { width: auto; border: 1px solid var(--border); border-radius: 6px; padding: 0 0.7rem; color: var(--text); background: var(--panel); font-size: 1rem; line-height: 1; }
+  .main-tabs .tab-tools button { width: auto; min-width: 0; border: 1px solid var(--border); border-radius: 6px; padding: 0 0.7rem; color: var(--text); background: var(--panel); font-size: 1rem; line-height: 1; }
   .main-tabs .tab-tools button:hover { border-color: var(--accent); }
   .menu { position: fixed; z-index: 40; min-width: 16rem; max-width: 22rem; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 0.3rem; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
   .menu[hidden] { display: none; }
@@ -635,8 +669,8 @@
     </div>
   </header>
   <nav class="main-tabs" id="main-tabs">
-    <button type="button" data-main-tab="keys" data-i18n="tabKeys">Keys</button>
-    <button type="button" data-main-tab="sensitivity" data-i18n="tabSensitivity">Sensitivity</button>
+    <button type="button" data-main-tab="keys" data-i18n="tabKeys">Customize</button>
+    <button type="button" data-main-tab="sensitivity" data-i18n="tabSensitivity">Actuation</button>
     <button type="button" data-main-tab="lighting" data-i18n="tabLighting">Lighting</button>
     <button type="button" data-main-tab="settings" data-i18n="tabSettings">Settings</button>
     <div class="tab-tools">
@@ -663,9 +697,9 @@
     <div class="panel grow" id="layout-panel">
       <div class="panel-head">
         <div class="layer-tabs" id="layer-tabs">
-          <button type="button" data-tab-layer="0" data-i18n="thDefaultLayer">Default</button>
-          <button type="button" data-tab-layer="1" data-layer="1" data-i18n="thLayer1">Layer1</button>
-          <button type="button" data-tab-layer="2" data-layer="2" data-i18n="thLayer2">Layer2</button>
+          <button type="button" data-tab-layer="0" data-i18n="thDefaultLayer">Layer 1</button>
+          <button type="button" data-tab-layer="1" data-layer="1" data-i18n="thLayer1">Layer 2</button>
+          <button type="button" data-tab-layer="2" data-layer="2" data-i18n="thLayer2">Layer 3</button>
           <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintLayoutHtml"></p></details>
         </div>
         <div class="view-switch" id="view-switch">
@@ -719,6 +753,8 @@
         <div class="grid4" id="table-hyper"></div>
       </div>
     </div>
+    <!-- v1.1.4: Snap Tap, built by buildRapidSnapPanels. -->
+    <div class="feature-panels snap-panels" id="snap-panels"></div>
   </section>
 
   <!-- ===== Sensitivity tab ===== -->
@@ -801,6 +837,8 @@
         </table>
       </div>
     </div>
+    <!-- v1.1.4: rapid trigger, built by buildRapidSnapPanels. -->
+    <div class="feature-panels" id="feature-panels"></div>
   </section>
 
   <!-- ===== Lighting tab ===== -->
@@ -863,7 +901,7 @@
             </div>
             <div class="indicator-sub">
               <div class="field lamp-field" id="layer-indicator-lamps0-field">
-                <label data-i18n="labelLayer0Lamps">Default layer lamps</label>
+                <label data-i18n="labelLayer0Lamps">Layer 1</label>
                 <div class="lamp-checks" id="layer-indicator-lamps0">
                   <label><input type="checkbox" value="orange"><span data-i18n="optLampOrange">Orange</span></label>
                   <label><input type="checkbox" value="green"><span data-i18n="optLampGreen">Green</span></label>
@@ -871,7 +909,7 @@
                 </div>
               </div>
               <div class="field lamp-field" id="layer-indicator-lamps1-field">
-                <label data-i18n="labelLayer1Lamps">Layer1 lamps</label>
+                <label data-i18n="labelLayer1Lamps">Layer 2</label>
                 <div class="lamp-checks" id="layer-indicator-lamps1">
                   <label><input type="checkbox" value="orange"><span data-i18n="optLampOrange">Orange</span></label>
                   <label><input type="checkbox" value="green"><span data-i18n="optLampGreen">Green</span></label>
@@ -879,7 +917,7 @@
                 </div>
               </div>
               <div class="field lamp-field" id="layer-indicator-lamps2-field">
-                <label data-i18n="labelLayer2Lamps">Layer2 lamps</label>
+                <label data-i18n="labelLayer2Lamps">Layer 3</label>
                 <div class="lamp-checks" id="layer-indicator-lamps2">
                   <label><input type="checkbox" value="orange"><span data-i18n="optLampOrange">Orange</span></label>
                   <label><input type="checkbox" value="green"><span data-i18n="optLampGreen">Green</span></label>
@@ -887,11 +925,11 @@
                 </div>
               </div>
               <div class="field" id="layer-indicator-layer1-field">
-                <label data-i18n="labelLayer1Color">Layer1 color</label>
+                <label data-i18n="labelLayer1Color">Layer 2 key color</label>
                 <input type="color" id="layer-indicator-layer1">
               </div>
               <div class="field" id="layer-indicator-layer2-field">
-                <label data-i18n="labelLayer2Color">Layer2 color</label>
+                <label data-i18n="labelLayer2Color">Layer 3 key color</label>
                 <input type="color" id="layer-indicator-layer2">
               </div>
             </div>
@@ -954,8 +992,8 @@ const I18N = {
     deviceTag: "Tartarus Pro",
     deviceTagTitle: "The keypad plugged in.",
     panelAnalog: "Analog Keys (20 keys)",
-    tabKeys: "Keys",
-    tabSensitivity: "Sensitivity",
+    tabKeys: "Customize",
+    tabSensitivity: "Actuation",
     tabLighting: "Lighting",
     tabSettings: "Settings",
     panelLayout: "Key Layout",
@@ -988,9 +1026,9 @@ const I18N = {
     subtitleHtml: '"Save" applies the settings. If the driver is running, they take effect within about a second (no restart needed).',
     thKey: "Key",
     thAssignment: "Assigned Key",
-    thDefaultLayer: "Default Layer",
-    thLayer1: "Layer1",
-    thLayer2: "Layer2",
+    thDefaultLayer: "Layer 1",
+    thLayer1: "Layer 2",
+    thLayer2: "Layer 3",
     catBasic: "Keyboard",
     grpLetters: "Letters",
     grpDigits: "Digits",
@@ -1016,7 +1054,35 @@ const I18N = {
     thObservedMax: "Max seen",
     thOverride: "Per-key",
     labelPerKeyOverride: "Use its own thresholds for this key",
-    hintSensLayoutHtml: 'Each key shows its <b>Actuation point / Release point</b> (in color if set for that key alone).<br>While measuring, the fill is how deep it is pressed, the <b>solid line</b> the Actuation point and the <b>dashed line</b> the Release point. A key turns <b>green</b> while it counts as pressed.',
+    hintSensLayoutHtml: 'Each key shows its <b>Actuation point / Release point</b> (in color if set for that key alone), or <b>RT</b> and its rapid trigger sensitivity (mm) when rapid trigger is on for it.<br>While measuring, the fill is how deep it is pressed, the <b>solid line</b> the Actuation point and the <b>dashed line</b> the Release point. A key turns <b>green</b> while it counts as pressed.',
+    panelRapidTrigger: "Rapid Trigger",
+    panelSnapTap: "Snap Tap",
+    labelFeatureEnable: "Enable",
+    leadRapidTrigger: "Actuates and resets keys by the direction they move, not at fixed points.",
+    hintRtSensitivity: "How far a key has to move to actuate or reset.",
+    labelRtSensitivity: "Sensitivity",
+    labelRtDown: "Downstroke",
+    labelRtUp: "Upstroke",
+    rtLow: "1.0 mm (low)",
+    rtHigh: "0.1 mm (high)",
+    labelRtSeparate: "Set the upstroke and downstroke sensitivity separately",
+    btnRtSyncAll: "Sync the settings to all keys",
+    btnRtSyncSelected: "Sync the settings to the selected key ({key})",
+    labelRtKey: "Rapid Trigger",
+    optRtGlobal: "Use the settings above",
+    optRtOn: "On (its own sensitivity)",
+    optRtOff: "Off",
+    hintRapidTriggerHtml: 'A key with rapid trigger on is pressed once it moves down by the sensitivity from where it last came back up, and let go once it moves up by the sensitivity from where it went deepest, wherever that is in its travel. So it can be pressed again without letting go all the way.<br>• Its actuation and release points aren\'t used.<br>• The mm are approximate: this driver takes a key pressed all the way as about 4.0 mm (Razer doesn\'t publish the travel).<br>• Set a key on its own in its settings beside the picture above. "Sync the settings to…" makes keys use these settings again.<br>• A lower value reacts to smaller movements but may be set off by a light touch.',
+    leadSnapTap: "Keeps the chosen keys from registering together: the key pressed last overrides the one held before it.",
+    hintSnapTapTest: "To test Snap Tap, hold one key of a group and press another key of it over and over.",
+    hintSnapTapHtml: 'In each group, only the key pressed last sends its key. Let go of it while another key of the group is still held, and that one sends again.<br>• Make as many groups as you like; a key can be in one group only. A group needs 2 keys or more.<br>• It works on every layer, with whatever the keys are assigned.',
+    btnStAddGroup: "+ Add a group",
+    stGroup: "Group {n}",
+    stAddKey: "Add a key…",
+    stRemoveKey: "Remove {key}",
+    stRemoveGroup: "Remove this group",
+    stIncomplete: "A group needs 2 keys or more; this one isn't saved yet.",
+    stEmpty: "No groups yet.",
     thTOn: "Actuation point",
     thTOff: "Release point",
     hintCalibrationHtml: 'Click it, then press keys on the Tartarus: the current depth and the deepest so far are shown. Use them to choose the values.<br>While measuring, the Tartarus types nothing.',
@@ -1052,15 +1118,15 @@ const I18N = {
     optIndicatorLamp: "Side lamps",
     optIndicatorKeys: "Key lighting",
     optIndicatorBoth: "Both",
-    labelLayer0Lamps: "Default layer",
-    labelLayer1Lamps: "Layer1",
-    labelLayer2Lamps: "Layer2",
+    labelLayer0Lamps: "Layer 1",
+    labelLayer1Lamps: "Layer 2",
+    labelLayer2Lamps: "Layer 3",
     optLampOrange: "Orange",
     optLampGreen: "Green",
     optLampBlue: "Blue",
-    labelLayer1Color: "Layer1 key color",
-    labelLayer2Color: "Layer2 key color",
-    hintLayerIndicatorHtml: 'When on, the keypad shows which layer is in use.<br><b>Side lamps</b>: the lamps ticked for the layer in use (orange, green, blue, on the side of the keypad) light, Default included; all go out when the driver quits.<br><b>Key lighting</b>: the keys light in the color chosen for that layer; back on Default they return to the Lighting setting (spectrum when that is "Don\'t change").',
+    labelLayer1Color: "Layer 2 key color",
+    labelLayer2Color: "Layer 3 key color",
+    hintLayerIndicatorHtml: 'When on, the keypad shows which layer is in use.<br><b>Side lamps</b>: the lamps ticked for the layer in use (orange, green, blue, on the side of the keypad) light, Layer 1 included; all go out when the driver quits.<br><b>Key lighting</b>: the keys light in the color chosen for that layer; back on Layer 1 they return to the Lighting setting (spectrum when that is "Don\'t change").',
     btnSave: "Save",
     presetLabel: "Preset",
     presetNone: "(none picked)",
@@ -1099,7 +1165,7 @@ const I18N = {
     dlgImportedActive: "\"{name}\" is now in use.",
     dlgImportedAll: " Every assignment came across.",
     dlgImportedExcept: " Every assignment came across except:",
-    dlgImportedKept: "Lighting, sensitivity and Layer2 were kept from your current settings, and so was the Hyper Response button unless the file assigns it.",
+    dlgImportedKept: "Lighting, actuation and Layer 3 were kept from your current settings, and so was the Hyper Response button unless the file assigns it.",
     quoteName: "\"{name}\"",
     listSep: ", ",
     statusPresetSwitched: "Now using \"{name}\".",
@@ -1121,7 +1187,7 @@ const I18N = {
     impSingleNoLayers: "the D-pad, the wheel and Hyper Response work the same on every layer here, so its Hypershift assignment was left out",
     impNoControl: "this control has no counterpart here",
     impCapsLock: "key11 is Caps Lock by default in Synapse, which this driver can't send; it kept its current assignment",
-    impHyperSet: "Hyper Response was set to \"Layer1 while held\" so the Hypershift assignments can be used",
+    impHyperSet: "Hyper Response was set to \"Layer 2 while held\" so the Hypershift assignments can be used",
     autostartLabel: "Start with Windows",
     autostartElsewhereHint: "A tartarus_driver.exe in another folder is set to start with Windows. Untick and tick this again to use the one in this folder instead.",
     panelDriver: "Driver",
@@ -1203,8 +1269,8 @@ const I18N = {
     deviceTag: "Tartarus Pro",
     deviceTagTitle: "接続中のキーパッドです。",
     panelAnalog: "アナログキー（20 キー）",
-    tabKeys: "キー割り当て",
-    tabSensitivity: "キー感度",
+    tabKeys: "カスタマイズ",
+    tabSensitivity: "アクチュエーション",
     tabLighting: "ライティング",
     tabSettings: "設定",
     panelLayout: "キー配置",
@@ -1237,9 +1303,9 @@ const I18N = {
     subtitleHtml: "「保存」を押すと設定が適用されます。ドライバーの実行中なら約 1 秒で切り替わり、再起動は不要です。",
     thKey: "キー",
     thAssignment: "割り当て",
-    thDefaultLayer: "通常レイヤー",
-    thLayer1: "Layer1",
-    thLayer2: "Layer2",
+    thDefaultLayer: "レイヤー1",
+    thLayer1: "レイヤー2",
+    thLayer2: "レイヤー3",
     catBasic: "キーボード",
     grpLetters: "英字",
     grpDigits: "数字",
@@ -1265,7 +1331,35 @@ const I18N = {
     thObservedMax: "最大値",
     thOverride: "個別設定",
     labelPerKeyOverride: "このキーだけ個別に設定",
-    hintSensLayoutHtml: "各キーの数字は<b>押したと判定する深さ / 離したと判定する深さ</b>です（色付きのキーは個別に設定しています）。<br>測定中は、塗りつぶしが現在の深さ、<b>実線</b>が押したと判定する深さ、<b>点線</b>が離したと判定する深さを表します。押したと判定されると<b>緑</b>になります。",
+    hintSensLayoutHtml: "各キーの数字は<b>押したと判定する深さ / 離したと判定する深さ</b>です（色付きのキーは個別に設定しています）。高速トリガーがオンのキーは、<b>RT</b> と感度（mm）を表します。<br>測定中は、塗りつぶしが現在の深さ、<b>実線</b>が押したと判定する深さ、<b>点線</b>が離したと判定する深さを表します。押したと判定されると<b>緑</b>になります。",
+    panelRapidTrigger: "高速トリガー",
+    panelSnapTap: "Snap Tap",
+    labelFeatureEnable: "有効にする",
+    leadRapidTrigger: "固定ポイントではなく、移動方向に基づいてキーのアクチュエーションとリセットを行います。",
+    hintRtSensitivity: "キーのアクチュエーションまたはリセットに必要な動作量を設定します。",
+    labelRtSensitivity: "感度",
+    labelRtDown: "ダウンストローク",
+    labelRtUp: "アップストローク",
+    rtLow: "1.0 mm (低)",
+    rtHigh: "0.1 mm (高)",
+    labelRtSeparate: "アップストローク/ダウンストロークの感度を個別設定",
+    btnRtSyncAll: "設定をすべてのキーに同期",
+    btnRtSyncSelected: "設定を選択したキーに同期（{key}）",
+    labelRtKey: "高速トリガー",
+    optRtGlobal: "上の設定を使う",
+    optRtOn: "オン（このキーだけの感度）",
+    optRtOff: "オフ",
+    hintRapidTriggerHtml: "高速トリガーがオンのキーは、最後に戻したところから感度の分だけ押し込むと押したと判定し、いちばん深く押したところから感度の分だけ戻すと離したと判定します。キーのどの深さでも判定するので、最後まで戻さなくても、もう一度押せます。<br>・このキーでは「押したと判定する深さ」「離したと判定する深さ」は使いません。<br>・mm はおおよその値です。キーをいちばん奥まで押したときを約 4.0 mm としています（Razer はキーの深さを公開していません）。<br>・キーごとの設定は、上の配置図でキーを選んで、右の欄で変えます。「設定を…に同期」を押すと、そのキーはこの設定に戻ります。<br>・値を小さくするほど小さな動きで反応しますが、軽く触れただけで入力されることもあります。",
+    leadSnapTap: "選んだキーが同時に入力されないようにします。あとから押したキーが、先に押していたキーより優先されます。",
+    hintSnapTapTest: "試すときは、組のキーを 1 つ押したまま、同じ組の別のキーを何度も押します。",
+    hintSnapTapHtml: "組ごとに、最後に押したキーだけが入力されます。そのキーを離したとき、同じ組にまだ押しているキーがあれば、そのキーの入力に戻ります。<br>・組はいくつでも作れます。1 つのキーは 1 つの組にしか入れられません。組にはキーが 2 つ以上必要です。<br>・どのレイヤーでも、そのキーに割り当てたキーで働きます。",
+    btnStAddGroup: "＋ 組を追加",
+    stGroup: "組 {n}",
+    stAddKey: "キーを追加…",
+    stRemoveKey: "{key} を外す",
+    stRemoveGroup: "この組を消す",
+    stIncomplete: "組にはキーが 2 つ以上必要です。この組はまだ保存されません。",
+    stEmpty: "まだ組はありません。",
     thTOn: "押したと判定",
     thTOff: "離したと判定",
     hintCalibrationHtml: "測定を始めてから Tartarus のキーを押し込むと、現在の深さとこれまでの最大値が表示されます。値を決める目安にしてください。<br>測定中は、Tartarus のキーを押しても入力されません。",
@@ -1301,15 +1395,15 @@ const I18N = {
     optIndicatorLamp: "側面のランプ",
     optIndicatorKeys: "キーの照明",
     optIndicatorBoth: "両方",
-    labelLayer0Lamps: "通常レイヤー",
-    labelLayer1Lamps: "Layer1",
-    labelLayer2Lamps: "Layer2",
+    labelLayer0Lamps: "レイヤー1",
+    labelLayer1Lamps: "レイヤー2",
+    labelLayer2Lamps: "レイヤー3",
     optLampOrange: "オレンジ",
     optLampGreen: "グリーン",
     optLampBlue: "ブルー",
-    labelLayer1Color: "Layer1 のキーの色",
-    labelLayer2Color: "Layer2 のキーの色",
-    hintLayerIndicatorHtml: "有効にすると、使用中のレイヤーがわかるように光らせます。<br><b>側面のランプ</b>：側面にあるオレンジ・グリーン・ブルーのランプのうち、現在のレイヤー（通常レイヤーを含む）でチェックしたものが点灯します。ドライバーを終了すると、すべて消灯します。<br><b>キーの照明</b>：そのレイヤーで選んだ色でキーが光ります。通常レイヤーに戻ると「ライティング」の設定に戻ります（「変更しない」のときは「虹色に変化」）。",
+    labelLayer1Color: "レイヤー2 のキーの色",
+    labelLayer2Color: "レイヤー3 のキーの色",
+    hintLayerIndicatorHtml: "有効にすると、使用中のレイヤーがわかるように光らせます。<br><b>側面のランプ</b>：側面にあるオレンジ・グリーン・ブルーのランプのうち、現在のレイヤー（レイヤー1 を含む）でチェックしたものが点灯します。ドライバーを終了すると、すべて消灯します。<br><b>キーの照明</b>：そのレイヤーで選んだ色でキーが光ります。レイヤー1 に戻ると「ライティング」の設定に戻ります（「変更しない」のときは「虹色に変化」）。",
     btnSave: "保存",
     presetLabel: "プリセット",
     presetNone: "（未選択）",
@@ -1348,7 +1442,7 @@ const I18N = {
     dlgImportedActive: "「{name}」に切り替えました。",
     dlgImportedAll: "すべての割り当てを取り込みました。",
     dlgImportedExcept: "次のもの以外の割り当てを取り込みました。",
-    dlgImportedKept: "ライティング・キー感度・Layer2 は現在の設定のままです。Hyper Response ボタンも、ファイルで割り当てられていなければ現在の設定のままです。",
+    dlgImportedKept: "ライティング・アクチュエーション・レイヤー3 は現在の設定のままです。Hyper Response ボタンも、ファイルで割り当てられていなければ現在の設定のままです。",
     quoteName: "「{name}」",
     listSep: "",
     statusPresetSwitched: "「{name}」に切り替えました。",
@@ -1370,7 +1464,7 @@ const I18N = {
     impSingleNoLayers: "十字キー・ホイール・Hyper Response はレイヤーごとに設定できないため、Hypershift の割り当ては使いませんでした",
     impNoControl: "対応するボタンがありません",
     impCapsLock: "key11 は Synapse では Caps Lock ですが、このドライバーでは送信できないため、現在の割り当てのままにしました",
-    impHyperSet: "Hypershift の割り当てを使うため、Hyper Response を「押している間 Layer1」にしました",
+    impHyperSet: "Hypershift の割り当てを使うため、Hyper Response を「押している間レイヤー2」にしました",
     autostartLabel: "Windows 起動時に開始",
     autostartElsewhereHint: "別のフォルダーにある tartarus_driver.exe が登録されています。チェックを一度外して付け直すと、このフォルダーの exe に切り替わります。",
     panelDriver: "ドライバー",
@@ -1476,6 +1570,7 @@ function applyLanguage(lang) {
   if (state.analog.length) {
     refreshDevice();
     renderEditor();
+    renderRapidSnap();
     if (currentView === 'table') buildTableView();
   }
 }
@@ -1712,6 +1807,8 @@ function applyDevice(info) {
     }
     Object.assign(I18N[lang], V2_TEXT[lang] || V2_TEXT.en);
   }
+  // Nothing on the Actuation page applies to plain on/off keys (Snap Tap
+  // is on the Customize page).
   document.querySelector('#main-tabs [data-main-tab="sensitivity"]').hidden = true;
   if (document.querySelector('.section.active')?.dataset.section === 'sensitivity') setMainTab('keys');
 }
@@ -1771,6 +1868,7 @@ function applyConfigToPage(config) {
   document.getElementById('t-off').value = config.t_off;
   buildPerKeyActuationTable(config);
   buildSensDevice();
+  applyRapidSnapConfig(config);
 
   document.getElementById('lighting-effect').value = config.lighting_effect;
   document.getElementById('lighting-color').value = '#' + config.lighting_color;
@@ -1956,8 +2054,8 @@ const KEY_LABELS = {
     MOUSE_LEFT: 'Left Click', MOUSE_RIGHT: 'Right Click', MOUSE_MIDDLE: 'Middle Click',
     MOUSE_BACK: 'Back Button', MOUSE_FORWARD: 'Forward Button',
     WHEEL_UP: 'Wheel Up', WHEEL_DOWN: 'Wheel Down', WHEEL_LEFT: 'Wheel Left', WHEEL_RIGHT: 'Wheel Right',
-    LAYER1_HOLD: 'Layer1 while held', LAYER2_HOLD: 'Layer2 while held',
-    LAYER1_TOGGLE: 'Toggle Layer1 on each press', LAYER2_TOGGLE: 'Toggle Layer2 on each press',
+    LAYER1_HOLD: 'Layer 2 while held', LAYER2_HOLD: 'Layer 3 while held',
+    LAYER1_TOGGLE: 'Toggle Layer 2 on each press', LAYER2_TOGGLE: 'Toggle Layer 3 on each press',
     LAYER_NEXT: 'Next layer on each press',
     NONE: 'No assignment',
     PLUS: '+',
@@ -1974,8 +2072,8 @@ const KEY_LABELS = {
     MOUSE_LEFT: '左クリック', MOUSE_RIGHT: '右クリック', MOUSE_MIDDLE: '中クリック',
     MOUSE_BACK: '戻るボタン', MOUSE_FORWARD: '進むボタン',
     WHEEL_UP: 'ホイール上', WHEEL_DOWN: 'ホイール下', WHEEL_LEFT: 'ホイール左', WHEEL_RIGHT: 'ホイール右',
-    LAYER1_HOLD: '押している間 Layer1', LAYER2_HOLD: '押している間 Layer2',
-    LAYER1_TOGGLE: '押すたびに Layer1 オン/オフ', LAYER2_TOGGLE: '押すたびに Layer2 オン/オフ',
+    LAYER1_HOLD: '押している間レイヤー2', LAYER2_HOLD: '押している間レイヤー3',
+    LAYER1_TOGGLE: '押すたびにレイヤー2 オン/オフ', LAYER2_TOGGLE: '押すたびにレイヤー3 オン/オフ',
     LAYER_NEXT: '押すたびに次のレイヤー',
     NONE: '割り当てなし',
     PLUS: '+',
@@ -1995,16 +2093,18 @@ const KEY_SHORT_LABELS = {
     LEFT: '←', UP: '↑', RIGHT: '→', DOWN: '↓', BACKSPACE: 'BS', PAGEUP: 'PgUp', PAGEDOWN: 'PgDn',
     INSERT: 'Ins', DELETE: 'Del', MEDIA_PREV: 'Prev Track', VOLUME_DOWN: 'Vol −', VOLUME_UP: 'Vol +',
     MOUSE_BACK: 'Back', MOUSE_FORWARD: 'Forward',
-    LAYER1_HOLD: 'Hold Layer1', LAYER2_HOLD: 'Hold Layer2', LAYER1_TOGGLE: 'Toggle Layer1',
-    LAYER2_TOGGLE: 'Toggle Layer2', LAYER_NEXT: 'Next Layer', NONE: '—',
+    // \u00a0 keeps "Layer 2" on one line on the small keys.
+    LAYER1_HOLD: 'Hold Layer\u00a02', LAYER2_HOLD: 'Hold Layer\u00a03', LAYER1_TOGGLE: 'Toggle Layer\u00a02',
+    LAYER2_TOGGLE: 'Toggle Layer\u00a03', LAYER_NEXT: 'Next Layer', NONE: '—',
     ...numpadLabels('Num'),
   },
   ja: {
     LEFT: '←', UP: '↑', RIGHT: '→', DOWN: '↓', BACKSPACE: 'BS', PAGEUP: 'PgUp', PAGEDOWN: 'PgDn',
     INSERT: 'Ins', DELETE: 'Del', VOLUME_DOWN: '音量 −', VOLUME_UP: '音量 ＋',
     MOUSE_BACK: '戻る', MOUSE_FORWARD: '進む',
-    LAYER1_HOLD: 'Layer1 ホールド', LAYER2_HOLD: 'Layer2 ホールド', LAYER1_TOGGLE: 'Layer1 切替',
-    LAYER2_TOGGLE: 'Layer2 切替', LAYER_NEXT: '次のレイヤー', NONE: '—',
+    // \u2060 keeps "レイヤー2" on one line on the small keys.
+    LAYER1_HOLD: 'レイヤー\u20602 ホールド', LAYER2_HOLD: 'レイヤー\u20603 ホールド', LAYER1_TOGGLE: 'レイヤー\u20602 切替',
+    LAYER2_TOGGLE: 'レイヤー\u20603 切替', LAYER_NEXT: '次のレイヤー', NONE: '—',
     ...numpadLabels('Num'),
   },
 };
@@ -2683,7 +2783,10 @@ function refreshSensDevice() {
     const th = sensThresholds(i);
     btn.classList.toggle('selected', i === sensSelected);
     btn.classList.toggle('override', th.own);
-    btn.querySelector('.val').textContent = th.tOn + ' / ' + th.tOff;
+    const rt = rtForKey(i);
+    btn.classList.toggle('rapid', rt.enabled);
+    btn.classList.toggle('rapid-own', rtState.perKey[i] !== null);
+    btn.querySelector('.val').textContent = rt.enabled ? 'RT ' + rtDepthToMm(rt.down).toFixed(1) : th.tOn + ' / ' + th.tOff;
     btn.querySelector('.sens-line.on').style.bottom = clampPct(th.tOn) + '%';
     btn.querySelector('.sens-line.off').style.bottom = clampPct(th.tOff) + '%';
     btn.title = 'key' + String(i + 1).padStart(2, '0') + '  ' + t('thTOn') + ' ' + th.tOn + ' / ' + t('thTOff') + ' ' + th.tOff;
@@ -2694,9 +2797,8 @@ function refreshSensDevice() {
 function updateSensDepth(i, depth) {
   sensDepth[i] = depth;
   const th = sensThresholds(i);
-  // Same hysteresis as the driver: pressed at >= t_on, released below t_off.
-  if (depth >= th.tOn) sensPressed[i] = true;
-  else if (depth < th.tOff) sensPressed[i] = false;
+  // Pressed as the driver decides it (the fixed points, or rapid trigger).
+  sensPressed[i] = rtPressed(i, sensPressed[i], depth, th.tOn, th.tOff);
   const btn = document.querySelector('#sens-device .dkey[data-index="' + i + '"]');
   if (btn) {
     btn.querySelector('.sens-fill').style.height = clampPct(depth) + '%';
@@ -2728,6 +2830,7 @@ function renderSensEditor() {
   document.getElementById('sens-ed-bar').style.width = clampPct(sensDepth[i]) + '%';
   document.getElementById('sens-ed-bar').classList.toggle('pressed', sensPressed[i]);
   document.getElementById('sens-ed-max').textContent = observedMax[i];
+  renderRtKey();
 }
 
 function wireSensEditor() {
@@ -2748,6 +2851,281 @@ function wireSensEditor() {
   document.querySelectorAll('#sens-view-switch button').forEach(b => {
     b.addEventListener('click', () => setSensView(b.dataset.sensView));
   });
+}
+
+// ---- Rapid trigger and Snap Tap (v1.1.4) ----
+// Both live on the Actuation page, in panels built here (the same on both
+// pages). Rapid trigger: a global setting plus, per key, "follow the global
+// one" / its own on/off and sensitivity (in the key's editor beside the
+// picture). Snap Tap: groups of keys, of which only the one pressed last
+// sends. The driver keeps the sensitivities on its 0-255 depth scale; here
+// they show in mm, taking 255 as about RT_FULL_TRAVEL_MM (Razer doesn't
+// publish the Tartarus Pro's travel), in steps of 0.1 mm from 0.1 to 1.0.
+const RT_FULL_TRAVEL_MM = 4.0;
+const RT_DEFAULT_DEPTH = 26;
+const rtState = { enabled: false, down: RT_DEFAULT_DEPTH, up: RT_DEFAULT_DEPTH, separate: false, perKey: new Array(NUM_KEYS).fill(null) };
+const stState = { enabled: false, groups: [] };
+
+const rtDepthToMm = d => Math.round(d * RT_FULL_TRAVEL_MM / 255 * 10) / 10;
+const rtMmToDepth = mm => Math.max(1, Math.min(64, Math.round(mm * 255 / RT_FULL_TRAVEL_MM)));
+const rtMmText = d => rtDepthToMm(d).toFixed(1) + ' mm';
+// The sliders run from 1.0 mm (low sensitivity) on the left to 0.1 mm
+// (high) on the right, like Synapse: slider value 1..10 = (11 - v) / 10 mm.
+const rtSliderFromDepth = d => 11 - Math.max(1, Math.min(10, Math.round(rtDepthToMm(d) * 10)));
+const rtDepthFromSlider = v => rtMmToDepth((11 - Number(v)) / 10);
+
+function rtForKey(i) {
+  return rtState.perKey[i] || { enabled: rtState.enabled, down: rtState.down, up: rtState.up };
+}
+
+function el(tag, props = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k === 'i18n') e.dataset.i18n = v;
+    else if (k === 'i18nHtml') e.dataset.i18nHtml = v;
+    else if (k in e) e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  e.append(...children);
+  return e;
+}
+
+// One slider row: label, slider between its two ends, value in mm.
+function rtSliderRow(id, labelKey) {
+  const input = el('input', { type: 'range', id, min: 1, max: 10, step: 1 });
+  return el('div', { class: 'rt-row', id: id + '-row' },
+    el('span', { class: 'row-label', i18n: labelKey }),
+    el('div', { class: 'rt-slider' },
+      input,
+      el('div', { class: 'rt-scale' }, el('span', { i18n: 'rtLow' }), el('span', { i18n: 'rtHigh' }))),
+    el('output', { class: 'rt-value', id: id + '-out' }));
+}
+
+function featureHead(titleKey, switchId, helpKey) {
+  return el('div', { class: 'feature-head' },
+    el('h2', { i18n: titleKey }),
+    el('label', { class: 'switch' }, el('input', { type: 'checkbox', role: 'switch', id: switchId }), el('span', { class: 'switch-text', i18n: 'labelFeatureEnable' })),
+    el('details', { class: 'help' }, el('summary', {}, '?'), el('p', { class: 'hint', i18nHtml: helpKey })));
+}
+
+function buildRapidSnapPanels() {
+  const host = document.getElementById('feature-panels');
+  if (!host) return;
+  const rt = el('div', { class: 'panel feature-panel', id: 'rt-panel' },
+    featureHead('panelRapidTrigger', 'rt-enabled', 'hintRapidTriggerHtml'),
+    el('p', { class: 'feature-lead', i18n: 'leadRapidTrigger' }),
+    el('div', { class: 'feature-body', id: 'rt-body' },
+      el('p', { class: 'hint', i18n: 'hintRtSensitivity' }),
+      rtSliderRow('rt-both', 'labelRtSensitivity'),
+      rtSliderRow('rt-down', 'labelRtDown'),
+      rtSliderRow('rt-up', 'labelRtUp'),
+      el('label', { class: 'check-label' }, el('input', { type: 'checkbox', id: 'rt-separate' }), el('span', { i18n: 'labelRtSeparate' })),
+      el('div', { class: 'feature-actions' },
+        el('button', { type: 'button', class: 'secondary', id: 'rt-sync-all', i18n: 'btnRtSyncAll' }),
+        el('button', { type: 'button', class: 'secondary', id: 'rt-sync-selected' }))));
+  const st = el('div', { class: 'panel feature-panel', id: 'st-panel' },
+    featureHead('panelSnapTap', 'st-enabled', 'hintSnapTapHtml'),
+    el('p', { class: 'feature-lead', i18n: 'leadSnapTap' }),
+    el('div', { class: 'feature-body', id: 'st-body' },
+      el('div', { class: 'st-groups', id: 'st-groups' }),
+      el('div', { class: 'feature-actions' }, el('button', { type: 'button', class: 'secondary', id: 'st-add-group', i18n: 'btnStAddGroup' })),
+      el('p', { class: 'hint', i18n: 'hintSnapTapTest' })));
+  host.replaceChildren(rt);
+  // Snap Tap is set on the Customize page.
+  const snapHost = document.getElementById('snap-panels');
+  if (snapHost) snapHost.replaceChildren(st); else host.append(st);
+  // The groups show each key's Layer 1 assignment: keep them in step when
+  // the assignments change on the same page.
+  let snapSig = '';
+  let snapQueued = false;
+  const snapCheck = () => {
+    if (snapQueued) return;
+    snapQueued = true;
+    setTimeout(() => {
+      snapQueued = false;
+      const sig = (state.analog[0] || []).join('\u0001');
+      if (sig !== snapSig) { snapSig = sig; renderSnapGroups(); }
+    }, 0);
+  };
+  for (const type of ['change', 'click', 'keyup']) document.addEventListener(type, snapCheck, true);
+
+  document.getElementById('rt-enabled').addEventListener('change', (e) => { rtState.enabled = e.target.checked; renderRapidSnap(); });
+  document.getElementById('rt-separate').addEventListener('change', (e) => {
+    rtState.separate = e.target.checked;
+    if (!rtState.separate) rtState.up = rtState.down;
+    renderRapidSnap();
+  });
+  document.getElementById('rt-both').addEventListener('input', (e) => { rtState.down = rtState.up = rtDepthFromSlider(e.target.value); renderRapidSnap(); });
+  document.getElementById('rt-down').addEventListener('input', (e) => { rtState.down = rtDepthFromSlider(e.target.value); renderRapidSnap(); });
+  document.getElementById('rt-up').addEventListener('input', (e) => { rtState.up = rtDepthFromSlider(e.target.value); renderRapidSnap(); });
+  document.getElementById('rt-sync-all').addEventListener('click', () => { rtState.perKey.fill(null); renderRapidSnap(); });
+  document.getElementById('rt-sync-selected').addEventListener('click', () => { rtState.perKey[sensSelected] = null; renderRapidSnap(); });
+  document.getElementById('st-enabled').addEventListener('change', (e) => { stState.enabled = e.target.checked; renderRapidSnap(); });
+  document.getElementById('st-add-group').addEventListener('click', () => { stState.groups.push([]); renderRapidSnap(); });
+
+  // The key's own rapid trigger, in its editor beside the picture.
+  const editor = document.getElementById('sens-editor');
+  const legend = editor && editor.querySelector('.sens-legend');
+  if (editor) {
+    const mode = el('select', { id: 'rt-key-mode' },
+      el('option', { value: 'global', i18n: 'optRtGlobal' }),
+      el('option', { value: 'on', i18n: 'optRtOn' }),
+      el('option', { value: 'off', i18n: 'optRtOff' }));
+    const block = el('div', { class: 'rt-key', id: 'rt-key' },
+      el('div', { class: 'editor-row' }, el('span', { class: 'row-label', i18n: 'labelRtKey' }), mode),
+      rtSliderRow('rt-key-down', 'labelRtDown'),
+      rtSliderRow('rt-key-up', 'labelRtUp'));
+    editor.insertBefore(block, legend);
+    mode.addEventListener('change', () => {
+      const i = sensSelected;
+      const cur = rtForKey(i);
+      rtState.perKey[i] = mode.value === 'global' ? null : { enabled: mode.value === 'on', down: cur.down, up: cur.up };
+      renderRapidSnap();
+    });
+    for (const [id, field] of [['rt-key-down', 'down'], ['rt-key-up', 'up']]) {
+      document.getElementById(id).addEventListener('input', (e) => {
+        const k = rtState.perKey[sensSelected];
+        if (k) k[field] = rtDepthFromSlider(e.target.value);
+        renderRapidSnap();
+      });
+    }
+  }
+}
+
+function setSlider(id, depth) {
+  const input = document.getElementById(id);
+  if (!input) return;
+  if (document.activeElement !== input || rtDepthFromSlider(input.value) !== depth) input.value = rtSliderFromDepth(depth);
+  document.getElementById(id + '-out').textContent = rtMmText(depth);
+}
+
+// The key's name and what it sends on Layer 1, for the Snap Tap lists.
+function stKeyText(i) {
+  return 'key' + String(i + 1).padStart(2, '0') + ' (' + shortName(state.analog[0]?.[i] ?? 'NONE') + ')';
+}
+
+function renderSnapGroups() {
+  const host = document.getElementById('st-groups');
+  if (!host) return;
+  const used = new Set(stState.groups.flat());
+  const rows = stState.groups.map((group, g) => {
+    const chips = group.map(i => {
+      const x = el('button', { type: 'button', class: 'st-chip-x', title: t('stRemoveKey').replace('{key}', 'key' + String(i + 1).padStart(2, '0')) }, '×');
+      x.addEventListener('click', () => { group.splice(group.indexOf(i), 1); renderRapidSnap(); });
+      return el('span', { class: 'st-chip' }, stKeyText(i), x);
+    });
+    const add = el('select', { class: 'st-add' }, el('option', { value: '' }, t('stAddKey')));
+    for (let i = 0; i < NUM_KEYS; i++) {
+      if (!used.has(i)) add.append(el('option', { value: String(i) }, stKeyText(i)));
+    }
+    add.disabled = add.options.length < 2;
+    add.addEventListener('change', () => {
+      if (add.value === '') return;
+      group.push(Number(add.value));
+      group.sort((a, b) => a - b);
+      renderRapidSnap();
+    });
+    const remove = el('button', { type: 'button', class: 'secondary st-remove', title: t('stRemoveGroup') }, '×');
+    remove.addEventListener('click', () => { stState.groups.splice(g, 1); renderRapidSnap(); });
+    const row = el('div', { class: 'st-group' + (group.length < 2 ? ' incomplete' : '') },
+      el('span', { class: 'st-title' }, t('stGroup').replace('{n}', g + 1)), ...chips, add, remove);
+    if (group.length < 2) row.title = t('stIncomplete');
+    return row;
+  });
+  if (!rows.length) rows.push(el('p', { class: 'hint st-empty' }, t('stEmpty')));
+  host.replaceChildren(...rows);
+}
+
+// The global panels; then the picture and the key's editor.
+function renderRapidSnap() {
+  if (!document.getElementById('rt-panel')) return;
+  document.getElementById('rt-enabled').checked = rtState.enabled;
+  document.getElementById('rt-separate').checked = rtState.separate;
+  document.getElementById('rt-both-row').hidden = rtState.separate;
+  document.getElementById('rt-down-row').hidden = !rtState.separate;
+  document.getElementById('rt-up-row').hidden = !rtState.separate;
+  setSlider('rt-both', rtState.down);
+  setSlider('rt-down', rtState.down);
+  setSlider('rt-up', rtState.up);
+  document.getElementById('rt-body').classList.toggle('off', !rtState.enabled);
+  document.getElementById('rt-sync-all').disabled = rtState.perKey.every(k => k === null);
+  document.getElementById('st-enabled').checked = stState.enabled;
+  document.getElementById('st-body').classList.toggle('off', !stState.enabled);
+  renderSnapGroups();
+  refreshSensDevice(); // -> renderSensEditor -> renderRtKey
+  if (typeof updateDirty === 'function') updateDirty();
+}
+
+// The selected key's rapid trigger, in its editor.
+function renderRtKey() {
+  const mode = document.getElementById('rt-key-mode');
+  if (!mode) return;
+  const own = rtState.perKey[sensSelected];
+  const name = 'key' + String(sensSelected + 1).padStart(2, '0');
+  const sel = document.getElementById('rt-sync-selected');
+  sel.textContent = t('btnRtSyncSelected').replace('{key}', name);
+  sel.disabled = own === null;
+  mode.value = own ? (own.enabled ? 'on' : 'off') : 'global';
+  const k = rtForKey(sensSelected);
+  setSlider('rt-key-down', k.down);
+  setSlider('rt-key-up', k.up);
+  for (const id of ['rt-key-down', 'rt-key-up']) {
+    document.getElementById(id).disabled = !own || !own.enabled;
+    document.getElementById(id + '-row').hidden = !k.enabled;
+  }
+  // The key's own points don't apply while rapid trigger is on for it.
+  for (const id of ['sens-ed-ton', 'sens-ed-toff']) {
+    const input = document.getElementById(id);
+    if (input) input.closest('.editor-row').classList.toggle('rt-unused', k.enabled);
+  }
+}
+
+function applyRapidSnapConfig(config) {
+  const rt = config.rapid_trigger || {};
+  rtState.enabled = !!rt.enabled;
+  rtState.down = rt.down || RT_DEFAULT_DEPTH;
+  rtState.up = rt.up || RT_DEFAULT_DEPTH;
+  rtState.separate = rtState.down !== rtState.up;
+  rtState.perKey = padKeys(rt.per_key, null).map(k => (k ? { enabled: !!k.enabled, down: k.down, up: k.up } : null));
+  const st = config.snap_tap || {};
+  stState.enabled = !!st.enabled;
+  stState.groups = (st.groups || []).map(g => g.map(n => n - 1).filter(i => i >= 0 && i < NUM_KEYS));
+  renderRapidSnap();
+}
+
+function collectRapidSnap() {
+  return {
+    rapid_trigger: {
+      enabled: rtState.enabled,
+      down: rtState.down,
+      up: rtState.separate ? rtState.up : rtState.down,
+      per_key: rtState.perKey.map(k => (k ? { enabled: k.enabled, down: k.down, up: k.up } : null)),
+    },
+    // A group needs 2 keys to do anything: fewer aren't saved.
+    snap_tap: { enabled: stState.enabled, groups: stState.groups.filter(g => g.length >= 2).map(g => g.map(i => i + 1)) },
+  };
+}
+
+// While measuring: whether key i counts as pressed, as the driver decides it
+// (keypad.rs physical_edge). Returns the new state.
+const rtExtreme = new Array(NUM_KEYS).fill(0);
+function rtPressed(i, held, depth, tOn, tOff) {
+  const rt = rtForKey(i);
+  if (!rt.enabled || !DEVICE.analog) {
+    rtExtreme[i] = depth;
+    if (!held && depth > tOn) return true;
+    if (held && depth < tOff) return false;
+    return held;
+  }
+  if (!held) {
+    rtExtreme[i] = Math.min(rtExtreme[i], depth);
+    if (depth > 3 && depth >= rtExtreme[i] + rt.down) { rtExtreme[i] = depth; return true; }
+  } else {
+    rtExtreme[i] = Math.max(rtExtreme[i], depth);
+    if (depth <= 3 || depth + rt.up <= rtExtreme[i]) { rtExtreme[i] = depth; return false; }
+  }
+  return held;
 }
 
 function setSensView(view) {
@@ -2821,6 +3199,7 @@ function collectPayload() {
     t_off: Number(document.getElementById('t-off').value),
     per_key_t_on: perKeyValues('perkey-ton-'),
     per_key_t_off: perKeyValues('perkey-toff-'),
+    ...collectRapidSnap(),
     lighting_effect: document.getElementById('lighting-effect').value,
     lighting_color: document.getElementById('lighting-color').value.replace('#', '').toUpperCase(),
     lighting_brightness: Number(document.getElementById('lighting-brightness').value),
@@ -3836,6 +4215,7 @@ document.getElementById('lighting-effect').addEventListener('change', updateLigh
 document.getElementById('layer-indicator-mode').addEventListener('change', updateIndicatorFields);
 document.getElementById('calib-toggle-btn').addEventListener('click', toggleCalibration);
 wireSensEditor();
+buildRapidSnapPanels();
 // main keeps room for its scrollbar (scrollbar-gutter: stable); tell the
 // tabs above it how wide that room is.
 function updateGutter() {

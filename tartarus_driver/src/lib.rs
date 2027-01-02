@@ -11,6 +11,7 @@ mod dpad;
 mod emulate;
 mod hypershift;
 mod keycapture;
+mod keypad;
 mod lighting;
 mod model;
 mod presets;
@@ -679,16 +680,12 @@ pub(crate) fn release_binding(b: KeyBinding) {
 // that just returned to Default, which would switch straight back. Its own
 // physical release still goes through normally. A config reload passes true
 // to release everything.
-pub(crate) fn force_keyup_on_layer_change(
-    pressed_vk: &mut [Option<KeyBinding>; NUM_KEYS],
-    start: Instant,
-    include_layer_keys: bool,
-) {
-    for (i, slot) in pressed_vk.iter_mut().enumerate() {
-        if !include_layer_keys && slot.is_some_and(|b| vkname::layer_action(b.key).is_some()) {
+pub(crate) fn force_keyup_on_layer_change(pad: &mut keypad::KeyPad, start: Instant, include_layer_keys: bool) {
+    for i in 0..NUM_KEYS {
+        if !include_layer_keys && pad[i].is_some_and(|b| vkname::layer_action(b.key).is_some()) {
             continue;
         }
-        if let Some(b) = slot.take() {
+        if let Some(b) = pad.forget(i) {
             release_binding(b);
             println!(
                 "[t={:>8.3}s] key{:02} UP   (forced: Hyper Shift layer changed)",
@@ -714,39 +711,40 @@ fn layer_name(layer: usize) -> String {
 // the real driver loop (fed from an actual HID read) and `emulate` mode (fed
 // from a synthetic depth array typed at a terminal — see emulate.rs), so
 // both exercise identical logic bit-for-bit.
-pub(crate) fn process_key_depths(
-    depths: &[u8; NUM_KEYS],
-    layer: usize,
-    pressed_vk: &mut [Option<KeyBinding>; NUM_KEYS],
-    start: Instant,
-) {
-    for i in 0..NUM_KEYS {
-        let depth = depths[i];
-        // v1.1.0: a keypad with plain on/off keys (the Tartarus V2) sends
-        // 0 / 255, so sensitivity settings don't apply to it.
-        let (t_on, t_off) = if model::current().analog() { cfg().actuation.for_key(i) } else { (127, 128) };
-        if pressed_vk[i].is_none() && depth > t_on {
-            let b = cfg().analog.layers[layer][i];
-            pressed_vk[i] = Some(b);
-            press_binding(b);
-            println!(
-                "[t={:>8.3}s] key{:02} DOWN (depth={:#04x}, layer={}, sends {})",
-                start.elapsed().as_secs_f64(),
-                i + 1,
-                depth,
-                layer_name(layer),
-                vkname::binding_to_name(b)
-            );
-        } else if depth < t_off
-            && let Some(b) = pressed_vk[i].take()
-        {
-            release_binding(b);
-            println!(
-                "[t={:>8.3}s] key{:02} UP   (depth={:#04x})",
-                start.elapsed().as_secs_f64(),
-                i + 1,
-                depth
-            );
+pub(crate) fn process_key_depths(depths: &[u8; NUM_KEYS], layer: usize, pad: &mut keypad::KeyPad, start: Instant) {
+    let cfg = cfg();
+    // v1.1.0: a keypad with plain on/off keys (the Tartarus V2) sends
+    // 0 / 255, so the actuation settings (and rapid trigger) don't apply.
+    let analog = model::current().analog();
+    let t = |s: &Instant| s.elapsed().as_secs_f64();
+    for (i, &depth) in depths.iter().enumerate() {
+        let thresholds = if analog { cfg.actuation.for_key(i) } else { (127, 128) };
+        let rapid = analog.then(|| cfg.rapid_trigger.for_key(i));
+        let binding = |k: usize| cfg.analog.layers[layer][k];
+        for send in pad.on_depth(i, depth, thresholds, rapid, cfg.snap_tap.group_of(i), binding) {
+            match send {
+                keypad::Send::Press(k, b) | keypad::Send::SnapPress(k, b) => {
+                    press_binding(b);
+                    let why = if matches!(send, keypad::Send::SnapPress(..)) { ", Snap Tap: back" } else { "" };
+                    println!(
+                        "[t={:>8.3}s] key{:02} DOWN (depth={:#04x}, layer={}, sends {}{why})",
+                        t(&start),
+                        k + 1,
+                        depths[k],
+                        layer_name(layer),
+                        vkname::binding_to_name(b)
+                    );
+                }
+                keypad::Send::Release(k, b) | keypad::Send::SnapRelease(k, b) => {
+                    release_binding(b);
+                    let why = if matches!(send, keypad::Send::SnapRelease(..)) {
+                        format!(", Snap Tap: key{:02} pressed", i + 1)
+                    } else {
+                        String::new()
+                    };
+                    println!("[t={:>8.3}s] key{:02} UP   (depth={:#04x}{why})", t(&start), k + 1, depths[k]);
+                }
+            }
         }
     }
 }
@@ -1341,7 +1339,7 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
     // was actually sent at press time, so KeyUp (normal, forced-by-layer-exit,
     // or forced-at-shutdown) always releases under the keymap the key was
     // pressed with, even if the layer changed in between.
-    let mut pressed_vk: [Option<KeyBinding>; NUM_KEYS] = [None; NUM_KEYS];
+    let mut pressed_vk = keypad::KeyPad::new();
     let mut layer_prev: usize = 0;
     let mut muted_prev = false;
     // Same clock as log_time(), so analog-key and D-pad/Hyper log lines line up.
@@ -1498,8 +1496,8 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
 
     // Safety: force-release any key still held when the loop ends so we
     // never leave a stuck key pressed on the OS.
-    for slot in pressed_vk.iter_mut() {
-        if let Some(b) = slot.take() {
+    for i in 0..NUM_KEYS {
+        if let Some(b) = pressed_vk.forget(i) {
             release_binding(b);
         }
     }

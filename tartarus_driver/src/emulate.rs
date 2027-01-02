@@ -14,7 +14,7 @@
 // one command at a time rather than re-polling a shared array continuously
 // — simpler, and behaviorally identical for what this tool is for.
 
-use crate::vkname::{binding_to_name, KeyBinding};
+use crate::vkname::binding_to_name;
 use crate::{config, eprintln, println, NUM_KEYS};
 use std::io::BufRead;
 use std::sync::atomic::Ordering;
@@ -38,7 +38,7 @@ fn parse_key_index(s: &str) -> Option<usize> {
     (1..=NUM_KEYS).contains(&n).then(|| n - 1)
 }
 
-fn report_key_state(idx: usize, pressed_vk: &[Option<KeyBinding>; NUM_KEYS]) {
+fn report_key_state(idx: usize, pressed_vk: &crate::keypad::KeyPad) {
     match pressed_vk[idx] {
         Some(b) => println!("[emulate] key{:02} is now DOWN -> sends \"{}\"", idx + 1, binding_to_name(b)),
         None => println!("[emulate] key{:02} is now up", idx + 1),
@@ -63,7 +63,7 @@ fn fire_hyper_edge(pressed: bool) {
 fn handle_command(
     line: &str,
     depths: &mut [u8; NUM_KEYS],
-    pressed_vk: &mut [Option<KeyBinding>; NUM_KEYS],
+    pressed_vk: &mut crate::keypad::KeyPad,
     start: Instant,
 ) -> bool {
     let before = crate::hypershift::CURRENT_LAYER.load(Ordering::SeqCst);
@@ -78,7 +78,7 @@ fn handle_command(
 fn run_command(
     line: &str,
     depths: &mut [u8; NUM_KEYS],
-    pressed_vk: &mut [Option<KeyBinding>; NUM_KEYS],
+    pressed_vk: &mut crate::keypad::KeyPad,
     start: Instant,
 ) -> bool {
     let line = line.trim();
@@ -148,7 +148,7 @@ pub fn run_emulator() {
 
     let start = Instant::now();
     let mut depths = [0u8; NUM_KEYS];
-    let mut pressed_vk: [Option<KeyBinding>; NUM_KEYS] = [None; NUM_KEYS];
+    let mut pressed_vk = crate::keypad::KeyPad::new();
 
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
@@ -164,8 +164,8 @@ pub fn run_emulator() {
         }
     }
 
-    for slot in pressed_vk.iter_mut() {
-        if let Some(b) = slot.take() {
+    for i in 0..NUM_KEYS {
+        if let Some(b) = pressed_vk.forget(i) {
             crate::release_binding(b);
         }
     }
@@ -175,6 +175,7 @@ pub fn run_emulator() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::vkname::KeyBinding;
 
     #[test]
     fn parse_key_index_accepts_1_to_num_keys_only() {
@@ -204,7 +205,7 @@ mod tests {
         crate::set_cfg(hold);
         let start = Instant::now();
         let mut depths = [0u8; NUM_KEYS];
-        let mut pressed_vk: [Option<KeyBinding>; NUM_KEYS] = [None; NUM_KEYS];
+        let mut pressed_vk = crate::keypad::KeyPad::new();
 
         // Unrecognized/empty input doesn't panic and keeps the loop running.
         assert!(handle_command("bogus", &mut depths, &mut pressed_vk, start));

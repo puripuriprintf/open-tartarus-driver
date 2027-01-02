@@ -18,7 +18,7 @@
 ### Features
 
 - **Full analog key support** — reads the raw 0-255 depth of all 20 keys directly over HID and converts it to keystrokes with hysteresis-based actuation (no chattering)
-- **Fully remappable, no recompiling** — every key, the D-pad, the wheel, and middle-click can be reassigned from a browser-based config page (`configui`), including a **live sensitivity calibration view**, **per-key actuation thresholds**, and **media/volume keys** as a separate picker category
+- **Fully remappable, no recompiling** — every key, the D-pad, the wheel, and middle-click can be reassigned from a browser-based config page (`configui`), including a **live sensitivity calibration view**, **per-key actuation thresholds**, **rapid trigger** and **Snap Tap** (v1.1.4), and **media/volume keys** as a separate picker category
 - **D-pad / thumb button / wheel / middle-click remap** through Windows' own WinUSB driver (one-time setup script, no third-party kernel driver) — a real keyboard/mouse plugged in at the same time is never affected
 - **Key auto-repeat** — held keys repeat at your Windows keyboard repeat delay/rate, like a real keyboard
 - **Layer switching**: any key — an analog key, the D-pad, the wheel or the "Hyper Response" thumb button — can switch layers (while held, toggle on each press, or cycle through all 3). The Hyper button does "Next layer on each press" by default and can also be assigned a normal key, with no side effects on a real keyboard's Alt+Tab
@@ -27,7 +27,7 @@
 
 ### Screenshots
 
-`configui`, the browser-based config page — remap every analog key across up to 3 layers (Default/Layer1/Layer2), assign layer switching to any key, and pick media/volume keys from their own category:
+`configui`, the browser-based config page — remap every analog key across up to 3 layers (Layer 1–3), assign layer switching to any key, and pick media/volume keys from their own category:
 
 ![configui: key remap settings](img/configgui_1.png)
 
@@ -93,7 +93,7 @@ Since v1.1.0 the driver also supports the **Razer Tartarus V2** (PID `0x022B`).
 
 - **Keys**: the V2's keys are plain on/off keys (no analog depth), and Windows sees them as an ordinary keyboard. To remap them the driver reads them through WinUSB, so on the V2 **WinUSB is needed for every key**, not only the D-pad, the thumb button and the wheel. Set it up as above (the scripts bind the V2's interfaces 0, 1 and 2). While WinUSB is on, the V2 types nothing unless this driver is running.
 - Each key is recognized by what it types out of the box: key01–05 = 1–5, key06–10 = Tab Q W E R, key11–15 = Caps Lock A S D F, key16–19 = Left Shift Z X C, key20 = Space, the thumb button = Left Alt, the D-pad = the arrow keys. If the keys were rebound in the keypad's own memory with Synapse, reset them there first.
-- Keys, the D-pad, the wheel, the thumb button and layers are set exactly as for the Pro (`[keys.*]` and so on). `configui` hides the Sensitivity tab, and `[actuation]` doesn't apply.
+- Keys, the D-pad, the wheel, the thumb button and layers are set exactly as for the Pro (`[keys.*]` and so on). `configui` has no Actuation page for it (Snap Tap, on the Customize page, works as for the Pro), and `[actuation]` / `[rapid_trigger]` don't apply.
 - Lighting uses the commands OpenRazer sends the V2. The layer indicator works as on the Pro (side lamps and/or key lighting).
 - If the keys don't respond, check that WinUSB is fully on (Settings tab: a setup made by v1.1.1 or earlier covers only two of the V2's three interfaces; press "Set up again"). `logs\run.log` records any report of an unexpected shape the keypad sent.
 
@@ -115,7 +115,7 @@ Licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**.
 ### 主な機能
 
 - **アナログキー20個をフルサポート** — HID経由で各キーの押し込み深度(0-255)を直接読み取り、ヒステリシス判定でチャタリングなくキー入力に変換
-- **再コンパイル不要のフルリマップ** — 全キー、十字キー、ホイール、中クリックをブラウザの設定画面(`configui`)から再割り当て可能。**リアルタイム感度キャリブレーション**、**キー個別の感度設定**、**メディア/音量キー**(専用カテゴリから選択)にも対応
+- **再コンパイル不要のフルリマップ** — 全キー、十字キー、ホイール、中クリックをブラウザの設定画面(`configui`)から再割り当て可能。**リアルタイム感度キャリブレーション**、**キー個別の感度設定**、**高速トリガー**と **Snap Tap**(v1.1.4)、**メディア/音量キー**(専用カテゴリから選択)にも対応
 - **十字キー・親指ボタン・ホイール・中クリックのリマップ** — Windows 標準の WinUSB ドライバー経由(初回だけセットアップ用のスクリプトを実行。サードパーティのカーネルドライバーは不要)。同時に接続している実キーボード・実マウスには一切影響しない
 - **キーリピート** — 押したままのキーが、Windows のキーボード設定の「表示までの待ち時間」「表示の間隔」どおりに繰り返し入力される(普通のキーボードと同じ)
 - **レイヤー切り替え** — アナログキー・十字キー・ホイール・「Hyper Response」サムボタンのどれでもレイヤーを切り替えられる(押している間だけ、押すたびに切替、3レイヤーを順送り)。Hyper ボタンの既定は「押すたびに次のレイヤー」で、普通のキーも割り当てられる。実キーボードのAlt+Tabに副作用なし
@@ -124,7 +124,7 @@ Licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**.
 
 ### スクリーンショット
 
-`configui`(ブラウザの設定画面)— 全アナログキーを最大3レイヤー(通常/Layer1/Layer2)分リマップし、どのキーにもレイヤー切り替えを割り当てられ、メディア/音量キーもカテゴリから選択できる:
+`configui`(ブラウザの設定画面)— 全アナログキーを最大3レイヤー(レイヤー1〜3)分リマップし、どのキーにもレイヤー切り替えを割り当てられ、メディア/音量キーもカテゴリから選択できる:
 
 ![configui: キー割り当て設定](img/configgui_1.png)
 
@@ -190,7 +190,7 @@ v1.1.0 から **Razer Tartarus V2**(PID `0x022B`)にも対応している。
 
 - **キー**: V2 のキーはアナログではない普通のオン/オフのキーで、Windows からは普通のキーボードに見える。割り当てを変えるためにドライバーが WinUSB 経由で読むので、V2 では十字キー・親指ボタン・ホイールだけでなく **すべてのキーに WinUSB が必要**。セットアップは上と同じ(スクリプトが V2 のインターフェース 0・1・2 に割り当てる)。WinUSB を入れている間は、このドライバーが動いていないと V2 を押しても何も入力されない。
 - 各キーは、出荷時に入力する文字で見分ける: キー01〜05 = 1〜5、06〜10 = Tab Q W E R、11〜15 = Caps Lock A S D F、16〜19 = 左 Shift Z X C、キー20 = Space、親指ボタン = 左 Alt、十字キー = 矢印キー。Synapse で本体のメモリーに割り当てを書き込んでいる場合は、先に Synapse で元に戻しておく。
-- キー・十字キー・ホイール・親指ボタン・レイヤーは Pro と同じように設定できる(`[keys.*]` など)。`configui` では「キー感度」タブが出ず、`[actuation]` は使われない。
+- キー・十字キー・ホイール・親指ボタン・レイヤーは Pro と同じように設定できる(`[keys.*]` など)。`configui` には「アクチュエーション」のページが出ず(Snap Tap は「カスタマイズ」のページで Pro と同じように使える)、`[actuation]` と `[rapid_trigger]` は使われない。
 - ライティングは、OpenRazer が V2 に送るのと同じ命令を使う。レイヤー表示は Pro と同じように動く(側面のランプ・キーの照明)。
 - キーが反応しないときは、WinUSB が全部入っているかを確かめる(「設定」タブ。v1.1.1 以前で入れた場合は V2 の 3 つのインターフェースのうち 2 つにしか入っていないので「設定し直す」を押す)。キーパッドから想定と違う形のデータが届いたときは `logs\run.log` に残る。
 

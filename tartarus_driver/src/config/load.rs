@@ -4,7 +4,10 @@
 // module doc comment in config/mod.rs for how this differs from payload.rs's
 // stricter, interactive-save semantics.
 
-use super::{build_effect, Actuation, ConfiguiSettings, DriverConfig, HypershiftConfig};
+use super::{
+    build_effect, snap_tap_groups_from_numbers, Actuation, ConfiguiSettings, DriverConfig, HypershiftConfig, RapidKey,
+    RapidTrigger, SnapTap, RT_MAX_DEPTH,
+};
 use crate::lighting::{
     lamps_from_names, parse_hex_color, IndicatorMode, LayerIndicatorConfig, LightingConfig,
     DEFAULT_LAYER_COLORS, DEFAULT_LAYER_LAMPS,
@@ -67,6 +70,28 @@ struct RawActuation {
 }
 
 #[derive(Deserialize, Default)]
+struct RawRapidKey {
+    enabled: Option<bool>,
+    down: Option<u8>,
+    up: Option<u8>,
+}
+
+#[derive(Deserialize, Default)]
+struct RawRapidTrigger {
+    enabled: Option<bool>,
+    down: Option<u8>,
+    up: Option<u8>,
+    per_key: Option<HashMap<String, RawRapidKey>>,
+}
+
+#[derive(Deserialize, Default)]
+struct RawSnapTap {
+    enabled: Option<bool>,
+    // Each group: key names ("key06", "key08").
+    groups: Option<Vec<Vec<String>>>,
+}
+
+#[derive(Deserialize, Default)]
 struct RawLighting {
     effect: Option<String>,
     color: Option<String>,
@@ -103,6 +128,8 @@ struct RawConfig {
     // v1.1.3) are no longer read: a config.toml that still has them loads as
     // if they weren't there.
     actuation: Option<RawActuation>,
+    rapid_trigger: Option<RawRapidTrigger>,
+    snap_tap: Option<RawSnapTap>,
     lighting: Option<RawLighting>,
     layer_indicator: Option<RawLayerIndicator>,
     configui: Option<RawConfigui>,
@@ -225,6 +252,69 @@ fn apply_per_key_actuation(target: &mut Actuation, provided: &Option<HashMap<Str
             continue;
         }
         target.per_key[i] = Some((t_on, t_off));
+    }
+}
+
+// A rapid trigger sensitivity is 1..=RT_MAX_DEPTH; anything else keeps
+// `fallback` with a warning.
+fn rapid_depth(value: Option<u8>, fallback: u8, field: &str) -> u8 {
+    match value {
+        None => fallback,
+        Some(v) if (1..=RT_MAX_DEPTH).contains(&v) => v,
+        Some(v) => {
+            eprintln!(
+                "WARNING: config.toml {field} = {v} must be 1-{RT_MAX_DEPTH}; using {fallback} instead."
+            );
+            fallback
+        }
+    }
+}
+
+// Applies [rapid_trigger] and its [rapid_trigger.per_key] (v1.1.4). A key's
+// own entry fills what it leaves out from the global setting.
+fn apply_rapid_trigger(target: &mut RapidTrigger, provided: &Option<RawRapidTrigger>) {
+    let Some(raw) = provided else { return };
+    let g = &mut target.global;
+    g.enabled = raw.enabled.unwrap_or(g.enabled);
+    g.down = rapid_depth(raw.down, g.down, "[rapid_trigger] down");
+    g.up = rapid_depth(raw.up, g.up, "[rapid_trigger] up");
+    let global = *g;
+    let Some(map) = &raw.per_key else { return };
+    for (i, slot) in target.per_key.iter_mut().enumerate() {
+        let key_name = format!("key{:02}", i + 1);
+        let Some(k) = map.get(&key_name) else { continue };
+        let field = format!("[rapid_trigger.per_key] {key_name}");
+        *slot = Some(RapidKey {
+            enabled: k.enabled.unwrap_or(global.enabled),
+            down: rapid_depth(k.down, global.down, &format!("{field} down")),
+            up: rapid_depth(k.up, global.up, &format!("{field} up")),
+        });
+    }
+}
+
+// Applies [snap_tap] (v1.1.4). A bad group list leaves Snap Tap off.
+fn apply_snap_tap(target: &mut SnapTap, provided: &Option<RawSnapTap>) {
+    let Some(raw) = provided else { return };
+    let mut numbers = Vec::new();
+    for group in raw.groups.iter().flatten() {
+        let mut keys = Vec::new();
+        for name in group {
+            match name.trim().to_ascii_lowercase().strip_prefix("key").and_then(|n| n.parse::<usize>().ok()) {
+                Some(n) => keys.push(n),
+                None => {
+                    eprintln!("WARNING: config.toml [snap_tap] \"{name}\" is not a key name like \"key06\"; Snap Tap stays off.");
+                    return;
+                }
+            }
+        }
+        numbers.push(keys);
+    }
+    match snap_tap_groups_from_numbers(&numbers) {
+        Ok(groups) => {
+            target.groups = groups;
+            target.enabled = raw.enabled.unwrap_or(false);
+        }
+        Err(e) => eprintln!("WARNING: config.toml [snap_tap]: {e}; Snap Tap stays off."),
     }
 }
 
@@ -355,7 +445,7 @@ pub fn try_reload() -> Option<DriverConfig> {
 // unit-testable against a throwaway temp file (missing-file / unparseable /
 // partially-invalid cases) without ever touching the real, user-editable
 // config.toml that crate::config_path() always resolves to.
-fn try_reload_from(path: &std::path::Path) -> Option<DriverConfig> {
+pub(super) fn try_reload_from(path: &std::path::Path) -> Option<DriverConfig> {
     let mut cfg = DriverConfig::defaults();
 
     let text = match std::fs::read_to_string(path) {
@@ -407,6 +497,8 @@ fn try_reload_from(path: &std::path::Path) -> Option<DriverConfig> {
         apply_single_binding(&mut cfg.dpad.middle_click, &mc.key, "middle_click.key");
     }
     apply_actuation(&mut cfg.actuation, &raw.actuation);
+    apply_rapid_trigger(&mut cfg.rapid_trigger, &raw.rapid_trigger);
+    apply_snap_tap(&mut cfg.snap_tap, &raw.snap_tap);
     apply_lighting(&mut cfg.lighting, &raw.lighting);
     apply_layer_indicator(&mut cfg.layer_indicator, &raw.layer_indicator);
     apply_configui(&mut cfg.configui, &raw.configui);
@@ -449,6 +541,26 @@ mod tests {
         let cfg = try_reload_from(&path).expect("parseable TOML should still produce Some");
         assert_eq!(cfg.analog.layers[0][0], KeyBinding::plain(crate::TEST_KEYMAP[0])); // fell back to default for key01
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn bad_rapid_trigger_and_snap_tap_entries_fall_back() {
+        let path = std::env::temp_dir().join("tartarus_test_rapid_snap_bad.toml");
+        std::fs::write(
+            &path,
+            "[rapid_trigger]\nenabled = true\ndown = 0\nup = 30\n\n[rapid_trigger.per_key]\nkey02 = { down = 200 }\n\n\
+             [snap_tap]\nenabled = true\ngroups = [[\"key01\", \"key02\"], [\"key02\", \"key03\"]]\n",
+        )
+        .unwrap();
+        let cfg = try_reload_from(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        let rt = &cfg.rapid_trigger;
+        assert_eq!(rt.global, RapidKey { enabled: true, down: super::super::RT_DEFAULT_DEPTH, up: 30 });
+        // key02 takes what it leaves out, and a bad down, from the global one.
+        assert_eq!(rt.for_key(1), rt.global);
+        assert!(rt.per_key[1].is_some());
+        // key02 in two groups: Snap Tap stays off.
+        assert!(!cfg.snap_tap.enabled && cfg.snap_tap.groups.is_empty());
     }
 
     #[test]
