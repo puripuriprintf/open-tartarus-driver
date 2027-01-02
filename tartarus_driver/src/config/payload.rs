@@ -248,7 +248,7 @@ impl ConfigPayload {
         let rt = &self.rapid_trigger;
         let depth_ok = |v: u8| (1..=RT_MAX_DEPTH).contains(&v);
         if !depth_ok(rt.down) || !depth_ok(rt.up) {
-            return Err(format!("高速トリガー: 感度は 1〜{RT_MAX_DEPTH} にしてください"));
+            return Err(format!("ラピッドトリガー: 感度は 1〜{RT_MAX_DEPTH} にしてください"));
         }
         if rt.per_key.len() > OLD_MAX_KEYS {
             return Err(format!("rapid_trigger.per_key は{NUM_KEYS}件までです"));
@@ -257,7 +257,7 @@ impl ConfigPayload {
             if let Some(k) = k
                 && (!depth_ok(k.down) || !depth_ok(k.up))
             {
-                return Err(format!("key{:02} の高速トリガー: 感度は 1〜{RT_MAX_DEPTH} にしてください", i + 1));
+                return Err(format!("key{:02} のラピッドトリガー: 感度は 1〜{RT_MAX_DEPTH} にしてください", i + 1));
             }
         }
         snap_tap_groups_from_numbers(&self.snap_tap.groups)?;
@@ -643,7 +643,7 @@ mod tests {
         let good = || ConfigPayload::from_driver_config(&DriverConfig::defaults());
         let mut p = good();
         p.rapid_trigger.down = 0;
-        assert!(p.validate().unwrap_err().contains("高速トリガー"));
+        assert!(p.validate().unwrap_err().contains("ラピッドトリガー"));
         let mut p = good();
         p.rapid_trigger.per_key[3] = Some(RapidKeyPayload { enabled: true, down: 10, up: 200 });
         assert!(p.validate().unwrap_err().contains("key04"));
