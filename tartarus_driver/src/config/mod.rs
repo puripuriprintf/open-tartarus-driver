@@ -27,7 +27,7 @@ mod load;
 mod payload;
 
 pub use load::{load, try_reload};
-pub use payload::ConfigPayload;
+pub use payload::{save_mouse, ConfigPayload};
 
 use crate::lighting::{self, Color, Effect, LayerIndicatorConfig, LightingConfig, WaveDirection};
 use crate::vkname::KeyBinding;
@@ -67,11 +67,19 @@ pub struct AnalogKeymap {
 // normal key, a media key or a mouse action. The pre-v1.1.0 form
 // (mode/switch_style/layer_count/modifier_key) is still read and converted
 // to the matching key — see load.rs's legacy_hypershift_key.
+//
+// v1.1.5: each layer has its own (index 0 = Layer 1, as `analog.layers`).
+// A config.toml without one for Layer 2 / Layer 3 gives them Layer 1's, so
+// a Hyper that switches layers still gets you back.
 pub struct HypershiftConfig {
     // v1.1.0: may be a modifier combination too ("LCTRL+F13").
-    pub key: KeyBinding,
+    pub key: [KeyBinding; MAX_LAYERS],
 }
 
+// v1.1.5: one of these for each layer (DriverConfig::dpad, index 0 = Layer
+// 1). A layer config.toml says nothing about has no assignment on these
+// buttons (NONE), except Layer 1, which has the built-in defaults.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct DpadKeymap {
     // v1.1.0: the D-pad and the wheel may send a modifier combination too
     // ("LCTRL+UP").
@@ -82,6 +90,14 @@ pub struct DpadKeymap {
     pub wheel_up: KeyBinding,
     pub wheel_down: KeyBinding,
     pub middle_click: KeyBinding,
+}
+
+impl DpadKeymap {
+    /// Nothing assigned to any of them.
+    pub const NONE: DpadKeymap = {
+        let n = KeyBinding::plain(crate::vkname::VK_NONE);
+        DpadKeymap { left: n, up: n, right: n, down: n, wheel_up: n, wheel_down: n, middle_click: n }
+    };
 }
 
 // Hysteresis thresholds (docs/DESIGN.md §6.1) on the raw 0-255 analog depth
@@ -145,6 +161,50 @@ pub const RT_FULL_TRAVEL_MM: f32 = 4.0;
 /// Snap Tap (v1.1.4): in each group, only the key pressed last sends its
 /// key; let go of it and the one pressed last of those still held sends
 /// again. Groups hold key indices (0-based), each key in one group at most.
+/// The mouse cursor keys (CURSOR_UP/DOWN/LEFT/RIGHT move the cursor while
+/// held, CURSOR_FAST / CURSOR_SLOW change the speed while held), config.toml
+/// [mouse]. Set on configui's Settings page, which saves it at once: like
+/// [configui] ui it is not part of a page's or a preset's keymap, so Save
+/// and switching presets keep it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MouseCursor {
+    /// Pixels per second (before Windows' own pointer speed setting).
+    pub speed: u32,
+    /// The speed is multiplied by this while CURSOR_FAST is held.
+    pub fast: f32,
+    /// ... and by this while CURSOR_SLOW is held.
+    pub slow: f32,
+}
+
+pub const MOUSE_SPEED_MIN: u32 = 50;
+pub const MOUSE_SPEED_MAX: u32 = 5000;
+pub const MOUSE_FAST_MIN: f32 = 1.0;
+pub const MOUSE_FAST_MAX: f32 = 10.0;
+pub const MOUSE_SLOW_MIN: f32 = 0.05;
+pub const MOUSE_SLOW_MAX: f32 = 1.0;
+
+impl Default for MouseCursor {
+    fn default() -> Self {
+        MouseCursor { speed: 600, fast: 2.0, slow: 0.5 }
+    }
+}
+
+impl MouseCursor {
+    /// An error (in Japanese, shown on the page) if a value is out of range.
+    pub fn check(&self) -> Result<(), String> {
+        if !(MOUSE_SPEED_MIN..=MOUSE_SPEED_MAX).contains(&self.speed) {
+            return Err(format!("マウスカーソル: 速さは {MOUSE_SPEED_MIN}〜{MOUSE_SPEED_MAX} にしてください"));
+        }
+        if !(MOUSE_FAST_MIN..=MOUSE_FAST_MAX).contains(&self.fast) {
+            return Err(format!("マウスカーソル: 加速の倍率は {MOUSE_FAST_MIN}〜{MOUSE_FAST_MAX} にしてください"));
+        }
+        if !(MOUSE_SLOW_MIN..=MOUSE_SLOW_MAX).contains(&self.slow) {
+            return Err(format!("マウスカーソル: 減速の倍率は {MOUSE_SLOW_MIN}〜{MOUSE_SLOW_MAX} にしてください"));
+        }
+        Ok(())
+    }
+}
+
 pub struct SnapTap {
     pub enabled: bool,
     pub groups: Vec<Vec<usize>>,
@@ -189,10 +249,11 @@ pub fn snap_tap_groups_from_numbers(groups: &[Vec<usize>]) -> Result<Vec<Vec<usi
 pub struct DriverConfig {
     pub analog: AnalogKeymap,
     pub hypershift: HypershiftConfig,
-    pub dpad: DpadKeymap,
+    pub dpad: [DpadKeymap; MAX_LAYERS],
     pub actuation: Actuation,
     pub rapid_trigger: RapidTrigger,
     pub snap_tap: SnapTap,
+    pub mouse: MouseCursor,
     // None (the default, when config.toml has no [lighting] section) means
     // "don't touch the device's LEDs at all" — unlike the keymap/actuation
     // fields, lighting has no forced built-in default, since there's no
@@ -264,16 +325,20 @@ impl DriverConfig {
             analog: AnalogKeymap {
                 layers: [plain_layer(DEFAULT_ANALOG), plain_layer(DEFAULT_LAYER1), plain_layer(DEFAULT_LAYER2)],
             },
-            hypershift: HypershiftConfig { key: KeyBinding::plain(crate::vkname::VK_LAYER_NEXT) },
-            dpad: DpadKeymap {
-                left: KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_LEFT),
-                up: KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_UP),
-                right: KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_RIGHT),
-                down: KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_DOWN),
-                wheel_up: KeyBinding::plain(crate::dpad::WHEEL_UP_TEST_KEY),
-                wheel_down: KeyBinding::plain(crate::dpad::WHEEL_DOWN_TEST_KEY),
-                middle_click: KeyBinding::plain(crate::dpad::MIDDLE_CLICK_TEST_KEY),
-            },
+            hypershift: HypershiftConfig { key: [KeyBinding::plain(crate::vkname::VK_LAYER_NEXT); MAX_LAYERS] },
+            dpad: [
+                DpadKeymap {
+                    left: KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_LEFT),
+                    up: KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_UP),
+                    right: KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_RIGHT),
+                    down: KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_DOWN),
+                    wheel_up: KeyBinding::plain(crate::dpad::WHEEL_UP_TEST_KEY),
+                    wheel_down: KeyBinding::plain(crate::dpad::WHEEL_DOWN_TEST_KEY),
+                    middle_click: KeyBinding::plain(crate::dpad::MIDDLE_CLICK_TEST_KEY),
+                },
+                DpadKeymap::NONE,
+                DpadKeymap::NONE,
+            ],
             actuation: Actuation {
                 t_on: crate::T_ON,
                 t_off: crate::T_OFF,
@@ -284,6 +349,7 @@ impl DriverConfig {
                 per_key: [None; NUM_KEYS],
             },
             snap_tap: SnapTap { enabled: false, groups: Vec::new() },
+            mouse: MouseCursor::default(),
             lighting: None,
             layer_indicator: None,
             configui: ConfiguiSettings::default(),
@@ -334,6 +400,6 @@ mod tests {
         assert_eq!(cfg.analog.layers[0], plain_layer(crate::TEST_KEYMAP));
         assert_eq!(cfg.analog.layers[1], plain_layer(crate::LAYER1_TEST_KEYMAP));
         assert_eq!(cfg.analog.layers[2], plain_layer(crate::LAYER2_TEST_KEYMAP));
-        assert_eq!(cfg.dpad.left, KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_LEFT));
+        assert_eq!(cfg.dpad[0].left, KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_LEFT));
     }
 }

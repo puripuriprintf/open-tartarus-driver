@@ -48,7 +48,8 @@ fn report_key_state(idx: usize, pressed_vk: &crate::keypad::KeyPad) {
 // One Hyper Response press/release edge: sends the button's assigned key
 // through hypershift::on_trigger_edge, exactly like the real driver.
 fn fire_hyper_edge(pressed: bool) {
-    crate::hypershift::on_trigger_edge(crate::cfg().hypershift.key, pressed);
+    // v1.1.5: the key of the layer in use (as winusb.rs does).
+    crate::hypershift::on_trigger_edge(crate::cfg().hypershift.key[crate::hypershift::current_layer()], pressed);
 }
 
 // Runs one line of input, then — ONLY if that moved the active layer back to
@@ -201,7 +202,7 @@ mod tests {
         // Hyper = LAYER1_HOLD here (the default is LAYER_NEXT since v1.1.4):
         // the checks below are about a held layer.
         let mut hold = crate::config::DriverConfig::defaults();
-        hold.hypershift.key = KeyBinding::plain(crate::vkname::VK_LAYER1_HOLD);
+        hold.hypershift.key = [KeyBinding::plain(crate::vkname::VK_LAYER1_HOLD); crate::MAX_LAYERS];
         crate::set_cfg(hold);
         let start = Instant::now();
         let mut depths = [0u8; NUM_KEYS];

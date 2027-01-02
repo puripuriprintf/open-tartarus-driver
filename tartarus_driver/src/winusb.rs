@@ -248,16 +248,16 @@ pub fn spawn_input_threads(digital: Option<DigitalKeys>) -> bool {
     }
     let c = cfg();
     println!(
-        "[winusb] D-pad/thumb/wheel remap running (D-pad -> {}/{}/{}/{}, wheel -> {}/{}, wheel click -> {}, \
+        "[winusb] D-pad/thumb/wheel remap running (Layer 1: D-pad -> {}/{}/{}/{}, wheel -> {}/{}, wheel click -> {}, \
          Hyper -> {})",
-        vkname::binding_to_name(c.dpad.left),
-        vkname::binding_to_name(c.dpad.up),
-        vkname::binding_to_name(c.dpad.right),
-        vkname::binding_to_name(c.dpad.down),
-        vkname::binding_to_name(c.dpad.wheel_up),
-        vkname::binding_to_name(c.dpad.wheel_down),
-        vkname::binding_to_name(c.dpad.middle_click),
-        vkname::binding_to_name(c.hypershift.key),
+        vkname::binding_to_name(c.dpad[0].left),
+        vkname::binding_to_name(c.dpad[0].up),
+        vkname::binding_to_name(c.dpad[0].right),
+        vkname::binding_to_name(c.dpad[0].down),
+        vkname::binding_to_name(c.dpad[0].wheel_up),
+        vkname::binding_to_name(c.dpad[0].wheel_down),
+        vkname::binding_to_name(c.dpad[0].middle_click),
+        vkname::binding_to_name(c.hypershift.key[0]),
     );
     true
 }
@@ -575,7 +575,8 @@ fn mouse_edges(state: &mut MouseState, report: &[u8]) -> Vec<MouseEdge> {
 }
 
 fn handle_mouse_report(state: &mut MouseState, report: &[u8]) {
-    let dpad = &cfg().dpad;
+    // v1.1.5: the wheel of the layer in use.
+    let dpad = &cfg().dpad[hypershift::current_layer()];
     for edge in mouse_edges(state, report) {
         match edge {
             MouseEdge::Button(2, pressed) => button_edge(Button::Middle, pressed),
@@ -746,7 +747,7 @@ fn emit(b: Button, pressed: bool, sent: &mut HashMap<Button, KeyBinding>) {
         // Remembered like the other buttons, so a release whose press was
         // ignored is ignored too.
         let binding = if pressed {
-            let binding = cfg().hypershift.key;
+            let binding = cfg().hypershift.key[hypershift::current_layer()];
             sent.insert(b, binding);
             binding
         } else {
@@ -757,10 +758,13 @@ fn emit(b: Button, pressed: bool, sent: &mut HashMap<Button, KeyBinding>) {
         return;
     }
     let binding = if pressed {
+        // v1.1.5: what it is assigned on the layer in use (its release
+        // sends the same, even if the layer changed in between).
         let c = cfg();
+        let buttons = &c.dpad[hypershift::current_layer()];
         let mapped = match b {
-            Button::Dpad(usage) => dpad_key_for_usage(usage, &c.dpad),
-            _ => Some(c.dpad.middle_click),
+            Button::Dpad(usage) => dpad_key_for_usage(usage, buttons),
+            _ => Some(buttons.middle_click),
         };
         let Some(binding) = mapped else {
             println!("{} [winusb] {} DOWN (nothing assigned to it)", crate::log_time(), button_name(b));
@@ -788,7 +792,7 @@ mod tests {
 
     #[test]
     fn dpad_usages_map_to_the_configured_keys() {
-        let dpad = crate::config::DriverConfig::defaults().dpad;
+        let dpad = crate::config::DriverConfig::defaults().dpad[0];
         assert_eq!(dpad_key_for_usage(0x50, &dpad), Some(KeyBinding::plain(dpad::DPAD_ARROW_TEST_KEYMAP_LEFT)));
         assert_eq!(dpad_key_for_usage(0x52, &dpad), Some(KeyBinding::plain(dpad::DPAD_ARROW_TEST_KEYMAP_UP)));
         assert_eq!(dpad_key_for_usage(0x4F, &dpad), Some(KeyBinding::plain(dpad::DPAD_ARROW_TEST_KEYMAP_RIGHT)));

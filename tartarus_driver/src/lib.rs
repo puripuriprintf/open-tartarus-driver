@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 mod autostart;
 mod config;
 mod configui;
+mod cursor;
 mod dpad;
 mod emulate;
 mod hypershift;
@@ -27,7 +28,7 @@ use windows::Win32::System::Console::{FreeConsole, SetConsoleCtrlHandler};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS,
     KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, MOUSEEVENTF_HWHEEL,
-    MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP,
+    MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE,
     MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN,
     MOUSEEVENTF_XUP, MOUSEINPUT, MOUSE_EVENT_FLAGS, VIRTUAL_KEY, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_RCONTROL,
     VK_RMENU, VK_RSHIFT,
@@ -449,9 +450,27 @@ fn send_mouse(action: vkname::MouseAction, key_up: bool) {
     send_input(input);
 }
 
+/// A relative mouse move (the cursor keys, cursor.rs).
+fn send_mouse_move(dx: i32, dy: i32) {
+    let input = INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 { mi: MOUSEINPUT { dx, dy, mouseData: 0, dwFlags: MOUSEEVENTF_MOVE, time: 0, dwExtraInfo: 0 } },
+    };
+    send_input(input);
+}
+
+/// The cursor keys' [mouse] settings; the defaults before a config is set.
+fn mouse_settings() -> config::MouseCursor {
+    CONFIG.read().ok().and_then(|c| c.as_ref().map(|c| c.mouse)).unwrap_or_default()
+}
+
 fn send_key(vk: VIRTUAL_KEY, key_up: bool) {
     if vk == vkname::VK_NONE {
         return; // "no assignment": the key does nothing
+    }
+    if let Some(action) = vkname::cursor_action(vk) {
+        cursor::key(action, key_up);
+        return;
     }
     if let Some(action) = vkname::layer_action(vk) {
         hypershift::layer_key(action, key_up);

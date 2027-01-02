@@ -112,7 +112,10 @@ fn list_in(dir: &Path, first_name: &str, current: impl FnOnce() -> ConfigPayload
 fn get_in(dir: &Path, name: &str) -> Result<ConfigPayload, String> {
     let text = std::fs::read_to_string(path_in(dir, name)?)
         .map_err(|_| format!("「{}」というプリセットはありません", name.trim()))?;
-    serde_json::from_str(&text).map_err(|e| format!("プリセットのファイルが壊れています: {e}"))
+    // v1.1.5: one made before has no Layer 2 / Layer 3 buttons.
+    serde_json::from_str(&text)
+        .map(ConfigPayload::for_old_presets)
+        .map_err(|e| format!("プリセットのファイルが壊れています: {e}"))
 }
 
 fn delete_in(dir: &Path, name: &str) -> Result<(), String> {

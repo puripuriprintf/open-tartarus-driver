@@ -22,6 +22,9 @@
 # "VOLUME_MUTE", "VOLUME_DOWN", "VOLUME_UP", and (new in v1.1.0) the mouse:
 # "MOUSE_LEFT", "MOUSE_RIGHT", "MOUSE_MIDDLE", "MOUSE_BACK", "MOUSE_FORWARD",
 # "WHEEL_UP", "WHEEL_DOWN", "WHEEL_LEFT", "WHEEL_RIGHT" (one notch per press),
+# the mouse cursor: "CURSOR_UP", "CURSOR_DOWN", "CURSOR_LEFT", "CURSOR_RIGHT"
+# (move it while held), "CURSOR_FAST", "CURSOR_SLOW" (speed it up / slow it
+# down while held; see [mouse] below),
 # and (new in v1.1.0) layer switching, assignable to any key — the analog
 # keys, the D-pad, the wheel, middle click and [hypershift] below:
 #   "LAYER1_HOLD" / "LAYER2_HOLD"     - that layer while held
@@ -130,8 +133,15 @@ key20 = "INSERT"
 # LAYER1_HOLD, toggle with 2 layers -> LAYER1_TOGGLE, toggle with 3 layers ->
 # LAYER_NEXT, modifier_key mode -> that key), and saving from configui
 # rewrites it in this form.
+#
+# v1.1.5: [hypershift], [dpad], [wheel] and [middle_click] are Layer 1's;
+# `layer1` / `layer2` in each are Layer 2's and Layer 3's. A button a layer
+# leaves out does nothing there, except Hyper, which then does what it does
+# on Layer 1.
 [hypershift]
 key = "LAYER_NEXT"
+layer1 = { key = "LAYER_NEXT" }
+layer2 = { key = "LAYER_NEXT" }
 
 # The 8-way D-pad's four directions.
 [dpad]
@@ -139,16 +149,22 @@ left = "LEFT"
 up = "UP"
 right = "RIGHT"
 down = "DOWN"
+layer1 = { left = "NONE", up = "NONE", right = "NONE", down = "NONE" }
+layer2 = { left = "NONE", up = "NONE", right = "NONE", down = "NONE" }
 
 # The scroll wheel sends this once per notch rolled (by default it scrolls).
 # v1.1.0: these may be a modifier combination too, e.g. up = "LCTRL+UP".
 [wheel]
 up = "WHEEL_UP"
 down = "WHEEL_DOWN"
+layer1 = { up = "NONE", down = "NONE" }
+layer2 = { up = "NONE", down = "NONE" }
 
 # The wheel's click-in (middle-button) action.
 [middle_click]
 key = "MOUSE_MIDDLE"
+layer1 = { key = "NONE" }
+layer2 = { key = "NONE" }
 
 # Hysteresis thresholds on the raw 0-255 analog depth scale (see docs/DESIGN.md
 # §6.1). t_off MUST be strictly less than t_on; an invalid pair falls back
@@ -214,6 +230,15 @@ layer1_lamps = ["orange"]
 layer2_lamps = ["blue"]
 layer1_color = "FF6000"
 layer2_color = "00A0FF"
+
+# The mouse cursor keys (CURSOR_UP/DOWN/LEFT/RIGHT, CURSOR_FAST/SLOW):
+# pixels per second (50-5000), and the multipliers while CURSOR_FAST (1-10)
+# / CURSOR_SLOW (0.05-1) is held. configui's Settings page sets these and
+# saves them at once; Save and switching presets keep them.
+[mouse]
+speed = 600
+fast = 2.0
+slow = 0.5
 
 # The configui page. `language` ("en" | "ja") is written by the page's
 # language switch; without it, the page is Japanese if the Windows

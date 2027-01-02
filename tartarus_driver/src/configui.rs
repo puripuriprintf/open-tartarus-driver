@@ -295,6 +295,26 @@ struct AutostartPayload {
     enabled: bool,
 }
 
+// GET / POST /api/mouse: the cursor keys' speed (config.toml [mouse]), set
+// on the Settings page and saved at once, apart from the keymap's Save.
+#[derive(Deserialize)]
+struct MousePayload {
+    speed: u32,
+    fast: f32,
+    slow: f32,
+}
+
+fn mouse_json(m: crate::config::MouseCursor) -> String {
+    use crate::config::*;
+    serde_json::json!({
+        "speed": m.speed, "fast": m.fast, "slow": m.slow,
+        "speed_min": MOUSE_SPEED_MIN, "speed_max": MOUSE_SPEED_MAX,
+        "fast_min": MOUSE_FAST_MIN, "fast_max": MOUSE_FAST_MAX,
+        "slow_min": MOUSE_SLOW_MIN, "slow_max": MOUSE_SLOW_MAX,
+    })
+    .to_string()
+}
+
 // v1.1.0: GET /api/device.
 #[derive(Serialize)]
 struct DeviceInfo {
@@ -576,6 +596,26 @@ fn handle_request(request: tiny_http::Request) {
                 request.respond(json_response(serde_json::json!({ "error": e }).to_string(), 409))
             }
         },
+        (Method::Get, "/api/mouse") => {
+            let cfg: DriverConfig = crate::config::load();
+            request.respond(json_response(mouse_json(cfg.mouse), 200))
+        }
+        (Method::Post, "/api/mouse") => {
+            let Ok((body, request)) = read_body_or_reject(request) else { return };
+            match serde_json::from_str::<MousePayload>(&body) {
+                Ok(p) => {
+                    let m = crate::config::MouseCursor { speed: p.speed, fast: p.fast, slow: p.slow };
+                    match crate::config::save_mouse(m) {
+                        Ok(()) => request.respond(json_response(mouse_json(m), 200)),
+                        Err(e) => {
+                            eprintln!("configui: {e}");
+                            request.respond(json_response(serde_json::json!({ "error": e }).to_string(), 400))
+                        }
+                    }
+                }
+                Err(e) => respond_invalid_json(request, e),
+            }
+        }
         (Method::Get, "/api/autostart") => {
             let json = serde_json::to_string(&crate::autostart::status())
                 .unwrap_or_else(|_| "{\"enabled\":false,\"elsewhere\":false}".to_string());

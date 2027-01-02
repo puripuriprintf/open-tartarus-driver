@@ -18,7 +18,7 @@
 ### Features
 
 - **Full analog key support** — reads the raw 0-255 depth of all 20 keys directly over HID and converts it to keystrokes with hysteresis-based actuation (no chattering)
-- **Fully remappable, no recompiling** — every key, the D-pad, the wheel, and middle-click can be reassigned from a browser-based config page (`configui`), including a **live sensitivity calibration view**, **per-key actuation thresholds**, **rapid trigger** and **Snap Tap** (v1.1.4), and **media/volume keys** as a separate picker category
+- **Fully remappable, no recompiling** — every key, the D-pad, the wheel, and middle-click can be reassigned from a browser-based config page (`configui`), including a **live sensitivity calibration view**, **per-key actuation thresholds**, **rapid trigger** and **Snap Tap** (v1.1.4), **media/volume keys** as a separate picker category, and **mouse cursor keys** (move the cursor at a set speed, with hold-to-speed-up/slow-down keys); every key, the D-pad, wheel and Hyper included, can differ on each of the 3 layers
 - **D-pad / thumb button / wheel / middle-click remap** through Windows' own WinUSB driver (one-time setup script, no third-party kernel driver) — a real keyboard/mouse plugged in at the same time is never affected
 - **Key auto-repeat** — held keys repeat at your Windows keyboard repeat delay/rate, like a real keyboard
 - **Layer switching**: any key — an analog key, the D-pad, the wheel or the "Hyper Response" thumb button — can switch layers (while held, toggle on each press, or cycle through all 3). The Hyper button does "Next layer on each press" by default and can also be assigned a normal key, with no side effects on a real keyboard's Alt+Tab
@@ -115,7 +115,7 @@ Licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**.
 ### 主な機能
 
 - **アナログキー20個をフルサポート** — HID経由で各キーの押し込み深度(0-255)を直接読み取り、ヒステリシス判定でチャタリングなくキー入力に変換
-- **再コンパイル不要のフルリマップ** — 全キー、十字キー、ホイール、中クリックをブラウザの設定画面(`configui`)から再割り当て可能。**リアルタイム感度キャリブレーション**、**キー個別の感度設定**、**ラピッドトリガー**と **Snap Tap**(v1.1.4)、**メディア/音量キー**(専用カテゴリから選択)にも対応
+- **再コンパイル不要のフルリマップ** — 全キー、十字キー、ホイール、中クリックをブラウザの設定画面(`configui`)から再割り当て可能。**リアルタイム感度キャリブレーション**、**キー個別の感度設定**、**ラピッドトリガー**と **Snap Tap**(v1.1.4)、**メディア/音量キー**(専用カテゴリから選択)、**マウスカーソルのキー**(決まった速さでカーソルを動かす。押している間だけ速く・遅くするキーもあり)にも対応。十字キー・ホイール・Hyper も含め、すべてのキーを 3 つのレイヤーごとに変えられる
 - **十字キー・親指ボタン・ホイール・中クリックのリマップ** — Windows 標準の WinUSB ドライバー経由(初回だけセットアップ用のスクリプトを実行。サードパーティのカーネルドライバーは不要)。同時に接続している実キーボード・実マウスには一切影響しない
 - **キーリピート** — 押したままのキーが、Windows のキーボード設定の「表示までの待ち時間」「表示の間隔」どおりに繰り返し入力される(普通のキーボードと同じ)
 - **レイヤー切り替え** — アナログキー・十字キー・ホイール・「Hyper Response」サムボタンのどれでもレイヤーを切り替えられる(押している間だけ、押すたびに切替、3レイヤーを順送り)。Hyper ボタンの既定は「押すたびに次のレイヤー」で、普通のキーも割り当てられる。実キーボードのAlt+Tabに副作用なし

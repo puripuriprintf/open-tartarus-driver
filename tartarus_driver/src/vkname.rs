@@ -91,6 +91,41 @@ pub const VK_WHEEL_DOWN: VIRTUAL_KEY = VIRTUAL_KEY(0x0B);
 pub const VK_WHEEL_LEFT: VIRTUAL_KEY = VIRTUAL_KEY(0x0E);
 pub const VK_WHEEL_RIGHT: VIRTUAL_KEY = VIRTUAL_KEY(0x0F);
 
+// The mouse cursor keys (cursor.rs): moving the cursor while held, and
+// speeding it up / slowing it down while held. No VK code either: codes
+// from 0x200, past every real key code and the symbols (SYMBOL_BASE +
+// character), so no real key ever sends them.
+pub const VK_CURSOR_UP: VIRTUAL_KEY = VIRTUAL_KEY(0x200);
+pub const VK_CURSOR_DOWN: VIRTUAL_KEY = VIRTUAL_KEY(0x201);
+pub const VK_CURSOR_LEFT: VIRTUAL_KEY = VIRTUAL_KEY(0x202);
+pub const VK_CURSOR_RIGHT: VIRTUAL_KEY = VIRTUAL_KEY(0x203);
+pub const VK_CURSOR_FAST: VIRTUAL_KEY = VIRTUAL_KEY(0x204);
+pub const VK_CURSOR_SLOW: VIRTUAL_KEY = VIRTUAL_KEY(0x205);
+
+/// What a cursor key does while held.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CursorAction {
+    Up,
+    Down,
+    Left,
+    Right,
+    Fast,
+    Slow,
+}
+
+/// Some(..) if `vk` is one of the cursor keys.
+pub fn cursor_action(vk: VIRTUAL_KEY) -> Option<CursorAction> {
+    Some(match vk {
+        VK_CURSOR_UP => CursorAction::Up,
+        VK_CURSOR_DOWN => CursorAction::Down,
+        VK_CURSOR_LEFT => CursorAction::Left,
+        VK_CURSOR_RIGHT => CursorAction::Right,
+        VK_CURSOR_FAST => CursorAction::Fast,
+        VK_CURSOR_SLOW => CursorAction::Slow,
+        _ => return None,
+    })
+}
+
 const MOUSE_KEY_TABLE: &[(&str, VIRTUAL_KEY)] = &[
     ("MOUSE_LEFT", VK_LBUTTON),
     ("MOUSE_RIGHT", VK_RBUTTON),
@@ -101,6 +136,12 @@ const MOUSE_KEY_TABLE: &[(&str, VIRTUAL_KEY)] = &[
     ("WHEEL_DOWN", VK_WHEEL_DOWN),
     ("WHEEL_LEFT", VK_WHEEL_LEFT),
     ("WHEEL_RIGHT", VK_WHEEL_RIGHT),
+    ("CURSOR_UP", VK_CURSOR_UP),
+    ("CURSOR_DOWN", VK_CURSOR_DOWN),
+    ("CURSOR_LEFT", VK_CURSOR_LEFT),
+    ("CURSOR_RIGHT", VK_CURSOR_RIGHT),
+    ("CURSOR_FAST", VK_CURSOR_FAST),
+    ("CURSOR_SLOW", VK_CURSOR_SLOW),
 ];
 
 /// What a mouse "key" does when sent.
@@ -447,6 +488,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn cursor_keys_have_names_and_actions() {
+        for (name, action) in [
+            ("CURSOR_UP", CursorAction::Up),
+            ("CURSOR_DOWN", CursorAction::Down),
+            ("CURSOR_LEFT", CursorAction::Left),
+            ("CURSOR_RIGHT", CursorAction::Right),
+            ("CURSOR_FAST", CursorAction::Fast),
+            ("CURSOR_SLOW", CursorAction::Slow),
+        ] {
+            let vk = vk_from_name(name).unwrap();
+            assert_eq!(vk_to_name(vk), name);
+            assert_eq!(cursor_action(vk), Some(action));
+            assert_eq!(symbol_char(vk), None);
+            assert!(key_names_grouped().mouse.contains(&name.to_string()));
+        }
+        // A diagonal as one key, and with a modifier.
+        let b = binding_from_name("CURSOR_UP+CURSOR_LEFT").unwrap();
+        assert_eq!(binding_to_name(b), "CURSOR_UP+CURSOR_LEFT");
+        assert!(binding_from_name("LSHIFT+CURSOR_RIGHT").is_some());
+        assert_eq!(cursor_action(VK_WHEEL_UP), None);
+    }
+
+    #[test]
     fn bindings_round_trip_and_reject_bad_forms() {
         for name in ["C", "LCTRL+C", "LCTRL+LSHIFT+ESCAPE", "RALT+F24", "LWIN+D", "LCTRL+LSHIFT"] {
             let b = binding_from_name(name).unwrap_or_else(|| panic!("{name} should parse"));
@@ -566,7 +630,8 @@ mod tests {
         for (name, vk) in MOUSE_KEY_TABLE {
             assert_eq!(vk_from_name(name), Some(*vk));
             assert_eq!(vk_to_name(*vk), *name);
-            assert!(mouse_action(*vk).is_some(), "{name}");
+            // A button / wheel, or a cursor key.
+            assert!(mouse_action(*vk).is_some() != cursor_action(*vk).is_some(), "{name}");
         }
         assert_eq!(mouse_action(VK_LBUTTON), Some(MouseAction::Button(1)));
         assert_eq!(mouse_action(VK_WHEEL_DOWN), Some(MouseAction::Wheel { horizontal: false, positive: false }));

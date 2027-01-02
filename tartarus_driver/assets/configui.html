@@ -253,6 +253,7 @@
     background-image: repeating-linear-gradient(45deg, var(--border) 0, var(--border) 1px, transparent 1px, transparent 7px);
   }
   .layer-tabs { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+  .layer-warn { margin: 0; padding: 0.3rem 0.6rem; border-radius: 6px; font-size: 0.85rem; color: var(--err); background: var(--warn-bg); max-width: 46rem; }
 
   /* "?" help bubbles */
   details.help { display: inline-block; position: relative; }
@@ -562,6 +563,15 @@
   }
   .light-panel > .light-group + .light-group, .settings-panel > .light-group + .light-group { margin-top: 0; padding-top: 1.1rem; border-top: 1px solid var(--border); }
   .settings-panel > .light-group[hidden] { display: none; }
+  /* A second heading inside a card (Updates, under Driver). */
+  .group-head.sub-head { margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+  .mouse-rows { display: grid; grid-template-columns: max-content auto max-content; align-items: center; gap: 0.6rem 0.8rem; justify-content: start; }
+  .mouse-row { display: contents; }
+  .mouse-row > label { font-size: 0.9rem; color: var(--text); }
+  .mouse-row input[type="number"] { width: 5.5rem; }
+  .mouse-row .num-slider input[type="range"] { width: 12rem; }
+  .mouse-unit { color: var(--muted); font-size: 0.88rem; }
+  #mouse-group .setting-note { margin-top: 0.7rem; }
   @media (max-width: 1100px) {
     .panel.light-panel, .panel.settings-panel { grid-template-columns: minmax(0, 1fr); }
   }
@@ -811,6 +821,7 @@
           <button type="button" data-tab-layer="2" data-layer="2" data-i18n="thLayer2">Layer 3</button>
         </div>
         <details class="help"><summary>?</summary><p class="hint" data-i18n-html="hintLayoutHtml"></p></details>
+        <p class="layer-warn" id="layer-stuck-warn" role="status" hidden></p>
       </div>
     </div>
 
@@ -1070,6 +1081,7 @@
         <p class="setting-note" id="winusb-msg" hidden></p>
         <p class="setting-note" data-i18n-html="winusbAboutHtml"></p>
       </div>
+      <!-- The driver and its updates share one card. -->
       <div class="light-group">
         <div class="group-head"><h2 data-i18n="panelDriver">Driver</h2></div>
         <label class="setting-check switch" id="autostart-label" hidden><input type="checkbox" role="switch" id="autostart-check"><span data-i18n="autostartLabel">Start with Windows</span></label>
@@ -1079,9 +1091,7 @@
           </div>
           <p class="setting-note" id="restart-msg" hidden></p>
         </div>
-      </div>
-      <div class="light-group">
-        <div class="group-head"><h2 data-i18n="panelUpdate">Updates</h2><details class="help"><summary>?</summary><p class="hint" data-i18n-html="updateHelpHtml"></p></details></div>
+        <div class="group-head sub-head"><h2 data-i18n="panelUpdate">Updates</h2><details class="help"><summary>?</summary><p class="hint" data-i18n-html="updateHelpHtml"></p></details></div>
         <div id="update-group" hidden>
           <label class="setting-check switch"><input type="checkbox" role="switch" id="update-auto"><span data-i18n="updateAutoLabel">Update automatically</span></label>
           <div class="winusb-row update-check-row">
@@ -1097,6 +1107,29 @@
           <p class="setting-note warn" id="update-tray-only" data-i18n="updateRollbackTrayOnly" hidden></p>
         </div>
         <p class="setting-note"><a id="github-link" class="ext-link" href="https://github.com/puripuriprintf/open-tartarus-driver" target="_blank" rel="noopener" data-i18n="linkGithub">Open the GitHub page</a></p>
+      </div>
+      <!-- The cursor keys' speed (config.toml [mouse]), saved at once. -->
+      <div class="light-group" id="mouse-group">
+        <div class="group-head"><h2 data-i18n="panelMouse">Mouse Cursor</h2><details class="help"><summary>?</summary><p class="hint" data-i18n-html="mouseHelpHtml"></p></details></div>
+        <div class="mouse-rows">
+          <div class="mouse-row">
+            <label for="mouse-speed" data-i18n="labelMouseSpeed">Speed</label>
+            <input type="number" id="mouse-speed" min="50" max="3000" step="50">
+            <span class="mouse-unit" data-i18n="unitMouseSpeed">px/s</span>
+          </div>
+          <div class="mouse-row">
+            <label for="mouse-fast" data-i18n="labelMouseFast">Faster (while held)</label>
+            <input type="number" id="mouse-fast" min="1" max="10" step="0.5">
+            <span class="mouse-unit">×</span>
+          </div>
+          <div class="mouse-row">
+            <label for="mouse-slow" data-i18n="labelMouseSlow">Slower (while held)</label>
+            <input type="number" id="mouse-slow" min="0.05" max="1" step="0.05">
+            <span class="mouse-unit">×</span>
+          </div>
+        </div>
+        <p class="setting-note" id="mouse-msg" hidden></p>
+        <p class="setting-note" data-i18n="mouseAbout"></p>
       </div>
     </div>
   </section>
@@ -1664,6 +1697,20 @@ const I18N = {
 
 // Texts of the new page (on top of the classic page's I18N).
 Object.assign(I18N.en, {
+  panelMouse: "Mouse Cursor",
+  catCursor: "Mouse Movement",
+  editorDpadTitle: "D-pad: {dir} ({layer})",
+  editorWheelTitle: "Wheel: {what} ({layer})",
+  editorHyperTitle: "Hyper Response ({layer})",
+  layerStuckWarn: "{layers}: no key there switches layers, so once you're there you can't leave it. Give a key a \"Layer Switch\" item on that layer.",
+  impSingleNoLayers: "Hyper Response is what switches to Hypershift, so its Hypershift assignment was left out",
+  labelMouseSpeed: "Speed",
+  unitMouseSpeed: "px/s",
+  labelMouseFast: "Faster (while held)",
+  labelMouseSlow: "Slower (while held)",
+  mouseAbout: "For the keys of the Mouse category \"Cursor Up\" ... \"Cursor Slower\" (Customize page). Saved as soon as it changes.",
+  mouseHelpHtml: 'Assign <b>Cursor Up / Down / Left / Right</b> (Customize page, Mouse category) to keys: the cursor moves at this speed while one is held (two at once move it diagonally).<br>• While a <b>Cursor Faster</b> key is held the speed is multiplied by "Faster", while a <b>Cursor Slower</b> key is held by "Slower".<br>• Windows\' own pointer speed (Settings &gt; Mouse) also applies.',
+  mouseSaved: "Saved.",
   labelTheme: "Theme",
   panelDisplay: "Display",
   themeSystem: "Match Windows",
@@ -1685,12 +1732,26 @@ Object.assign(I18N.en, {
   hintArrowNavHtml: "<kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> next key",
   unsavedNote: "Unsaved changes",
   savedNote: "All saved",
-  hintLayoutHtml: 'Click a key on the picture to edit it; the arrow keys move to the neighbouring key. Double-click a key to start "Press a key to set" for it at once.<br>The layer tabs switch the layer of keys 01–20 (the D-pad, wheel and Hyper are the same on every layer).<br>Layers are switched by keys given a "Layer Switch" item. A layer no key can switch to has a hatched tab.<br>A dot on a key marks a change not saved yet.',
+  hintLayoutHtml: 'Click a key on the picture to edit it; the arrow keys move to the neighbouring key. Double-click a key to start "Press a key to set" for it at once.<br>The layer tabs switch the layer of every key, the D-pad, wheel and Hyper included.<br>Layers are switched by keys given a "Layer Switch" item. A layer no key can switch to has a hatched tab.<br>A dot on a key marks a change not saved yet.',
   hintCaptureHtml: 'Click it, then use your <b>regular keyboard or mouse</b>: that key, click or scroll is assigned.<br>• Keys pressed together become a combination (e.g. W+A+S+D, Ctrl+C). It\'s set once you let go of all of them.<br>• While it waits, Alt+F4 and Win-key shortcuts don\'t reach Windows (it stops after 30 s). A left click within 0.8 s of starting is ignored, as one click too many. For Win+L or Ctrl+Alt+Del, type <code>win l</code> or <code>ctrl alt delete</code> in the search box.<br>• "Layer Switch" items are chosen with the search box or the list.',
   classicUiHtml: "Write <code>ui = \"classic\"</code> under <code>[configui]</code> in config.toml, then reload this page. Delete the line (or write <code>ui = \"new\"</code>) to come back here. The settings are the same in both.",
   classicUiShort: "The previous design of this page is still available.",
 });
 Object.assign(I18N.ja, {
+  panelMouse: "マウスカーソル",
+  catCursor: "マウス操作",
+  editorDpadTitle: "十字キー: {dir}（{layer}）",
+  editorWheelTitle: "ホイール: {what}（{layer}）",
+  editorHyperTitle: "Hyper Response（{layer}）",
+  layerStuckWarn: "{layers}には、レイヤーを切り替えるキーがありません。一度切り替えると戻れなくなります。そのレイヤーのどれかのキーに「レイヤー切り替え」を割り当ててください。",
+  impSingleNoLayers: "Hyper Response は Hypershift への切り替えに使うため、Hypershift の割り当ては使いませんでした",
+  labelMouseSpeed: "速さ",
+  unitMouseSpeed: "ピクセル/秒",
+  labelMouseFast: "加速（押している間）",
+  labelMouseSlow: "減速（押している間）",
+  mouseAbout: "「カスタマイズ」のマウスのカテゴリーにある「カーソル上」〜「カーソル減速」のキーで使います。変えるとすぐに保存されます。",
+  mouseHelpHtml: "「カスタマイズ」のマウスのカテゴリーにある<b>カーソル上・下・左・右</b>をキーに割り当てると、押している間この速さでカーソルが動きます（2 つ同時に押すと斜めに動きます）。<br>・<b>カーソル加速</b>のキーを押している間は「加速」の倍率、<b>カーソル減速</b>のキーを押している間は「減速」の倍率を速さに掛けます。<br>・Windows のマウスの設定（ポインターの速度）も効きます。",
+  mouseSaved: "保存しました。",
   labelTheme: "テーマ",
   panelDisplay: "表示",
   themeSystem: "Windows に合わせる",
@@ -1712,7 +1773,7 @@ Object.assign(I18N.ja, {
   hintArrowNavHtml: "<kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> で隣のキーへ",
   unsavedNote: "未保存の変更があります",
   savedNote: "保存済み",
-  hintLayoutHtml: "図のキーをクリックすると、そのキーを編集できます。矢印キーで隣のキーに移れます。ダブルクリックすると、すぐに「キーを押して設定」と同じ待ち受けを始めます。<br>レイヤーのタブで、キー 01〜20 のレイヤーを切り替えます（十字キー・ホイール・Hyper はどのレイヤーでも共通です）。<br>レイヤーは「レイヤー切り替え」を割り当てたキーで切り替わります。どのキーからも切り替えられないレイヤーは、タブが斜線で表示されます。<br>キーの右上の点は、未保存の変更があるしるしです。",
+  hintLayoutHtml: "図のキーをクリックすると、そのキーを編集できます。矢印キーで隣のキーに移れます。ダブルクリックすると、すぐに「キーを押して設定」と同じ待ち受けを始めます。<br>レイヤーのタブで、すべてのキー（十字キー・ホイール・Hyper も含む）のレイヤーを切り替えます。<br>レイヤーは「レイヤー切り替え」を割り当てたキーで切り替わります。どのキーからも切り替えられないレイヤーは、タブが斜線で表示されます。<br>キーの右上の点は、未保存の変更があるしるしです。",
   hintCaptureHtml: "ボタンを押したあと、<b>普通のキーボードかマウス</b>を操作すると、そのキー・クリック・ホイールが割り当てられます。<br>・同時に押すと組み合わせになります（例: W+A+S+D、Ctrl+C）。すべて離すと確定します。<br>・入力を待っている間は、Alt+F4 や Win キーのショートカットも Windows に届きません（30 秒で終了します）。始めてから 0.8 秒の間の左クリックは、クリックしすぎとして無視します。Win+L や Ctrl+Alt+Del は、検索欄に <code>win l</code>・<code>ctrl alt delete</code> のように入力して選んでください。<br>・「レイヤー切り替え」は検索か一覧から選びます。",
   classicUiHtml: "config.toml の <code>[configui]</code> に <code>ui = \"classic\"</code> と書き、このページを再読み込みすると切り替わります。その行を消す（または <code>ui = \"new\"</code> にする）と、この画面に戻ります。どちらの画面でも設定の内容は同じです。",
   classicUiShort: "以前のデザインの画面も使えます。",
@@ -2028,16 +2089,8 @@ function padKeys(list, fill) {
 
 function applyConfigToPage(config) {
   state.analog = [padKeys(config.keys_default, 'NONE'), padKeys(config.keys_layer1, 'NONE'), padKeys(config.keys_layer2, 'NONE')];
-  state.single = {
-    'dpad-left': config.dpad_left,
-    'dpad-up': config.dpad_up,
-    'dpad-right': config.dpad_right,
-    'dpad-down': config.dpad_down,
-    'wheel-up': config.wheel_up,
-    'wheel-down': config.wheel_down,
-    'middle-click': config.middle_click,
-    hyper: config.hypershift_key,
-  };
+  state.singles = singlesOf(config);
+  state.single = state.singles[currentLayer];
   buildDevice();
 
   updateLayerColumnAvailability();
@@ -2151,7 +2204,7 @@ function buildPerKeyActuationTable(config) {
 // change `state`. Slot ids: 'a0'..'a19' = analog key01..key20 on the
 // current layer tab; 'dpad-*' / 'wheel-*' / 'middle-click' = the single-key
 // slots shared by every layer; 'hyper' jumps to the Hyper Shift panel.
-const state = { analog: [], single: {} };
+const state = { analog: [], single: {}, singles: [{}, {}, {}] };
 let currentLayer = 0;
 let selectedSlot = null;
 
@@ -2434,23 +2487,24 @@ function selectSlot(slot) {
 
 function setLayerTab(layer) {
   currentLayer = layer;
+  state.single = state.singles[layer];
   refreshDevice();
   renderEditor();
   if (currentView === 'table') buildTableView();
 }
 
 function editorTitle(slot) {
+  const layerNames = [t('thDefaultLayer'), t('thLayer1'), t('thLayer2')];
   if (slot.startsWith('a')) {
-    const layerNames = [t('thDefaultLayer'), t('thLayer1'), t('thLayer2')];
     return t('editorAnalogTitle')
       .replace('{n}', String(Number(slot.slice(1)) + 1).padStart(2, '0'))
       .replace('{layer}', layerNames[currentLayer]);
   }
-  if (slot === 'hyper') return t('editorHyperTitle');
+  if (slot === 'hyper') return t('editorHyperTitle').replace('{layer}', layerNames[currentLayer]);
   const def = SINGLE_SLOTS.find(s => s.id === slot);
-  return slot.startsWith('dpad')
+  return (slot.startsWith('dpad')
     ? t('editorDpadTitle').replace('{dir}', t(def.label))
-    : t('editorWheelTitle').replace('{what}', t(def.label));
+    : t('editorWheelTitle').replace('{what}', t(def.label))).replace('{layer}', layerNames[currentLayer]);
 }
 
 // ---- The editor of the selected key (new page) ----
@@ -2462,7 +2516,10 @@ let savedConfig = null; // savedSnapshot, parsed
 function savedSlotValue(slot, layer = currentLayer) {
   if (!savedConfig || !slot) return undefined;
   if (slot.startsWith('a')) return (savedConfig[LAYER_FIELDS[layer]] || [])[Number(slot.slice(1))];
-  return savedConfig[slot === 'hyper' ? 'hypershift_key' : slot.replace('-', '_')];
+  // v1.1.5: Layer 2's and Layer 3's buttons are in layer_buttons.
+  const field = SINGLE_FIELDS[slot];
+  if (layer === 0) return savedConfig[field];
+  return ((savedConfig.layer_buttons || [])[layer - 1] || {})[field];
 }
 function noneName() { return (KEY_CATEGORIES.none || [])[0] || 'NONE'; }
 function isNone(name) { return name == null || (KEY_CATEGORIES.none || ['NONE']).includes(name); }
@@ -2590,7 +2647,7 @@ function searchIndex() {
   for (const g of keyboardGroups()) for (const n of g.keys) add(n, KEYBOARD_GROUP_LABELS[g.id] || 'catBasic');
   for (const n of KEY_CATEGORIES.basic || []) add(n, 'catBasic');
   for (const n of KEY_CATEGORIES.media || []) add(n, 'catMedia');
-  for (const n of KEY_CATEGORIES.mouse || []) add(n, 'catMouse');
+  for (const n of KEY_CATEGORIES.mouse || []) add(n, isCursorKey(n) ? 'catCursor' : 'catMouse');
   for (const n of KEY_CATEGORIES.layer || []) add(n, 'catLayer');
   SEARCH_INDEX = entries;
   return entries;
@@ -2674,11 +2731,15 @@ function pickSearchHit(i) {
 
 // ---- Browse every key by category ----
 let browseCat = null;
+// The cursor keys (v1.1.5) come in the driver's "mouse" list; this page
+// shows them as a category of their own, 「マウス操作」.
+function isCursorKey(n) { return /^CURSOR_/.test(n); }
 function browseCategories() {
   const cats = keyboardGroups().map(g => ({ id: 'kb:' + g.id, label: KEYBOARD_GROUP_LABELS[g.id] || 'catBasic', keys: g.keys }));
   cats.push(
     { id: 'media', label: 'catMedia', keys: KEY_CATEGORIES.media || [] },
-    { id: 'mouse', label: 'catMouse', keys: KEY_CATEGORIES.mouse || [] },
+    { id: 'mouse', label: 'catMouse', keys: (KEY_CATEGORIES.mouse || []).filter(n => !isCursorKey(n)) },
+    { id: 'cursor', label: 'catCursor', keys: (KEY_CATEGORIES.mouse || []).filter(isCursorKey) },
     { id: 'layer', label: 'catLayer', keys: KEY_CATEGORIES.layer || [] },
   );
   return cats.filter(c => c.keys.length);
@@ -2698,7 +2759,7 @@ function renderBrowse() {
   })));
   const cat = cats.find(c => c.id === browseCat);
   const grid = document.getElementById('browse-grid');
-  grid.classList.toggle('wide', ['media', 'mouse', 'layer'].includes(cat.id));
+  grid.classList.toggle('wide', ['media', 'mouse', 'cursor', 'layer'].includes(cat.id));
   grid.replaceChildren(...cat.keys.map(n => h('button', {
     type: 'button', class: picked.includes(n) ? 'current' : null, 'aria-pressed': picked.includes(n) ? 'true' : 'false',
     title: n, text: keyLabel(n, false),
@@ -3665,7 +3726,7 @@ function takesNoModifiers(name) {
 // (.layer-col-unreachable) — still editable (config.toml keeps whatever is
 // there either way), just visually marked as not currently in play.
 function reachableLayers() {
-  const names = [...state.analog.flat().map(b => parseBinding(b).key), ...Object.values(state.single)];
+  const names = [...state.analog.flat().map(b => parseBinding(b).key), ...state.singles.flatMap(s => Object.values(s))];
   const reach = new Set([0]);
   for (const n of names) {
     if (n === 'LAYER_NEXT') { reach.add(1); reach.add(2); }
@@ -3683,6 +3744,7 @@ function updateLayerColumnAvailability() {
       el.classList.toggle('layer-col-unreachable', !reach.has(layer));
     });
   }
+  updateLayerStuckWarning();
 }
 
 function perKeyValues(inputIdPrefix) {
@@ -3700,14 +3762,8 @@ function collectPayload() {
     keys_default: state.analog[0],
     keys_layer1: state.analog[1],
     keys_layer2: state.analog[2],
-    hypershift_key: state.single.hyper,
-    dpad_left: state.single['dpad-left'],
-    dpad_up: state.single['dpad-up'],
-    dpad_right: state.single['dpad-right'],
-    dpad_down: state.single['dpad-down'],
-    wheel_up: state.single['wheel-up'],
-    wheel_down: state.single['wheel-down'],
-    middle_click: state.single['middle-click'],
+    ...singleFieldsOf(state.singles[0]),
+    layer_buttons: [1, 2].map(l => singleFieldsOf(state.singles[l])),
     t_on: Number(document.getElementById('t-on').value),
     t_off: Number(document.getElementById('t-off').value),
     per_key_t_on: perKeyValues('perkey-ton-'),
@@ -4078,7 +4134,7 @@ function synMouseName(a) {
 }
 function configReaches(config, layer) {
   const names = [...config.keys_default, ...config.keys_layer1, ...config.keys_layer2, config.hypershift_key,
-    config.dpad_left, config.dpad_up, config.dpad_right, config.dpad_down, config.wheel_up, config.wheel_down, config.middle_click]
+    ...singlesOf(config).flatMap(s => Object.values(s))]
     .map(b => parseBinding(b).key);
   return names.some(n => n === 'LAYER_NEXT' || n === `LAYER${layer}_HOLD` || n === `LAYER${layer}_TOGGLE`);
 }
@@ -4091,6 +4147,8 @@ function synapseToConfig(profile, base) {
   // Synapse starts from "every key does what it normally does".
   for (const f of ['keys_default', 'keys_layer1']) out[f] = SYN_NATIVE.map((n, i) => n || base[f][i]);
   for (const [field, , native] of Object.values(SYN_SINGLE)) out[field] = native;
+  out.layer_buttons = singlesOf(base).slice(1).map(singleFieldsOf);
+  for (const [field, , native] of Object.values(SYN_SINGLE)) out.layer_buttons[0][field] = native;
 
   const keymaps = profile.keymaps || [];
   const km = keymaps.find(k => k.guid === profile.activeKeymapId) || keymaps[0];
@@ -4141,11 +4199,8 @@ function synapseToConfig(profile, base) {
       else if (val) out[f][keyIndex] = val;
       else notes.push(`${where}: ${why}`);
     } else if (single) {
-      if (hs) {
-        if (val !== 'DEFAULT') notes.push(`${where}: ${t('impSingleNoLayers')}`);
-        continue;
-      }
-      out[single[0]] = val === 'DEFAULT' ? single[2] : val || out[single[0]];
+      const into = hs ? out.layer_buttons[0] : out;
+      into[single[0]] = val === 'DEFAULT' ? single[2] : val || into[single[0]];
       if (!val) notes.push(`${where}: ${why}`);
     } else if (hyper) {
       // Synapse's default for it is plain Alt; that, or no assignment in
@@ -4170,6 +4225,7 @@ function synapseToConfig(profile, base) {
     out.hypershift_key = 'LAYER1_HOLD';
     notes.push(t('impHyperSet'));
   }
+  out.layer_buttons[0].hypershift_key = out.hypershift_key;
   return { config: out, notes };
 }
 
@@ -4925,6 +4981,103 @@ document.addEventListener('scroll', (e) => {
     const text = status.textContent;
     timer = setTimeout(() => { if (!capture && status.textContent === text) status.textContent = ''; }, 5000);
   }).observe(status, { childList: true, characterData: true, subtree: true });
+}
+// The cursor keys of the Mouse category (the driver's cursor.rs).
+Object.assign(KEY_LABELS.en, {
+  CURSOR_UP: 'Cursor Up', CURSOR_DOWN: 'Cursor Down', CURSOR_LEFT: 'Cursor Left', CURSOR_RIGHT: 'Cursor Right',
+  CURSOR_FAST: 'Cursor Faster (while held)', CURSOR_SLOW: 'Cursor Slower (while held)',
+});
+Object.assign(KEY_LABELS.ja, {
+  CURSOR_UP: 'カーソル上', CURSOR_DOWN: 'カーソル下', CURSOR_LEFT: 'カーソル左', CURSOR_RIGHT: 'カーソル右',
+  CURSOR_FAST: 'カーソル加速（押している間）', CURSOR_SLOW: 'カーソル減速（押している間）',
+});
+Object.assign(KEY_SHORT_LABELS.en, {
+  CURSOR_UP: 'Cursor ↑', CURSOR_DOWN: 'Cursor ↓', CURSOR_LEFT: 'Cursor ←', CURSOR_RIGHT: 'Cursor →',
+  CURSOR_FAST: 'Cursor Fast', CURSOR_SLOW: 'Cursor Slow',
+});
+Object.assign(KEY_SHORT_LABELS.ja, {
+  CURSOR_UP: 'カーソル↑', CURSOR_DOWN: 'カーソル↓', CURSOR_LEFT: 'カーソル←', CURSOR_RIGHT: 'カーソル→',
+  CURSOR_FAST: 'カーソル加速', CURSOR_SLOW: 'カーソル減速',
+});
+// The Settings page's Mouse Cursor card: read from and saved at once to
+// /api/mouse (config.toml [mouse]), apart from Save and the presets.
+{
+  const speed = document.getElementById('mouse-speed');
+  const fast = document.getElementById('mouse-fast');
+  const slow = document.getElementById('mouse-slow');
+  const msg = document.getElementById('mouse-msg');
+  for (const input of [speed, fast, slow]) addSlider(input);
+  let timer = null;
+  let msgTimer = null;
+  const show = (text, warn) => {
+    clearTimeout(msgTimer);
+    msg.textContent = text;
+    msg.classList.toggle('warn', !!warn);
+    msg.hidden = !text;
+    if (text && !warn) msgTimer = setTimeout(() => { msg.hidden = true; }, 2500);
+  };
+  const put = (m) => {
+    speed.value = m.speed;
+    fast.value = m.fast;
+    slow.value = m.slow;
+  };
+  const save = async () => {
+    const body = { speed: Math.round(Number(speed.value)), fast: Number(fast.value), slow: Number(slow.value) };
+    try {
+      const r = await fetch('/api/mouse', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json();
+      if (!r.ok || j.error) { show(j.error || ('HTTP ' + r.status), true); return; }
+      show(t('mouseSaved'), false);
+    } catch (e) {
+      show(String(e), true);
+    }
+  };
+  for (const input of [speed, fast, slow]) {
+    input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(save, 500); });
+  }
+  fetch('/api/mouse').then(r => r.json()).then(put).catch(() => {});
+}
+
+
+// ---- v1.1.5: the D-pad, wheel, wheel click and Hyper of each layer ----
+// state.singles[layer] holds them (0 = Layer 1); state.single is the one of
+// the layer tab shown, which the rest of the page reads and writes.
+const SINGLE_FIELDS = {
+  'dpad-left': 'dpad_left', 'dpad-up': 'dpad_up', 'dpad-right': 'dpad_right', 'dpad-down': 'dpad_down',
+  'wheel-up': 'wheel_up', 'wheel-down': 'wheel_down', 'middle-click': 'middle_click', hyper: 'hypershift_key',
+};
+// A config's buttons (GET /api/config's shape), one object per layer. One
+// without Layer 2's / Layer 3's (a preset or file made before v1.1.5) has
+// Layer 1's Hyper and nothing else there, as the driver reads such a file.
+function singlesOf(config) {
+  const lb = Array.isArray(config.layer_buttons) ? config.layer_buttons : [];
+  const unset = { hypershift_key: config.hypershift_key };
+  return [config, lb[0] || unset, lb[1] || unset].map(c => {
+    const out = {};
+    for (const [slot, field] of Object.entries(SINGLE_FIELDS)) out[slot] = c[field] != null ? c[field] : noneName();
+    return out;
+  });
+}
+function singleFieldsOf(single) {
+  const out = {};
+  for (const [slot, field] of Object.entries(SINGLE_FIELDS)) out[field] = single[slot];
+  return out;
+}
+// Layers you can switch to with a toggle or "next layer" key (a held one
+// lets go by itself) but that have no such key of their own to leave by.
+function stuckLayers() {
+  const leaves = n => n === 'LAYER_NEXT' || /^LAYER[12]_TOGGLE$/.test(n);
+  const all = [0, 1, 2].map(l => [...(state.analog[l] || []), ...Object.values(state.singles[l] || {})].map(b => parseBinding(b).key));
+  return [1, 2].filter(l => all.some(names => names.some(n => n === 'LAYER_NEXT' || n === `LAYER${l}_TOGGLE`))
+    && !all[l].some(leaves));
+}
+function updateLayerStuckWarning() {
+  const el = document.getElementById('layer-stuck-warn');
+  if (!el || !state.analog.length) return;
+  const names = [t('thDefaultLayer'), t('thLayer1'), t('thLayer2')];
+  const stuck = stuckLayers();
+  el.hidden = !stuck.length;
+  el.textContent = stuck.length ? tf('layerStuckWarn', { layers: stuck.map(l => names[l]).join(currentLang === 'ja' ? '・' : ', ') }) : '';
 }
 init();
 </script>

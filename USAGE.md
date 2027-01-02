@@ -109,10 +109,10 @@ Open the URL shown in the console (`http://127.0.0.1:7878/`) in your browser. Th
 
 The theme is chosen on the "Settings" page, from small pictures drawn in each theme's colors: "Match Windows" (the default: light or dark as Windows is set), "Razer (black × green)", "Dark" and "Light". The browser remembers the choice.
 
-On the "Customize" page, the 20 analog keys, the D-pad, the wheel, middle-click and the "Hyper" thumb button are drawn roughly as on the device, with Layer 1/Layer 2/Layer 3 tabs above (the D-pad, wheel and Hyper are shared by every layer). Click a key and change it in the editor beside the picture (below it in a narrow window). The arrow keys move to the neighbouring key. A dot on a key marks a change not saved yet. The editor shows the assignment as key caps (`Ctrl` + `C`) and has:
+On the "Customize" page, the 20 analog keys, the D-pad, the wheel, middle-click and the "Hyper" thumb button are drawn roughly as on the device, with Layer 1/Layer 2/Layer 3 tabs above. Each layer has its own assignments for every key, the D-pad, wheel, middle-click and Hyper included (since v1.1.5; before, those were shared by every layer). If a layer can be switched to with a toggle or "next layer" key but has no such key of its own to leave by, a warning shows under the tabs. Click a key and change it in the editor beside the picture (below it in a narrow window). The arrow keys move to the neighbouring key. A dot on a key marks a change not saved yet. The editor shows the assignment as key caps (`Ctrl` + `C`) and has:
 
 - **Press a key to set** (the large button): click it, then press the key — or several keys at once, e.g. W+A+S+D or Ctrl+W+A — on your **regular keyboard** and let go of all of them, or click / scroll the **mouse**. The keys are sent in the order you pressed them; a × on a key cap removes that key (a Tartarus key would type its remapped key while the driver runs). While it waits, the driver holds on to the whole keyboard, so Alt+F4, Alt+Tab and Win-key combinations can be set too without acting on Windows (it lets go after 30 seconds at most, or as soon as the page stops asking). Win+L and Ctrl+Alt+Del still go to Windows; type `win l` or `ctrl alt delete` in the search box instead.
-- **Choose keys**: every key is listed by group under the button. Picking a key adds it to the assignment and picking it again takes it out, so picking several makes a combination: Ctrl (under "Modifiers"), then C gives Ctrl+C. To start over with one key, use "No assignment" first. A layer switch or "No assignment" replaces the whole assignment. The groups are: letters, digits, symbols, modifiers, function keys, numpad, arrows / editing, other (Space, Enter, Tab, Esc, Backspace), media, mouse and layer switch. "Symbols" has every symbol a keyboard types (`` ! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~ ``): the driver types it with your keyboard layout, adding Shift when the layout needs it (`{` is Shift+`[`), so `@` works on a Japanese and on a US keyboard alike; "Press a key to set" takes a symbol key as the symbol it types. "Mouse" has the buttons (left/right/middle/back/forward) and the wheel (up/down/left/right — one notch per press). "Layer switch" makes the key switch layers (see section 6).
+- **Choose keys**: every key is listed by group under the button. Picking a key adds it to the assignment and picking it again takes it out, so picking several makes a combination: Ctrl (under "Modifiers"), then C gives Ctrl+C. To start over with one key, use "No assignment" first. A layer switch or "No assignment" replaces the whole assignment. The groups are: letters, digits, symbols, modifiers, function keys, numpad, arrows / editing, other (Space, Enter, Tab, Esc, Backspace), media, mouse, mouse movement and layer switch. "Symbols" has every symbol a keyboard types (`` ! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~ ``): the driver types it with your keyboard layout, adding Shift when the layout needs it (`{` is Shift+`[`), so `@` works on a Japanese and on a US keyboard alike; "Press a key to set" takes a symbol key as the symbol it types. "Mouse" has the buttons (left/right/middle/back/forward) and the wheel (up/down/left/right — one notch per press); "Mouse movement" has the cursor keys (up/down/left/right, and speed up / slow down while held). "Layer switch" makes the key switch layers (see section 6).
 - **Search**: type `f13`, `volume`, `音量`, `numpad` or `ctrl c` and pick from the list (Enter takes the highlighted one, ↑ / ↓ move). Modifier words in front (`ctrl c`, `ctrl+shift+esc`) make a combination (always the left-hand modifier key); unlike the list, a search replaces the whole assignment. A layer switch or "No assignment" takes none.
 - **No assignment** makes the key do nothing; **Undo (this key only)** puts back what is saved for that key.
 
@@ -150,6 +150,14 @@ Copy `config.example.toml` to `config.toml` and edit the values. Valid key names
 - Symbols (new in v1.1.0): the symbol itself, e.g. `"@"` `"["` `"{"` `"-"` `"~"` — any of ``! " # $ % & ' ( ) * , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~``, and `"PLUS"` for `+` (since `+` joins a combination, e.g. `"LCTRL+PLUS"`). Typed with the keyboard layout of the window in front, with Shift added when needed. In TOML, `"` and `\` must be written `"\""` and `"\\"` (or `'"'` and `'\'`)
 - Media: `"MEDIA_PLAY_PAUSE"` `"MEDIA_STOP"` `"MEDIA_NEXT"` `"MEDIA_PREV"` `"VOLUME_MUTE"` `"VOLUME_DOWN"` `"VOLUME_UP"`
 - Mouse (new in v1.1.0): `"MOUSE_LEFT"` `"MOUSE_RIGHT"` `"MOUSE_MIDDLE"` `"MOUSE_BACK"` `"MOUSE_FORWARD"` (held while the key is held), `"WHEEL_UP"` `"WHEEL_DOWN"` `"WHEEL_LEFT"` `"WHEEL_RIGHT"` (one notch per press)
+- Mouse cursor: `"CURSOR_UP"` `"CURSOR_DOWN"` `"CURSOR_LEFT"` `"CURSOR_RIGHT"` move the cursor at a constant speed while held (two at once, or `"CURSOR_UP+CURSOR_LEFT"`, move it diagonally); while `"CURSOR_FAST"` is held the speed is multiplied by "Faster", while `"CURSOR_SLOW"` is held by "Slower". The speed and the two multipliers are on the "Mouse Cursor" card of configui's Settings page (saved at once; Save and switching presets keep them), or in config.toml:
+  ```toml
+  [mouse]
+  speed = 600   # pixels per second (50-5000)
+  fast = 2.0    # while CURSOR_FAST is held (1-10)
+  slow = 0.5    # while CURSOR_SLOW is held (0.05-1)
+  ```
+  Windows' own pointer speed (Settings > Mouse) also applies to the cursor keys.
 - Layer switch (new in v1.1.0): `"LAYER1_HOLD"` `"LAYER2_HOLD"` `"LAYER1_TOGGLE"` `"LAYER2_TOGGLE"` `"LAYER_NEXT"` — see section 6
 - Numpad (new in v1.1.0): `"NUMPAD0"`–`"NUMPAD9"` `"NUMPAD_PLUS"` `"NUMPAD_MINUS"` `"NUMPAD_MULTIPLY"` `"NUMPAD_DIVIDE"` `"NUMPAD_DECIMAL"` — the keypad's own keys, which a game can tell apart from the main row
 - No assignment (new in v1.1.0): `"NONE"` — the key does nothing (cannot take modifiers)
@@ -218,6 +226,34 @@ key = "LAYER_NEXT"    # the default since v1.1.4 (before: "LAYER1_HOLD", Layer 2
 ```
 
 It can also be a normal key, a media key or a mouse action (e.g. `key = "LALT"`, which is what the old "modifier key" mode did). A `config.toml` from before v1.1.0 (`mode` / `switch_style` / `layer_count` / `modifier_key`) keeps working: it is read as the matching key — momentary → `LAYER1_HOLD`, toggle with 2 layers → `LAYER1_TOGGLE`, toggle with 3 layers → `LAYER_NEXT`, `modifier_key` mode → that key — and saving from `configui` rewrites it in the new form.
+
+**Each layer's D-pad, wheel, middle-click and Hyper (v1.1.5)**: `[hypershift]`, `[dpad]`, `[wheel]` and `[middle_click]` are Layer 1's. Layer 2's and Layer 3's go in the same sections as `layer1` / `layer2` (named like `[keys.layer1]` / `[keys.layer2]`):
+
+```toml
+[hypershift]
+key = "LAYER_NEXT"
+layer1 = { key = "LAYER_NEXT" }
+layer2 = { key = "LAYER_NEXT" }
+
+[dpad]
+left = "LEFT"
+up = "UP"
+right = "RIGHT"
+down = "DOWN"
+layer1 = { left = "A", up = "W", right = "D", down = "S" }
+layer2 = { left = "NONE", up = "NONE", right = "NONE", down = "NONE" }
+
+[wheel]
+up = "WHEEL_UP"
+down = "WHEEL_DOWN"
+layer1 = { up = "VOLUME_UP", down = "VOLUME_DOWN" }
+
+[middle_click]
+key = "MOUSE_MIDDLE"
+layer1 = { key = "VOLUME_MUTE" }
+```
+
+A button a layer says nothing about does nothing on that layer, except Hyper, which then does what it does on Layer 1 (so a `config.toml` from before v1.1.5 still gets you back from Layer 2 / Layer 3). A button sends what it was pressed with until it is let go, even if the layer changes in between. Presets made before v1.1.5 load the same way; the classic page keeps these as they are in `config.toml` when it saves.
 
 The button physically sends an Alt keycode. With WinUSB set up (section 1), the driver reads the button directly and Windows never sees that Alt, whatever the button is assigned — and a real keyboard's Alt (Alt+Tab, Alt+F4, …) is never touched. Without WinUSB, the button is just a plain Alt key and can't be reassigned. (Before v1.1.0 this went through Interception, or a `WH_KEYBOARD_LL` hook when Interception wasn't installed; both are gone.)
 
@@ -357,10 +393,10 @@ cargo run --release -- configui
 
 テーマは「設定」のページで、それぞれの色で描いた小さな見本から選ぶ。「Windows に合わせる」(既定。Windows のライト/ダークの設定に従う)、「Razer(黒×緑)」「ダーク」「ライト」の4つ。選んだテーマはブラウザーが覚えている。
 
-「カスタマイズ」のページには、20個のアナログキー・十字キー・ホイール・中クリック・親指の「Hyper」ボタンが実機におおよそ似せた配置で並び、上のタブでレイヤー1/レイヤー2/レイヤー3を切り替える(十字キー・ホイール・Hyper はどのレイヤーでも共通)。図のキーをクリックすると、図の横(狭いウィンドウでは下)の編集欄で変えられる。矢印キーで隣のキーに移れる。キーの右上の点は、まだ保存していない変更のしるし。編集欄には今の割り当てがキーの形(`Ctrl` + `C`)で大きく出て、次の操作ができる:
+「カスタマイズ」のページには、20個のアナログキー・十字キー・ホイール・中クリック・親指の「Hyper」ボタンが実機におおよそ似せた配置で並び、上のタブでレイヤー1/レイヤー2/レイヤー3を切り替える。十字キー・ホイール・中クリック・Hyper も含め、すべてのキーをレイヤーごとに割り当てられる(v1.1.5 から。前はこの 4 つはどのレイヤーでも共通)。「押すたびに」や「次のレイヤー」のキーで切り替えられるのに、そのレイヤーに戻るためのそうしたキーが無いときは、タブの下に注意が出る。図のキーをクリックすると、図の横(狭いウィンドウでは下)の編集欄で変えられる。矢印キーで隣のキーに移れる。キーの右上の点は、まだ保存していない変更のしるし。編集欄には今の割り当てがキーの形(`Ctrl` + `C`)で大きく出て、次の操作ができる:
 
 - **キーを押して設定**(大きなボタン): 押してから、**普通のキーボード**で割り当てたいキーを押して離すか、**マウス**をクリック/ホイール操作する。複数のキーを同時に押すと(例: W+A+S+D、Ctrl+W+A)、すべて離した時点でまとめて割り当て、押した順に送る。キーの形の × で、そのキーを外せる。ドライバ動作中に Tartarus のキーを押すと置き換え後のキーが入るので注意。待っている間はドライバーがキーボードの入力をすべて受け取るので、Alt+F4・Alt+Tab・Win キーとの組み合わせも、Windows に反応させずに設定できる(長くても30秒、またはページからの問い合わせが途切れたらすぐに受け付けを終える)。Win+L と Ctrl+Alt+Del は Windows が先に受け取るので、検索欄に `win l`・`ctrl alt delete` のように入れて設定する。
-- **キーを選ぶ**: ボタンの下に、英字・数字・記号・修飾キー・ファンクションキー・テンキー・矢印・編集・その他(Space・Enter・Tab・Esc・BackSpace)・メディア操作・マウス・レイヤー切り替えの分類ごとにすべてのキーが並ぶ。キーを選ぶと割り当てに加わり、もう一度選ぶと外れるので、複数選ぶと組み合わせになる(「修飾キー」の左Ctrl、続けて C で Ctrl+C)。1つのキーから選び直すときは、先に「割り当てなし」を押す。レイヤー切り替えと「割り当てなし」は、割り当て全体を置き換える。「記号」にはキーボードで打てる記号がすべてある(`` ! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~ ``)。ドライバーが今のキーボード配列で打ち、配列で Shift が要る記号(`{` など)は Shift も押すので、日本語配列でも英語配列でも同じように使える。「キーを押して設定」で記号のキーを押すと、その記号として入る(Shift+`[` なら `{`)。「マウス」にはボタン(左・右・中・戻る・進む)とホイール(上・下・左・右。1回押すと1目盛り)がある。「レイヤー切り替え」を選ぶと、そのキーでレイヤーを切り替える(6. を参照)。
+- **キーを選ぶ**: ボタンの下に、英字・数字・記号・修飾キー・ファンクションキー・テンキー・矢印・編集・その他(Space・Enter・Tab・Esc・BackSpace)・メディア操作・マウス・マウス操作・レイヤー切り替えの分類ごとにすべてのキーが並ぶ。キーを選ぶと割り当てに加わり、もう一度選ぶと外れるので、複数選ぶと組み合わせになる(「修飾キー」の左Ctrl、続けて C で Ctrl+C)。1つのキーから選び直すときは、先に「割り当てなし」を押す。レイヤー切り替えと「割り当てなし」は、割り当て全体を置き換える。「記号」にはキーボードで打てる記号がすべてある(`` ! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~ ``)。ドライバーが今のキーボード配列で打ち、配列で Shift が要る記号(`{` など)は Shift も押すので、日本語配列でも英語配列でも同じように使える。「キーを押して設定」で記号のキーを押すと、その記号として入る(Shift+`[` なら `{`)。「マウス」にはボタン(左・右・中・戻る・進む)とホイール(上・下・左・右。1回押すと1目盛り)が、「マウス操作」にはカーソルを動かすキー(上・下・左・右と、押している間の加速・減速)がある。「レイヤー切り替え」を選ぶと、そのキーでレイヤーを切り替える(6. を参照)。
 - **検索**: `f13`・`音量`・`volume`・`テンキー`・`ctrl c` のように入れると候補が出るので、選ぶ(Enter で選択中の候補、↑ / ↓ で移動)。前に修飾キーの名前を付けると(`ctrl c`、`ctrl+shift+esc`)、組み合わせになる(修飾キーは常に左側のキー)。一覧と違い、検索で選ぶと割り当て全体が置き換わる。レイヤー切り替えと「割り当てなし」には付けられない。
 - **割り当てなし** でそのキーを何もしないキーにし、**元に戻す(このキーだけ)** で、そのキーだけ保存してある割り当てに戻す。
 
@@ -398,6 +434,14 @@ cargo run --release -- configui
 - 記号(v1.1.0で追加): 記号そのもの。例: `"@"` `"["` `"{"` `"-"` `"~"`。``! " # $ % & ' ( ) * , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~`` のどれでもよく、`+` だけは `"PLUS"` と書く(`+` は組み合わせのつなぎに使うため。例: `"LCTRL+PLUS"`)。前面のウィンドウのキーボード配列で打ち、要るときは Shift も押す。TOML では `"` と `\` は `"\""` と `"\\"`(または `'"'` と `'\'`)と書く
 - メディア: `"MEDIA_PLAY_PAUSE"` `"MEDIA_STOP"` `"MEDIA_NEXT"` `"MEDIA_PREV"` `"VOLUME_MUTE"` `"VOLUME_DOWN"` `"VOLUME_UP"`
 - マウス(v1.1.0で追加): `"MOUSE_LEFT"` `"MOUSE_RIGHT"` `"MOUSE_MIDDLE"` `"MOUSE_BACK"` `"MOUSE_FORWARD"`(キーを押している間ボタンも押したまま)、`"WHEEL_UP"` `"WHEEL_DOWN"` `"WHEEL_LEFT"` `"WHEEL_RIGHT"`(1回押すと1目盛り)
+- マウスカーソル: `"CURSOR_UP"` `"CURSOR_DOWN"` `"CURSOR_LEFT"` `"CURSOR_RIGHT"`(画面では「カーソル上」など)は、押している間いつも同じ速さでカーソルを動かす(2 つ同時に押すか `"CURSOR_UP+CURSOR_LEFT"` のように組み合わせると斜めに動く)。`"CURSOR_FAST"`(カーソル加速)を押している間は速さに「加速」の倍率を、`"CURSOR_SLOW"`(カーソル減速)を押している間は「減速」の倍率を掛ける。速さと 2 つの倍率は `configui` の「設定」のページの「マウスカーソル」の欄で変える(変えるとすぐに保存される。「保存」やプリセットの切り替えでは変わらない)。`config.toml` では次のように書く:
+  ```toml
+  [mouse]
+  speed = 600   # 1 秒に動くピクセル数(50〜5000)
+  fast = 2.0    # CURSOR_FAST を押している間の倍率(1〜10)
+  slow = 0.5    # CURSOR_SLOW を押している間の倍率(0.05〜1)
+  ```
+  Windows のマウスの設定(ポインターの速度)もカーソルのキーに効く。
 - レイヤー切り替え(v1.1.0で追加): `"LAYER1_HOLD"` `"LAYER2_HOLD"` `"LAYER1_TOGGLE"` `"LAYER2_TOGGLE"` `"LAYER_NEXT"` — 6. を参照
 - テンキー(v1.1.0で追加): `"NUMPAD0"`〜`"NUMPAD9"` `"NUMPAD_PLUS"` `"NUMPAD_MINUS"` `"NUMPAD_MULTIPLY"` `"NUMPAD_DIVIDE"` `"NUMPAD_DECIMAL"` — テンキー側のキー(ゲームでは上の段の数字・記号と区別される)
 - 割り当てなし(v1.1.0で追加): `"NONE"` — 押しても何も起きない(修飾キーは付けられない)
@@ -466,6 +510,34 @@ key = "LAYER_NEXT"    # v1.1.4 からの既定(前は "LAYER1_HOLD": 押して�
 ```
 
 普通のキー・メディアキー・マウス操作も割り当てられる(例: `key = "LALT"`。前の「キーを送る」モードと同じ)。v1.1.0より前の`config.toml`(`mode` / `switch_style` / `layer_count` / `modifier_key`)もそのまま使える。対応するキーとして読み込み(押している間だけ → `LAYER1_HOLD`、2レイヤーの押すたびに切替 → `LAYER1_TOGGLE`、3レイヤーの押すたびに切替 → `LAYER_NEXT`、キーを送るモード → そのキー)、`configui`で保存すると新しい書き方に置き換わる。
+
+**レイヤーごとの十字キー・ホイール・中クリック・Hyper(v1.1.5)**: `[hypershift]`・`[dpad]`・`[wheel]`・`[middle_click]` はレイヤー1 の割り当て。レイヤー2・レイヤー3 の割り当ては、同じセクションに `layer1` / `layer2` として書く(`[keys.layer1]` / `[keys.layer2]` と同じ名前の付け方):
+
+```toml
+[hypershift]
+key = "LAYER_NEXT"
+layer1 = { key = "LAYER_NEXT" }
+layer2 = { key = "LAYER_NEXT" }
+
+[dpad]
+left = "LEFT"
+up = "UP"
+right = "RIGHT"
+down = "DOWN"
+layer1 = { left = "A", up = "W", right = "D", down = "S" }
+layer2 = { left = "NONE", up = "NONE", right = "NONE", down = "NONE" }
+
+[wheel]
+up = "WHEEL_UP"
+down = "WHEEL_DOWN"
+layer1 = { up = "VOLUME_UP", down = "VOLUME_DOWN" }
+
+[middle_click]
+key = "MOUSE_MIDDLE"
+layer1 = { key = "VOLUME_MUTE" }
+```
+
+書いていないボタンは、そのレイヤーでは何もしない。ただし Hyper だけは、書いていなければレイヤー1 と同じ動きになる(v1.1.5 より前の `config.toml` でも、レイヤー2・レイヤー3 から戻れるように)。押したボタンは、途中でレイヤーが変わっても、離すまで押したときの割り当てを送る。v1.1.5 より前に作ったプリセットも同じように読み込む。以前のデザインのページで保存したときは、この部分は `config.toml` の今の内容のまま残る。
 
 ボタンは実際には Alt のキーコードを送る。WinUSB をセットアップしていれば(1. を参照)、ドライバーがボタンを直接読むので、何を割り当てていてもその Alt は Windows に届かず、実キーボードの Alt(Alt+Tab、Alt+F4 など)にも一切触れない。WinUSB が無いときは、ボタンはただの Alt キーのままで、割り当ては変えられない。(v1.1.0 より前は Interception、それが無いときは`WH_KEYBOARD_LL`フックを使っていたが、どちらもなくなった。)
 

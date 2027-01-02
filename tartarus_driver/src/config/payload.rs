@@ -3,13 +3,13 @@
 // required and the first invalid name aborts the whole save with a specific
 // error message — see the module doc comment in config/mod.rs.
 
-use super::{build_effect, snap_tap_groups_from_numbers, DriverConfig, RapidKey, RT_DEFAULT_DEPTH, RT_MAX_DEPTH};
+use super::{build_effect, DpadKeymap, MouseCursor, snap_tap_groups_from_numbers, DriverConfig, RapidKey, RT_DEFAULT_DEPTH, RT_MAX_DEPTH};
 use crate::lighting::{
     lamps_from_names, lamps_to_names, parse_hex_color, Effect, IndicatorMode, LightingConfig,
     WaveDirection, DEFAULT_LAYER_COLORS, DEFAULT_LAYER_LAMPS,
 };
-use crate::vkname::{binding_from_name, binding_to_name};
-use crate::NUM_KEYS;
+use crate::vkname::{binding_from_name, binding_to_name, KeyBinding};
+use crate::{MAX_LAYERS, NUM_KEYS};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize)]
@@ -28,6 +28,12 @@ pub struct ConfigPayload {
     pub wheel_up: String,
     pub wheel_down: String,
     pub middle_click: String,
+    // v1.1.5: the same buttons on Layer 2 and Layer 3 (the fields above are
+    // Layer 1's). Absent from the classic page, which saves them as they
+    // are in config.toml, and from presets made before v1.1.5, which load
+    // as such a config.toml does (see for_old_presets).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layer_buttons: Option<Vec<LayerButtonsPayload>>,
     pub t_on: u8,
     pub t_off: u8,
     // Per-key overrides, key01.. in order, as many entries as the keys
@@ -65,6 +71,63 @@ pub struct ConfigPayload {
     #[serde(default = "default_layer2_lamps")]
     pub layer_indicator_layer2_lamps: Vec<String>,
     pub language: String,              // "en" | "ja" — configui's own display language
+}
+
+// One layer's Hyper, D-pad, wheel and wheel click (v1.1.5).
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+pub struct LayerButtonsPayload {
+    pub hypershift_key: String,
+    pub dpad_left: String,
+    pub dpad_up: String,
+    pub dpad_right: String,
+    pub dpad_down: String,
+    pub wheel_up: String,
+    pub wheel_down: String,
+    pub middle_click: String,
+}
+
+impl LayerButtonsPayload {
+    fn from_config(hyper: KeyBinding, b: &DpadKeymap) -> Self {
+        LayerButtonsPayload {
+            hypershift_key: binding_to_name(hyper),
+            dpad_left: binding_to_name(b.left),
+            dpad_up: binding_to_name(b.up),
+            dpad_right: binding_to_name(b.right),
+            dpad_down: binding_to_name(b.down),
+            wheel_up: binding_to_name(b.wheel_up),
+            wheel_down: binding_to_name(b.wheel_down),
+            middle_click: binding_to_name(b.middle_click),
+        }
+    }
+
+    // Layer 2's / Layer 3's of a config.toml that has none: Layer 1's Hyper
+    // and nothing else.
+    fn unset(hypershift_key: &str) -> Self {
+        let none = || binding_to_name(KeyBinding::plain(crate::vkname::VK_NONE));
+        LayerButtonsPayload {
+            hypershift_key: hypershift_key.to_string(),
+            dpad_left: none(),
+            dpad_up: none(),
+            dpad_right: none(),
+            dpad_down: none(),
+            wheel_up: none(),
+            wheel_down: none(),
+            middle_click: none(),
+        }
+    }
+
+    fn fields(&self) -> [(&'static str, &String); 8] {
+        [
+            ("hypershift", &self.hypershift_key),
+            ("dpad_left", &self.dpad_left),
+            ("dpad_up", &self.dpad_up),
+            ("dpad_right", &self.dpad_right),
+            ("dpad_down", &self.dpad_down),
+            ("wheel_up", &self.wheel_up),
+            ("wheel_down", &self.wheel_down),
+            ("middle_click", &self.middle_click),
+        ]
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -135,14 +198,15 @@ impl ConfigPayload {
             keys_default: cfg.analog.layers[0].iter().map(|b| binding_to_name(*b)).collect(),
             keys_layer1: cfg.analog.layers[1].iter().map(|b| binding_to_name(*b)).collect(),
             keys_layer2: cfg.analog.layers[2].iter().map(|b| binding_to_name(*b)).collect(),
-            hypershift_key: binding_to_name(cfg.hypershift.key),
-            dpad_left: binding_to_name(cfg.dpad.left),
-            dpad_up: binding_to_name(cfg.dpad.up),
-            dpad_right: binding_to_name(cfg.dpad.right),
-            dpad_down: binding_to_name(cfg.dpad.down),
-            wheel_up: binding_to_name(cfg.dpad.wheel_up),
-            wheel_down: binding_to_name(cfg.dpad.wheel_down),
-            middle_click: binding_to_name(cfg.dpad.middle_click),
+            hypershift_key: binding_to_name(cfg.hypershift.key[0]),
+            dpad_left: binding_to_name(cfg.dpad[0].left),
+            dpad_up: binding_to_name(cfg.dpad[0].up),
+            dpad_right: binding_to_name(cfg.dpad[0].right),
+            dpad_down: binding_to_name(cfg.dpad[0].down),
+            wheel_up: binding_to_name(cfg.dpad[0].wheel_up),
+            wheel_down: binding_to_name(cfg.dpad[0].wheel_down),
+            middle_click: binding_to_name(cfg.dpad[0].middle_click),
+            layer_buttons: Some(upper_layer_buttons(cfg)),
             t_on: cfg.actuation.t_on,
             t_off: cfg.actuation.t_off,
             per_key_t_on: cfg.actuation.per_key.iter().map(|p| p.map(|(on, _)| on)).collect(),
@@ -222,6 +286,21 @@ impl ConfigPayload {
         ] {
             if binding_from_name(name).is_none() {
                 return Err(format!("{label}: \"{name}\" は認識できないキー名・組み合わせです"));
+            }
+        }
+        if let Some(layers) = &self.layer_buttons {
+            if layers.len() != MAX_LAYERS - 1 {
+                return Err(format!("layer_buttons には{}件必要です", MAX_LAYERS - 1));
+            }
+            for (i, layer) in layers.iter().enumerate() {
+                for (label, name) in layer.fields() {
+                    if binding_from_name(name).is_none() {
+                        return Err(format!(
+                            "レイヤー{}の{label}: \"{name}\" は認識できないキー名・組み合わせです",
+                            i + 2
+                        ));
+                    }
+                }
             }
         }
         if self.t_off >= self.t_on {
@@ -309,18 +388,42 @@ impl ConfigPayload {
     pub fn validate_and_save(&self) -> Result<(), String> {
         self.validate()?;
         // [configui] ui is set by hand in config.toml only (the pages never
-        // send it, and presets must not switch it): keep what's there.
-        let ui = super::load::try_reload().map_or_else(|| "new".to_string(), |c| c.configui.ui);
-        std::fs::write(crate::config_path(), self.to_toml_with_ui(&ui))
+        // send it, and presets must not switch it): keep what's there. The
+        // same for [mouse], set by the Settings page's own save_mouse().
+        let current = super::load::try_reload();
+        let ui = current.as_ref().map_or_else(|| "new".to_string(), |c| c.configui.ui.clone());
+        let mouse = current.as_ref().map_or_else(MouseCursor::default, |c| c.mouse);
+        // The classic page doesn't send Layer 2's / Layer 3's buttons: keep
+        // those in config.toml.
+        let mut payload_layers = None;
+        if self.layer_buttons.is_none() {
+            payload_layers = Some(match &current {
+                Some(c) => upper_layer_buttons(c),
+                None => vec![LayerButtonsPayload::unset(&self.hypershift_key); MAX_LAYERS - 1],
+            });
+        }
+        let layers = self.layer_buttons.as_ref().or(payload_layers.as_ref()).expect("set above");
+        std::fs::write(crate::config_path(), self.to_toml_with(&ui, mouse, layers))
             .map_err(|e| format!("config.tomlへの書き込みに失敗しました: {e}"))
+    }
+
+    /// A preset made before v1.1.5 has no Layer 2 / Layer 3 buttons: it
+    /// loads as a config.toml without them does (Layer 1's Hyper, nothing
+    /// on the rest).
+    pub fn for_old_presets(mut self) -> Self {
+        if self.layer_buttons.is_none() {
+            self.layer_buttons = Some(vec![LayerButtonsPayload::unset(&self.hypershift_key); MAX_LAYERS - 1]);
+        }
+        self
     }
 
     #[cfg(test)]
     fn to_toml_string(&self) -> String {
-        self.to_toml_with_ui("new")
+        let old = vec![LayerButtonsPayload::unset(&self.hypershift_key); MAX_LAYERS - 1];
+        self.to_toml_with("new", MouseCursor::default(), self.layer_buttons.as_ref().unwrap_or(&old))
     }
 
-    fn to_toml_with_ui(&self, ui: &str) -> String {
+    fn to_toml_with(&self, ui: &str, mouse: MouseCursor, layers: &[LayerButtonsPayload]) -> String {
         use std::fmt::Write as _;
         // Key names may be the symbols " and \ (v1.1.0), so they're written
         // as escaped TOML strings.
@@ -337,7 +440,13 @@ impl ConfigPayload {
         for (i, name) in self.keys_layer2.iter().take(NUM_KEYS).enumerate() {
             writeln!(s, "key{:02} = {}", i + 1, q(name)).unwrap();
         }
+        // v1.1.5: Layer 2's and Layer 3's buttons as `layer1` / `layer2`
+        // of the same sections.
+        let upper = |f: &dyn Fn(&LayerButtonsPayload) -> String| -> String {
+            layers.iter().enumerate().map(|(i, l)| format!("layer{} = {{ {} }}\n", i + 1, f(l))).collect()
+        };
         write!(s, "\n[hypershift]\nkey = {}\n", q(&self.hypershift_key)).unwrap();
+        s.push_str(&upper(&|l| format!("key = {}", q(&l.hypershift_key))));
         write!(
             s,
             "\n[dpad]\nleft = {}\nup = {}\nright = {}\ndown = {}\n",
@@ -347,8 +456,13 @@ impl ConfigPayload {
             q(&self.dpad_down)
         )
         .unwrap();
+        s.push_str(&upper(&|l| {
+            format!("left = {}, up = {}, right = {}, down = {}", q(&l.dpad_left), q(&l.dpad_up), q(&l.dpad_right), q(&l.dpad_down))
+        }));
         write!(s, "\n[wheel]\nup = {}\ndown = {}\n", q(&self.wheel_up), q(&self.wheel_down)).unwrap();
+        s.push_str(&upper(&|l| format!("up = {}, down = {}", q(&l.wheel_up), q(&l.wheel_down))));
         write!(s, "\n[middle_click]\nkey = {}\n", q(&self.middle_click)).unwrap();
+        s.push_str(&upper(&|l| format!("key = {}", q(&l.middle_click))));
         write!(s, "\n[actuation]\nt_on = {}\nt_off = {}\n", self.t_on, self.t_off).unwrap();
         let overrides: Vec<(usize, u8, u8)> = (0..self.per_key_t_on.len().min(self.per_key_t_off.len()).min(NUM_KEYS))
             .filter_map(|i| match (self.per_key_t_on[i], self.per_key_t_off[i]) {
@@ -397,9 +511,16 @@ impl ConfigPayload {
             toml_list(&self.layer_indicator_layer2_lamps)
         )
         .unwrap();
+        write!(s, "\n[mouse]\nspeed = {}\nfast = {}\nslow = {}\n", mouse.speed, toml_float(mouse.fast), toml_float(mouse.slow))
+            .unwrap();
         write!(s, "\n[configui]\nlanguage = \"{}\"\nui = \"{ui}\"\n", self.language).unwrap();
         s
     }
+}
+
+// Layer 2's and Layer 3's buttons (v1.1.5).
+fn upper_layer_buttons(cfg: &DriverConfig) -> Vec<LayerButtonsPayload> {
+    (1..MAX_LAYERS).map(|l| LayerButtonsPayload::from_config(cfg.hypershift.key[l], &cfg.dpad[l])).collect()
 }
 
 // The most keys a preset made by v1.1.0-v1.1.3 can list (the Tartarus V2
@@ -431,6 +552,25 @@ fn layer_lamp_names(cfg: &DriverConfig, i: usize) -> Vec<String> {
 }
 
 // ["orange", "blue"] as a TOML array (names are validated, plain words).
+/// A multiplier as a TOML float, to two decimals ("2.0", "0.5", "0.05").
+fn toml_float(v: f32) -> String {
+    let t = format!("{v:.2}");
+    let t = t.trim_end_matches('0');
+    if t.ends_with('.') { format!("{t}0") } else { t.to_string() }
+}
+
+/// The Settings page's mouse cursor settings: checked, then written into
+/// config.toml at once (the rest of the file stays as it is), so the driver
+/// picks them up within about a second.
+pub fn save_mouse(mouse: MouseCursor) -> Result<(), String> {
+    mouse.check()?;
+    let current = super::load::try_reload().unwrap_or_else(DriverConfig::defaults);
+    let payload = ConfigPayload::from_driver_config(&current);
+    let layers = upper_layer_buttons(&current);
+    std::fs::write(crate::config_path(), payload.to_toml_with(&current.configui.ui, mouse, &layers))
+        .map_err(|e| format!("config.tomlへの書き込みに失敗しました: {e}"))
+}
+
 fn toml_list(names: &[String]) -> String {
     let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
     format!("[{}]", quoted.join(", "))
@@ -453,7 +593,7 @@ mod tests {
     #[test]
     fn hypershift_defaults_and_payload_round_trip() {
         let cfg = DriverConfig::defaults();
-        assert_eq!(cfg.hypershift.key, crate::vkname::KeyBinding::plain(crate::vkname::VK_LAYER_NEXT));
+        assert_eq!(cfg.hypershift.key[0], crate::vkname::KeyBinding::plain(crate::vkname::VK_LAYER_NEXT));
         let payload = ConfigPayload::from_driver_config(&cfg);
         assert_eq!(payload.hypershift_key, "LAYER_NEXT");
         assert!(payload.validate().is_ok());
@@ -600,6 +740,60 @@ mod tests {
         let mut bad = ConfigPayload::from_driver_config(&cfg);
         bad.per_key_t_off.truncate(19);
         assert!(bad.validate().unwrap_err().contains("per_key"));
+    }
+
+    #[test]
+    fn layer_buttons_round_trip_through_config_toml() {
+        let mut payload = ConfigPayload::from_driver_config(&DriverConfig::defaults());
+        let mut layers = payload.layer_buttons.clone().unwrap();
+        assert_eq!(layers.len(), 2);
+        assert_eq!((layers[0].hypershift_key.as_str(), layers[0].dpad_up.as_str()), ("LAYER_NEXT", "NONE"));
+        layers[0].dpad_up = "LCTRL+UP".to_string();
+        layers[1].wheel_down = "VOLUME_DOWN".to_string();
+        layers[1].hypershift_key = "LAYER1_TOGGLE".to_string();
+        payload.layer_buttons = Some(layers.clone());
+        assert!(payload.validate().is_ok());
+        let text = payload.to_toml_string();
+        assert!(text.contains("layer1 = { left = \"NONE\", up = \"LCTRL+UP\", right = \"NONE\", down = \"NONE\" }\n"), "{text}");
+        let path = std::env::temp_dir().join(format!("tartarus_test_layer_buttons_{}.toml", std::process::id()));
+        std::fs::write(&path, &text).unwrap();
+        let cfg = super::super::load::try_reload_from(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(ConfigPayload::from_driver_config(&cfg).layer_buttons, Some(layers.clone()));
+
+        // Bad names and counts are refused.
+        let mut bad = layers.clone();
+        bad[1].middle_click = "NOPE".to_string();
+        payload.layer_buttons = Some(bad);
+        assert!(payload.validate().unwrap_err().contains("レイヤー3のmiddle_click"));
+        payload.layer_buttons = Some(vec![layers[0].clone()]);
+        assert!(payload.validate().is_err());
+
+        // A preset made before v1.1.5: Layer 1's Hyper, nothing else.
+        payload.layer_buttons = None;
+        payload.hypershift_key = "LAYER1_HOLD".to_string();
+        let old = payload.for_old_presets().layer_buttons.unwrap();
+        assert_eq!(old, vec![LayerButtonsPayload::unset("LAYER1_HOLD"); 2]);
+        assert_eq!(old[0].dpad_left, "NONE");
+    }
+
+    #[test]
+    fn mouse_settings_are_written_and_read_back() {
+        let payload = ConfigPayload::from_driver_config(&DriverConfig::defaults());
+        let m = MouseCursor { speed: 1200, fast: 3.5, slow: 0.25 };
+        let text = payload.to_toml_with("new", m, &upper_layer_buttons(&DriverConfig::defaults()));
+        assert!(text.contains("[mouse]\nspeed = 1200\nfast = 3.5\nslow = 0.25\n"), "{text}");
+        let path = std::env::temp_dir().join("tartarus_test_mouse_round_trip.toml");
+        std::fs::write(&path, &text).unwrap();
+        let cfg = super::super::load::try_reload_from(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(cfg.mouse, m);
+        assert_eq!(toml_float(2.0), "2.0");
+        assert_eq!(toml_float(0.05), "0.05");
+        assert!(MouseCursor { speed: 10, ..m }.check().unwrap_err().contains("マウスカーソル"));
+        assert!(MouseCursor { fast: 0.5, ..m }.check().is_err());
+        assert!(MouseCursor { slow: 2.0, ..m }.check().is_err());
+        assert!(MouseCursor::default().check().is_ok());
     }
 
     #[test]

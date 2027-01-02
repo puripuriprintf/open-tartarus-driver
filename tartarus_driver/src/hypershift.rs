@@ -30,6 +30,11 @@ use std::sync::Mutex;
 // iteration.
 pub static CURRENT_LAYER: AtomicU8 = AtomicU8::new(0);
 
+/// The active layer, as an index (0 = Layer 1).
+pub(crate) fn current_layer() -> usize {
+    (CURRENT_LAYER.load(Ordering::SeqCst) as usize).min(MAX_LAYERS - 1)
+}
+
 // Routes one physical Hyper Response press (`pressed = true`) or release
 // (`false`) edge: sends `key`, what the button is assigned (a layer switch by
 // default; since v1.1.0 possibly with modifiers, "LCTRL+F13"). winusb.rs

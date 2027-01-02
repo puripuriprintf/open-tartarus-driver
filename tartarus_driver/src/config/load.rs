@@ -5,15 +5,16 @@
 // stricter, interactive-save semantics.
 
 use super::{
-    build_effect, snap_tap_groups_from_numbers, Actuation, ConfiguiSettings, DriverConfig, HypershiftConfig, RapidKey,
-    RapidTrigger, SnapTap, RT_MAX_DEPTH,
+    build_effect, snap_tap_groups_from_numbers, Actuation, ConfiguiSettings, DpadKeymap, DriverConfig, HypershiftConfig, MouseCursor,
+    RapidKey, RapidTrigger, SnapTap, MOUSE_FAST_MAX, MOUSE_FAST_MIN, MOUSE_SLOW_MAX, MOUSE_SLOW_MIN, MOUSE_SPEED_MAX,
+    MOUSE_SPEED_MIN, RT_MAX_DEPTH,
 };
 use crate::lighting::{
     lamps_from_names, parse_hex_color, IndicatorMode, LayerIndicatorConfig, LightingConfig,
     DEFAULT_LAYER_COLORS, DEFAULT_LAYER_LAMPS,
 };
 use crate::vkname::{binding_from_name, vk_from_name, vk_to_name, KeyBinding, VK_LAYER1_HOLD, VK_LAYER1_TOGGLE, VK_LAYER_NEXT};
-use crate::{eprintln, println, NUM_KEYS};
+use crate::{eprintln, println, MAX_LAYERS, NUM_KEYS};
 use serde::Deserialize;
 use std::collections::HashMap;
 use windows::Win32::UI::Input::KeyboardAndMouse::{VIRTUAL_KEY, VK_LMENU};
@@ -35,26 +36,47 @@ struct RawHypershift {
     switch_style: Option<String>,
     layer_count: Option<u8>,
     modifier_key: Option<String>,
+    // v1.1.5: Layer 2's / Layer 3's (`layer1 = { key = "..." }`); without
+    // one, Layer 1's.
+    layer1: Option<RawKey>,
+    layer2: Option<RawKey>,
 }
 
+// v1.1.5: [dpad], [wheel] and [middle_click] are Layer 1's buttons, and
+// their `layer1` / `layer2` (inline tables, the same fields) Layer 2's and
+// Layer 3's. A layer without one has nothing assigned to them.
 #[derive(Deserialize, Default)]
 struct RawDpad {
     left: Option<String>,
     up: Option<String>,
     right: Option<String>,
     down: Option<String>,
+    layer1: Option<Box<RawDpad>>,
+    layer2: Option<Box<RawDpad>>,
 }
 
 #[derive(Deserialize, Default)]
 struct RawWheel {
     up: Option<String>,
     down: Option<String>,
+    layer1: Option<Box<RawWheel>>,
+    layer2: Option<Box<RawWheel>>,
 }
 
 #[derive(Deserialize, Default)]
 struct RawMiddleClick {
     key: Option<String>,
+    layer1: Option<RawKey>,
+    layer2: Option<RawKey>,
 }
+
+#[derive(Deserialize, Default)]
+struct RawKey {
+    key: Option<String>,
+}
+
+// The section name each layer's buttons are read from, for the warnings.
+const LAYER_SECTIONS: [&str; MAX_LAYERS] = ["", ".layer1", ".layer2"];
 
 #[derive(Deserialize, Default)]
 struct RawPerKeyActuation {
@@ -112,6 +134,13 @@ struct RawLayerIndicator {
 }
 
 #[derive(Deserialize, Default)]
+struct RawMouse {
+    speed: Option<i64>,
+    fast: Option<f64>,
+    slow: Option<f64>,
+}
+
+#[derive(Deserialize, Default)]
 struct RawConfigui {
     language: Option<String>,
     ui: Option<String>,
@@ -130,6 +159,7 @@ struct RawConfig {
     actuation: Option<RawActuation>,
     rapid_trigger: Option<RawRapidTrigger>,
     snap_tap: Option<RawSnapTap>,
+    mouse: Option<RawMouse>,
     lighting: Option<RawLighting>,
     layer_indicator: Option<RawLayerIndicator>,
     configui: Option<RawConfigui>,
@@ -166,11 +196,25 @@ fn apply_single_binding(target: &mut KeyBinding, provided: &Option<String>, fiel
 // Applies [hypershift], if present: `key` (v1.1.0), or else the pre-v1.1.0
 // mode/switch_style/layer_count/modifier_key, converted to the key that
 // behaves the same way. A bad `key` keeps the default with a warning.
+//
+// v1.1.5: Layer 2 and Layer 3 get Layer 1's key unless `layer1` / `layer2`
+// says otherwise (a bad name there keeps Layer 1's).
 fn apply_hypershift(target: &mut HypershiftConfig, provided: &Option<RawHypershift>) {
     let Some(raw) = provided else { return };
+    apply_hypershift_layer1(&mut target.key[0], raw);
+    for layer in 1..MAX_LAYERS {
+        target.key[layer] = target.key[0];
+        let own = if layer == 1 { &raw.layer1 } else { &raw.layer2 };
+        if let Some(own) = own {
+            apply_single_binding(&mut target.key[layer], &own.key, &format!("hypershift{}.key", LAYER_SECTIONS[layer]));
+        }
+    }
+}
+
+fn apply_hypershift_layer1(target: &mut KeyBinding, raw: &RawHypershift) {
     if let Some(name) = &raw.key {
         match binding_from_name(name) {
-            Some(b) => target.key = b,
+            Some(b) => *target = b,
             None => eprintln!(
                 "WARNING: config.toml [hypershift] key = \"{name}\" is not a recognized key name or \
                  modifier combination; \
@@ -180,12 +224,40 @@ fn apply_hypershift(target: &mut HypershiftConfig, provided: &Option<RawHypershi
         return;
     }
     if let Some(vk) = legacy_hypershift_key(raw) {
-        target.key = KeyBinding::plain(vk);
+        *target = KeyBinding::plain(vk);
         println!(
             "config.toml [hypershift] uses the pre-v1.1.0 settings (mode/switch_style/...); \
              treating them as key = \"{}\". Saving from configui writes the new form.",
             vk_to_name(vk)
         );
+    }
+}
+
+// Layer 2's (`layer1`) or Layer 3's (`layer2`) part of a section.
+fn upper<T>(layer: usize, layer1: Option<T>, layer2: Option<T>) -> Option<T> {
+    if layer == 1 { layer1 } else { layer2 }
+}
+
+// [dpad], [wheel] and [middle_click], with their `layer1` / `layer2`.
+fn apply_buttons(cfg: &mut [DpadKeymap; MAX_LAYERS], raw: &RawConfig) {
+    for (layer, target) in cfg.iter_mut().enumerate() {
+        let dpad = raw.dpad.as_ref().and_then(|d| if layer == 0 { Some(d) } else { upper(layer, d.layer1.as_deref(), d.layer2.as_deref()) });
+        let at = LAYER_SECTIONS[layer];
+        if let Some(d) = dpad {
+            apply_single_binding(&mut target.left, &d.left, &format!("dpad{at}.left"));
+            apply_single_binding(&mut target.up, &d.up, &format!("dpad{at}.up"));
+            apply_single_binding(&mut target.right, &d.right, &format!("dpad{at}.right"));
+            apply_single_binding(&mut target.down, &d.down, &format!("dpad{at}.down"));
+        }
+        let wheel = raw.wheel.as_ref().and_then(|w| if layer == 0 { Some(w) } else { upper(layer, w.layer1.as_deref(), w.layer2.as_deref()) });
+        if let Some(w) = wheel {
+            apply_single_binding(&mut target.wheel_up, &w.up, &format!("wheel{at}.up"));
+            apply_single_binding(&mut target.wheel_down, &w.down, &format!("wheel{at}.down"));
+        }
+        if let Some(mc) = &raw.middle_click {
+            let key = if layer == 0 { &mc.key } else { match upper(layer, mc.layer1.as_ref(), mc.layer2.as_ref()) { Some(k) => &k.key, None => &None } };
+            apply_single_binding(&mut target.middle_click, key, &format!("middle_click{at}.key"));
+        }
     }
 }
 
@@ -289,6 +361,33 @@ fn apply_rapid_trigger(target: &mut RapidTrigger, provided: &Option<RawRapidTrig
             down: rapid_depth(k.down, global.down, &format!("{field} down")),
             up: rapid_depth(k.up, global.up, &format!("{field} up")),
         });
+    }
+}
+
+// Applies [mouse]. A value out of range keeps the default, with a warning.
+fn apply_mouse(target: &mut MouseCursor, provided: &Option<RawMouse>) {
+    let Some(raw) = provided else { return };
+    let def = MouseCursor::default();
+    if let Some(v) = raw.speed {
+        if (MOUSE_SPEED_MIN as i64..=MOUSE_SPEED_MAX as i64).contains(&v) {
+            target.speed = v as u32;
+        } else {
+            eprintln!("WARNING: config.toml [mouse] speed = {v} is not {MOUSE_SPEED_MIN}-{MOUSE_SPEED_MAX}; using {}.", def.speed);
+        }
+    }
+    if let Some(v) = raw.fast {
+        if (MOUSE_FAST_MIN as f64..=MOUSE_FAST_MAX as f64).contains(&v) {
+            target.fast = v as f32;
+        } else {
+            eprintln!("WARNING: config.toml [mouse] fast = {v} is not {MOUSE_FAST_MIN}-{MOUSE_FAST_MAX}; using {}.", def.fast);
+        }
+    }
+    if let Some(v) = raw.slow {
+        if (MOUSE_SLOW_MIN as f64..=MOUSE_SLOW_MAX as f64).contains(&v) {
+            target.slow = v as f32;
+        } else {
+            eprintln!("WARNING: config.toml [mouse] slow = {v} is not {MOUSE_SLOW_MIN}-{MOUSE_SLOW_MAX}; using {}.", def.slow);
+        }
     }
 }
 
@@ -483,22 +582,11 @@ pub(super) fn try_reload_from(path: &std::path::Path) -> Option<DriverConfig> {
         }
     }
     apply_hypershift(&mut cfg.hypershift, &raw.hypershift);
-    if let Some(dpad) = &raw.dpad {
-        apply_single_binding(&mut cfg.dpad.left, &dpad.left, "dpad.left");
-        apply_single_binding(&mut cfg.dpad.up, &dpad.up, "dpad.up");
-        apply_single_binding(&mut cfg.dpad.right, &dpad.right, "dpad.right");
-        apply_single_binding(&mut cfg.dpad.down, &dpad.down, "dpad.down");
-    }
-    if let Some(wheel) = &raw.wheel {
-        apply_single_binding(&mut cfg.dpad.wheel_up, &wheel.up, "wheel.up");
-        apply_single_binding(&mut cfg.dpad.wheel_down, &wheel.down, "wheel.down");
-    }
-    if let Some(mc) = &raw.middle_click {
-        apply_single_binding(&mut cfg.dpad.middle_click, &mc.key, "middle_click.key");
-    }
+    apply_buttons(&mut cfg.dpad, &raw);
     apply_actuation(&mut cfg.actuation, &raw.actuation);
     apply_rapid_trigger(&mut cfg.rapid_trigger, &raw.rapid_trigger);
     apply_snap_tap(&mut cfg.snap_tap, &raw.snap_tap);
+    apply_mouse(&mut cfg.mouse, &raw.mouse);
     apply_lighting(&mut cfg.lighting, &raw.lighting);
     apply_layer_indicator(&mut cfg.layer_indicator, &raw.layer_indicator);
     apply_configui(&mut cfg.configui, &raw.configui);
@@ -564,6 +652,16 @@ mod tests {
     }
 
     #[test]
+    fn bad_mouse_values_keep_the_defaults() {
+        let path = std::env::temp_dir().join("tartarus_test_mouse_bad.toml");
+        std::fs::write(&path, "[mouse]\nspeed = 3\nfast = 4.0\nslow = 7.0\n").unwrap();
+        let cfg = try_reload_from(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        let def = MouseCursor::default();
+        assert_eq!(cfg.mouse, MouseCursor { fast: 4.0, ..def });
+    }
+
+    #[test]
     fn try_reload_from_reads_modifier_combinations() {
         let path = std::env::temp_dir().join("tartarus_test_try_reload_combo.toml");
         std::fs::write(
@@ -587,19 +685,52 @@ mod tests {
         )
         .unwrap();
         let cfg = try_reload_from(&path).unwrap();
-        assert_eq!(cfg.dpad.wheel_up, binding_from_name("LCTRL+UP").unwrap());
-        assert_eq!(cfg.dpad.wheel_down, KeyBinding::plain(crate::dpad::WHEEL_DOWN_TEST_KEY)); // invalid -> default
-        assert_eq!(cfg.dpad.middle_click, binding_from_name("LSHIFT+MOUSE_MIDDLE").unwrap());
+        assert_eq!(cfg.dpad[0].wheel_up, binding_from_name("LCTRL+UP").unwrap());
+        assert_eq!(cfg.dpad[0].wheel_down, KeyBinding::plain(crate::dpad::WHEEL_DOWN_TEST_KEY)); // invalid -> default
+        assert_eq!(cfg.dpad[0].middle_click, binding_from_name("LSHIFT+MOUSE_MIDDLE").unwrap());
         let _ = std::fs::remove_file(&path);
     }
 
     #[test]
+    fn each_layer_has_its_own_dpad_wheel_and_hyper() {
+        let path = std::env::temp_dir().join(format!("tartarus_layer_buttons_test_{}.toml", std::process::id()));
+        // An older config.toml: Layer 2 and Layer 3 get Layer 1's Hyper and
+        // nothing on the rest.
+        std::fs::write(&path, "[hypershift]\nkey = \"LAYER1_HOLD\"\n[dpad]\nleft = \"F13\"\n").unwrap();
+        let cfg = try_reload_from(&path).unwrap();
+        let none = KeyBinding::plain(crate::vkname::VK_NONE);
+        assert_eq!(cfg.hypershift.key, [KeyBinding::plain(VK_LAYER1_HOLD); MAX_LAYERS]);
+        assert_eq!(cfg.dpad[0].left, binding_from_name("F13").unwrap());
+        assert_eq!(cfg.dpad[1], DpadKeymap::NONE);
+        assert_eq!(cfg.dpad[2].middle_click, none);
+        // v1.1.5's form.
+        std::fs::write(
+            &path,
+            "[hypershift]\nkey = \"LAYER_NEXT\"\nlayer2 = { key = \"LCTRL+F13\" }\n\
+             [dpad]\nleft = \"LEFT\"\nlayer1 = { left = \"A\", up = \"NOPE\" }\n\
+             [wheel]\nlayer2 = { up = \"VOLUME_UP\", down = \"VOLUME_DOWN\" }\n\
+             [middle_click]\nkey = \"MOUSE_MIDDLE\"\nlayer1 = { key = \"MEDIA_PLAY_PAUSE\" }\n",
+        )
+        .unwrap();
+        let cfg = try_reload_from(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(cfg.hypershift.key[1], KeyBinding::plain(VK_LAYER_NEXT));
+        assert_eq!(cfg.hypershift.key[2], binding_from_name("LCTRL+F13").unwrap());
+        assert_eq!(cfg.dpad[1].left, binding_from_name("A").unwrap());
+        assert_eq!(cfg.dpad[1].up, none); // a bad name keeps what it had
+        assert_eq!(cfg.dpad[1].middle_click, binding_from_name("MEDIA_PLAY_PAUSE").unwrap());
+        assert_eq!(cfg.dpad[2].wheel_up, binding_from_name("VOLUME_UP").unwrap());
+        assert_eq!(cfg.dpad[2].left, none);
+        assert_eq!(cfg.dpad[0].wheel_up, KeyBinding::plain(crate::dpad::WHEEL_UP_TEST_KEY));
+    }
+
+    #[test]
     fn apply_hypershift_reads_key_and_rejects_bad_names() {
-        let mut hs = HypershiftConfig { key: KeyBinding::plain(VK_LAYER1_HOLD) };
+        let mut hs = HypershiftConfig { key: [KeyBinding::plain(VK_LAYER1_HOLD); MAX_LAYERS] };
         apply_hypershift(&mut hs, &Some(RawHypershift { key: Some("NOT_A_KEY".to_string()), ..Default::default() }));
-        assert_eq!(hs.key, KeyBinding::plain(VK_LAYER1_HOLD));
+        assert_eq!(hs.key[0], KeyBinding::plain(VK_LAYER1_HOLD));
         apply_hypershift(&mut hs, &Some(RawHypershift { key: Some("layer2_toggle".to_string()), ..Default::default() }));
-        assert_eq!(hs.key, binding_from_name("LAYER2_TOGGLE").unwrap());
+        assert_eq!(hs.key[0], binding_from_name("LAYER2_TOGGLE").unwrap());
         // `key` wins over the old fields when both are present.
         let both = RawHypershift {
             key: Some("F13".to_string()),
@@ -607,12 +738,12 @@ mod tests {
             ..Default::default()
         };
         apply_hypershift(&mut hs, &Some(both));
-        assert_eq!(hs.key, binding_from_name("F13").unwrap());
+        assert_eq!(hs.key[0], binding_from_name("F13").unwrap());
         // v1.1.0: a modifier combination is accepted too; a broken one isn't.
         apply_hypershift(&mut hs, &Some(RawHypershift { key: Some("lctrl+f13".to_string()), ..Default::default() }));
-        assert_eq!(hs.key, binding_from_name("LCTRL+F13").unwrap());
+        assert_eq!(hs.key[0], binding_from_name("LCTRL+F13").unwrap());
         apply_hypershift(&mut hs, &Some(RawHypershift { key: Some("LCTRL+".to_string()), ..Default::default() }));
-        assert_eq!(hs.key, binding_from_name("LCTRL+F13").unwrap());
+        assert_eq!(hs.key[0], binding_from_name("LCTRL+F13").unwrap());
     }
 
     #[test]
@@ -628,8 +759,8 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         assert_eq!(cfg.analog.layers[0][0], binding_from_name("F13").unwrap());
         assert_eq!(cfg.analog.layers[0].len(), 20);
-        let d = crate::config::DriverConfig::defaults().dpad;
-        assert_eq!((cfg.dpad.left, cfg.dpad.middle_click), (d.left, d.middle_click));
+        let d = crate::config::DriverConfig::defaults().dpad[0];
+        assert_eq!((cfg.dpad[0].left, cfg.dpad[0].middle_click), (d.left, d.middle_click));
     }
 
     #[test]
@@ -641,11 +772,11 @@ mod tests {
         )
         .unwrap();
         let cfg = try_reload_from(&path).unwrap();
-        assert_eq!(cfg.dpad.left, binding_from_name("LCTRL+LEFT").unwrap());
-        assert_eq!(cfg.dpad.up, binding_from_name("LSHIFT+LALT+UP").unwrap());
+        assert_eq!(cfg.dpad[0].left, binding_from_name("LCTRL+LEFT").unwrap());
+        assert_eq!(cfg.dpad[0].up, binding_from_name("LSHIFT+LALT+UP").unwrap());
         // A broken combination keeps the built-in default.
-        assert_eq!(cfg.dpad.right, KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_RIGHT));
-        assert_eq!(cfg.dpad.down, binding_from_name("F13").unwrap());
+        assert_eq!(cfg.dpad[0].right, KeyBinding::plain(crate::dpad::DPAD_ARROW_TEST_KEYMAP_RIGHT));
+        assert_eq!(cfg.dpad[0].down, binding_from_name("F13").unwrap());
         let _ = std::fs::remove_file(&path);
     }
 
@@ -657,6 +788,7 @@ mod tests {
             switch_style: style.map(str::to_string),
             layer_count: count,
             modifier_key: modifier.map(str::to_string),
+            ..Default::default()
         };
         assert_eq!(legacy_hypershift_key(&raw(None, None, None, None)), None);
         assert_eq!(legacy_hypershift_key(&raw(Some("layer_switch"), Some("momentary"), Some(3), None)), Some(VK_LAYER1_HOLD));

@@ -7,6 +7,13 @@
 <a name="english"></a>
 ## English
 
+### v1.1.5
+
+- **Added**: mouse cursor keys, in the "Mouse" category of `configui`'s "Customize" page: `CURSOR_UP` / `CURSOR_DOWN` / `CURSOR_LEFT` / `CURSOR_RIGHT` move the cursor at a steady speed while held (diagonals at the same speed; opposite keys cancel out), and `CURSOR_FAST` / `CURSOR_SLOW` speed it up / slow it down while held. They combine with other keys too (e.g. `1+CURSOR_RIGHT`). The speed (pixels per second, default 600) and the speed-up / slow-down factors (default 2 and 0.5) are set in the new "Mouse cursor" group of the Settings page, saved at once to `[mouse]` in `config.toml` (Save and presets leave them as they are). Windows' pointer speed setting applies too. The classic page lists the new keys by their `config.toml` names.
+- **Changed**: on `configui`'s Settings page, the "Driver" and "Updates" groups are one group now.
+- **Added**: the D-pad, the wheel (up / down / click) and the Hyper button have their own assignment on each layer, like keys 01-20 (before, they were the same on every layer). In `config.toml`, `[hypershift]` / `[dpad]` / `[wheel]` / `[middle_click]` stay Layer 1's, and Layer 2's / Layer 3's go in the same sections as `layer1 = { ... }` / `layer2 = { ... }`. A button a layer says nothing about does nothing there, except Hyper, which then does what it does on Layer 1, so a `config.toml` or preset made before v1.1.5 still gets you back from Layer 2 / Layer 3. A button keeps sending what it was pressed with until let go, even if the layer changes. `configui`'s layer tabs now switch these too, and a warning shows when a layer can be switched to with a toggle or "next layer" key but has none of its own to leave by. A Razer Synapse import puts the Hypershift D-pad and wheel on Layer 2 (they used to be left out). The classic page keeps Layer 2's / Layer 3's as they are when it saves.
+- **Changed**: on `configui`'s Customize page, the cursor keys are a category of their own, "Mouse Movement", next to "Mouse" (buttons and wheel).
+
 ### v1.1.4
 
 - **Added**: rapid trigger, on `configui`'s "Actuation" page, and Snap Tap, at the bottom of its "Customize" page. **Rapid trigger** (`[rapid_trigger]`) presses a key once it moves down by the sensitivity from where it last came back up and lets it go once it moves up by the sensitivity from where it went deepest, instead of at the fixed Actuation / Release points. Its sensitivity shows in mm (0.1-1.0 mm, about: this driver takes a key pressed all the way as about 4.0 mm, as Razer doesn't publish the Tartarus Pro's travel), the same for both directions or separate for the downstroke and the upstroke; each key can follow the global setting or have its own (`[rapid_trigger.per_key]`, in the key's editor beside the picture), and "Sync the settings to all keys / the selected key" makes keys follow the global setting again. The picture shows "RT" and the sensitivity on keys that use it, and while measuring a key turns green when the driver would count it as pressed. **Snap Tap** (`[snap_tap]`): in each group of keys, only the key pressed last sends its key, and letting go of it while another key of the group is held sends that one again; any number of groups, each of 2 keys or more. It works on every layer and on the Tartarus V2 too. Both are off until turned on, and presets made before v1.1.4 load with them off.
@@ -122,6 +129,13 @@ Initial public release.
 
 <a name="japanese"></a>
 ## 日本語
+
+### v1.1.5
+
+- **追加**: マウスカーソルのキー（`configui` の「カスタマイズ」ページの「マウス」分類）。`CURSOR_UP` / `CURSOR_DOWN` / `CURSOR_LEFT` / `CURSOR_RIGHT` は押している間、決まった速さでカーソルを動かします（斜めでも同じ速さ。反対向きを同時に押すと止まります）。`CURSOR_FAST` / `CURSOR_SLOW` は押している間だけ速く / 遅くします。ほかのキーとの組み合わせ（例：`1+CURSOR_RIGHT`）にも使えます。速さ（ピクセル/秒、初期値 600）と加速・減速の倍率（初期値 2 と 0.5）は設定ページの新しい「マウスカーソル」欄で決め、すぐ `config.toml` の `[mouse]` に保存されます（保存ボタンやプリセットでは変わりません）。Windows のポインターの速度の設定も効きます。以前のデザインのページでは、新しいキーは `config.toml` の名前で表示されます。
+- **変更**: `configui` の設定ページの「ドライバー」と「アップデート」の欄を 1 つにまとめました。
+- **追加**: 十字キー・ホイール(上・下・クリック)・Hyper ボタンも、キー 01〜20 と同じようにレイヤーごとに割り当てられるようにしました(前はどのレイヤーでも共通)。`config.toml` では `[hypershift]`・`[dpad]`・`[wheel]`・`[middle_click]` がレイヤー1 のままで、レイヤー2・レイヤー3 は同じセクションに `layer1 = { ... }`・`layer2 = { ... }` として書きます。書いていないボタンはそのレイヤーでは何もしません。ただし Hyper だけは、書いていなければレイヤー1 と同じ動きになるので、v1.1.5 より前の `config.toml` やプリセットでもレイヤー2・レイヤー3 から戻れます。押したボタンは、途中でレイヤーが変わっても、離すまで押したときの割り当てを送ります。`configui` のレイヤーのタブでもこれらが切り替わり、「押すたびに」や「次のレイヤー」のキーで切り替えられるのに戻るキーが無いレイヤーがあると注意が出ます。Razer Synapse の読み込みでは、Hypershift の十字キー・ホイールをレイヤー2 に入れます(前は使っていませんでした)。以前のデザインのページで保存したときは、レイヤー2・レイヤー3 の分はそのまま残ります。
+- **変更**: `configui` のカスタマイズページで、カーソルのキーを「マウス」(ボタンとホイール)とは別の「マウス操作」の分類にしました。
 
 ### v1.1.4
 
